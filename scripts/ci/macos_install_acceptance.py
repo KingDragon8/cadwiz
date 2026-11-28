@@ -98,7 +98,7 @@ def finish():
         guidance = window.findChild(QtWidgets.QLabel, 'CADWiz_Communication_Guidance')
         aiwiz = window.findChild(QtWidgets.QTabWidget, 'CADWiz_AIWiz')
         content = window.findChild(QtWidgets.QWidget, 'CADWiz_Slim_Panel')
-        support = window.findChild(QtWidgets.QPushButton, 'CADWiz_Support_Help')
+        support = window.findChild(QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
         working = window.findChild(QtWidgets.QPushButton, 'CADWiz_Working_File')
         panel = getattr(content, '_cadwiz_panel', None)
         import integrations.cadwiz_plugin as plugin
@@ -106,10 +106,17 @@ def finish():
                       freecad_version=FreeCAD.Version()[:3], cadwiz_version=plugin.CADWIZ_VERSION,
                       loaded_source=str(Path(plugin.__file__).resolve().parents[3]),
                       communication_title=title.text() if title else '',
-                      guidance_present=bool(guidance and 'quick buttons above' in guidance.text()),
+                      guidance_present=bool(guidance and 'Point, Highlight' in guidance.text() and 'Press Show' in guidance.text()),
                       aiwiz_tabs=[aiwiz.tabText(i) for i in range(aiwiz.count())] if aiwiz else [],
                       restored_ai_choice=getattr(getattr(panel, 'free_ai', None), 'route', ''))
         result['support_button_visible'] = bool(support and support.isVisible())
+        if support:
+            support.click()
+            FreeCADGui.updateGui()
+            help_text = ' '.join(label.text() for label in window.findChildren(QtWidgets.QLabel) if label.isVisible())
+            result['help_choices_visible'] = ('CADWiz, help me.' in help_text and "CADWiz, I've got an idea." in help_text and 'support@cadwiz.app' in help_text)
+            creating.click()
+            FreeCADGui.updateGui()
         result['working_file_button_visible'] = bool(working and working.isVisible())
         if RUN_NEIL_GUI:
             import sys
@@ -158,12 +165,12 @@ QtCore.QTimer.singleShot(12000, finish)
                                      env=env,capture_output=True,text=True,timeout=30)
                 (out/'reference-probe.log').write_text(probe.stdout+probe.stderr)
         assert record['workbench_registered'] and record['panel_visible'], record
-        assert record['support_button_visible'] and record['working_file_button_visible'], record
+        assert record['support_button_visible'] and record.get('help_choices_visible') and record['working_file_button_visible'], record
         if label == 'clean-install':
             assert record.get('pulley_native_gui', {}).get('status') == 'PASS', record
         expected_version = json.loads((repo/'CADWiz/Resources/claude-extension/manifest.json').read_text())['version']
         assert record['cadwiz_version'] == expected_version, record
-        assert record['communication_title'] == 'Wiz communication screen' and record['guidance_present'], record
+        assert record['communication_title'] == 'Communication screen:' and record['guidance_present'], record
         assert record['aiwiz_tabs'] == ['AI Wiz Setup', 'AI Wiz Management'], record
         assert Path(record['loaded_source']).samefile(mod/'CADWiz'), record
         if label != 'clean-install':

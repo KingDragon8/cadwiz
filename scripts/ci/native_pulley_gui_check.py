@@ -37,7 +37,8 @@ def check(app, gui, folder, panel):
     assert panel.full.isVisible() and panel.full_scroll.isVisible()
     assert panel.full.width() <= panel.full_scroll.viewport().width(), 'Panel content exceeds its viewport'
     assert panel.full_scroll.horizontalScrollBar().maximum() == 0, 'No horizontal scrolling should be necessary'
-    help_button = panel.full.findChild(panel.QtWidgets.QPushButton, 'CADWiz_Support_Help')
+    help_button = panel.full.findChild(panel.QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
+    assert help_button is not None and help_button.isVisible(), 'Help & Support tab must be visible'
     help_rect = help_button.rect()
     help_top = help_button.mapTo(panel.full_scroll.viewport(),help_rect.topLeft())
     assert panel.full_scroll.viewport().rect().contains(help_top), 'Help must be visible on the home panel'
