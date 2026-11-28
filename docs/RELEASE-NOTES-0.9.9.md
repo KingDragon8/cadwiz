@@ -1,4 +1,4 @@
-# CADWiz 9.9.5
+# CADWiz 0.9.9
 
 Owner-authorized beta update, 2026-11-28. This is not the final 1.0 release.
 
