@@ -137,11 +137,12 @@ def test_commit_failure_restores_old_addon_record_and_manager(area):
     assert (area.data / 'windows_installer.py').read_bytes() == helper
 
 
-def test_existing_modified_manager_and_open_freecad_are_not_overwritten(area):
+def test_modified_manager_is_backed_up_and_repaired_but_open_freecad_blocks(area):
     install(area)
     manager = area.data / 'windows_installer.py'; manager.write_text('owner changes')
-    with pytest.raises(installer.SetupError, match='preserved'): install(area)
-    assert manager.read_text() == 'owner changes'
+    receipt = install(area)
+    assert manager.read_bytes() == Path(installer.__file__).read_bytes()
+    assert any(p.read_text() == 'owner changes' for p in Path(receipt['recovery_backup']).glob('file-*'))
     with pytest.raises(installer.SetupError, match='FreeCAD is open'):
         installer.install(area.source, area.info, area.mod, area.data, running=lambda: True)
 
@@ -199,8 +200,9 @@ def test_reinstall_after_uninstall_reuses_only_verified_manager_files(area):
     assert installer.owned_addon(area.mod / 'CADWiz', receipt['installation_id'])
     installer.uninstall(area.data, running=lambda: False)
     (area.data / 'windows_installer.py').write_text('owner modified manager')
-    with pytest.raises(installer.SetupError, match='preserved'):
-        install(area)
+    result = install(area)
+    assert result['recovery_backup']
+    assert any(p.read_text() == 'owner modified manager' for p in Path(result['recovery_backup']).glob('file-*'))
 
 
 def test_wizard_registration_failure_rolls_back_addon_and_manager(area):
@@ -236,3 +238,57 @@ def test_addon_manager_nested_installation_is_backed_up(area):
     receipt = install(area)
     assert (Path(receipt['backup']) / 'owner-model.FCStd').read_bytes() == b'owner fixture'
     assert (Path(receipt['backup']) / 'CADWiz/important.txt').is_file()
+
+
+def test_orphan_helper_without_receipt_repairs_and_preserves_bytes(area):
+    area.data.mkdir(parents=True)
+    helper = area.data / 'windows_installer.py'
+    helper.write_bytes(b'old interrupted setup')
+    prefs = area.data / 'preferences.json'; prefs.write_bytes(b'keep preferences')
+    receipt = install(area)
+    assert receipt['recovered_setup_files'] == [str(helper)]
+    assert any(p.read_bytes() == b'old interrupted setup' for p in Path(receipt['recovery_backup']).glob('file-*'))
+    assert prefs.read_bytes() == b'keep preferences'
+
+
+def test_recovered_modified_helper_is_restored_on_later_failure(area):
+    first = install(area)
+    helper = area.data / 'windows_installer.py'; helper.write_bytes(b'custom old helper')
+    before = (area.data / 'install.json').read_bytes()
+    def fail(_):
+        raise OSError('registration failure')
+    with pytest.raises(OSError, match='registration failure'):
+        install(area, commit=fail)
+    assert helper.read_bytes() == b'custom old helper'
+    assert (area.data / 'install.json').read_bytes() == before
+    assert installer.owned_addon(area.mod / 'CADWiz', first['installation_id'])
+
+
+def test_directory_at_helper_path_is_never_replaced(area):
+    (area.data / 'windows_installer.py').mkdir(parents=True)
+    with pytest.raises(installer.SetupError, match='preserved'):
+        install(area)
+    assert (area.data / 'windows_installer.py').is_dir()
+
+
+@pytest.mark.parametrize('owned', [True, False])
+def test_stale_uninstall_shortcut_repaired_only_for_cadwiz_target(area, owned):
+    link = area.root / 'Start Menu/Programs/CADWiz/Uninstall CADWiz.lnk'
+    link.parent.mkdir(parents=True)
+    identity = str(area.data / 'windows_wizard.py') if owned else 'unrelated app'
+    original = b'fixture shortcut ' + identity.encode('utf-16-le')
+    link.write_bytes(original)
+    def prepare(specs, stage, helper):
+        replacement = stage / 'new.lnk'; replacement.write_bytes(b'new shortcut')
+        return [(replacement, link)]
+    def run():
+        return installer.install(area.source, area.info, area.mod, area.data,
+            specs=[{'path': str(link)}], prerequisite=lambda _: None,
+            make_shortcuts=prepare, running=lambda: False)
+    if owned:
+        receipt = run()
+        assert link.read_bytes() == b'new shortcut'
+        assert any(p.read_bytes() == original for p in Path(receipt['recovery_backup']).glob('file-*'))
+    else:
+        with pytest.raises(installer.SetupError, match='preserved'): run()
+        assert link.read_bytes() == original

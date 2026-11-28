@@ -96,8 +96,18 @@ def main():
     run('graphical-uninstaller-dependencies', [str(args.freecad_bin / 'python.exe'),
                                              str(data / 'windows_wizard.py'), '--qt-check', '--yes'])
     (profile / 'Mod/CADWiz/owner-model.FCStd').write_bytes(b'PRIVATE FIXTURE PRESERVE ME')
+    # Reproduce the owner's stale Start Menu uninstall shortcut with real WSH.
+    changed_link = menu / 'Uninstall CADWiz.lnk'
+    modify_link = qa / 'modify-shortcut.ps1'
+    modify_link.write_text('param([string]$Path)\n$s=New-Object -ComObject WScript.Shell\n'
+                          '$l=$s.CreateShortcut($Path); $l.Description="Previous CADWiz installer"; $l.Save()\n')
+    run('stale-shortcut-fixture', ['powershell.exe', '-NoProfile', '-File', str(modify_link), '-Path', str(changed_link)])
+    stale_bytes = changed_link.read_bytes()
+    assert hashlib.sha256(stale_bytes).hexdigest() != receipt['shortcut_hashes'][str(changed_link)]
     install('upgrade')
     receipt = json.loads((data / 'install.json').read_text())
+    assert receipt['recovery_backup']
+    assert any(p.read_bytes() == stale_bytes for p in Path(receipt['recovery_backup']).glob('file-*'))
     assert (Path(receipt['backup']) / 'owner-model.FCStd').read_bytes() == b'PRIVATE FIXTURE PRESERVE ME'
     remove('uninstall')
     install('reinstall-after-uninstall')

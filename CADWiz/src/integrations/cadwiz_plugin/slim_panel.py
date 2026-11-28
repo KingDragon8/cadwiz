@@ -83,11 +83,12 @@ NO_BRIDGE = "Not connected — CADWiz's plug-in did not start; close and reopen 
 NO_BRIDGE_TODO = "Close FreeCAD and open it again. If the light stays red, open Setup below."
 NO_PICTURE = "A picture of the model appears here after your assistant builds or changes it."
 NO_MODEL = "Open or create a model in FreeCAD and it appears here, in any workbench."
-COMMUNICATION_TITLE = "Wiz communication screen"
+COMMUNICATION_TITLE = "Communication screen:"
 COMMUNICATION_GUIDANCE = (
-    "Use the quick buttons above to control the model.\n\n"
-    "Use the tools below to point to and mark things in this communication screen "
-    "so you can explain to your AI partner what you want done."
+    "Ask your connected AI assistant to find online models or search the internet for similar designs.\n\n"
+    "As you develop your model, use Point, Highlight, Circle or the other tools below "
+    "to mark the part you mean. Press Show, then tell your assistant what you want "
+    "to change, ask a question, or explain your idea."
 )
 FROZEN = "Frozen. Now tell your assistant what you mean, in its app."
 CLAUDE_HAS_IT = "Your assistant has it"
@@ -553,12 +554,6 @@ class _Panel:
         column.setContentsMargins(14, 10, 14, 10)
         column.setSpacing(8)
         column.addWidget(self._build_header())
-        help_button = QtWidgets.QPushButton("Help: ask your assistant or email CADWiz", self.full)
-        help_button.setObjectName("CADWiz_Support_Help")
-        help_button.setToolTip("Get help with a problem or question. No special phrase to remember.")
-        from integrations.cadwiz_plugin.support_help import show_help
-        help_button.clicked.connect(lambda _checked=False: show_help(self))
-        column.addWidget(help_button)
         column.addWidget(self._build_page_bar())
         working_button = QtWidgets.QPushButton('Working file: create a variant or edit', self.full)
         working_button.setObjectName('CADWiz_Working_File')
@@ -577,6 +572,9 @@ class _Panel:
         from integrations.cadwiz_plugin.aiwiz import AIWizPage
         self.free_ai = AIWizPage(self)
         self.pages.addWidget(self.free_ai.page)
+        from integrations.cadwiz_plugin.support_help import build_help_page
+        self.help_page = build_help_page(self, self.setup.help_box)
+        self.pages.addWidget(self.help_page)
         column.addWidget(self.pages, 1)
         self.strip = self._build_strip()
         outer.addWidget(self.strip)
@@ -618,13 +616,17 @@ class _Panel:
     def screen(self) -> Any:
         session = self.session()
         if session is not None and getattr(session, "screen", None) is not None:
-            return session.screen
-        if self._local_screen is None:
-            from integrations.cadwiz_plugin.screen import ScreenState
+            screen = session.screen
+        else:
+            from integrations.cadwiz_plugin.screen import ProjectScreens
             from integrations.cadwiz_plugin.session import plugin_data_dir
 
-            self._local_screen = ScreenState(plugin_data_dir())
-        return self._local_screen
+            if self._local_screen is None:
+                self._local_screen = ProjectScreens(plugin_data_dir())
+            screen = self._local_screen.for_document(self.document())
+        screen.compose = self.compose_now
+        screen.current_view = lambda: (self.picture_camera, self.picture_aspect)
+        return screen
 
     def gui(self) -> Any:
         with contextlib.suppress(Exception):
@@ -729,19 +731,18 @@ class _Panel:
         self.connector = None
         self.undo_connection_button = QtWidgets.QPushButton("Undo connection", header)
         self.undo_connection_button.clicked.connect(self.undo_connection)
-        self.manual_connection_button = QtWidgets.QPushButton("Manual connection", header)
-        self.manual_connection_button.clicked.connect(self.manual_connection)
         info.addLayout(self.ai_choice.row)
         for widget in (self.todo, self.working):
             info.addWidget(widget)
         self.setup_status_label = QtWidgets.QLabel("Checking the local connection setup…", header)
         self.setup_status_label.setWordWrap(True)
         info.addWidget(self.setup_status_label)
-        setup_actions = _make_flow_layout(self.QtCore, QtWidgets)(None, 6)
+        actions_widget = QtWidgets.QWidget(header)
+        actions_widget.setObjectName('CADWiz_Connection_Actions')
+        setup_actions = _make_flow_layout(self.QtCore, QtWidgets)(actions_widget, 6)
         setup_actions.addWidget(self.connect_button)
         setup_actions.addWidget(self.undo_connection_button)
-        setup_actions.addWidget(self.manual_connection_button)
-        info.addLayout(setup_actions)
+        info.addWidget(actions_widget)
         row.addStretch(1)
         header_column.addLayout(info)
         return header
@@ -755,8 +756,8 @@ class _Panel:
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         self.page_buttons = []
-        for index, name in enumerate(("Creating", "Printing", "Setup", "AIWiz")):
-            button = QtWidgets.QPushButton(name, bar)
+        for index, name in enumerate(("Creating", "Printing", "Setup", "AIWiz", "Help & Support")):
+            button = QtWidgets.QPushButton(name.replace('&', '&&'), bar)
             button.setObjectName(f"CADWiz_Page_{name}")
             button.setProperty("role", "page")
             button.setCheckable(True)
@@ -1138,7 +1139,7 @@ class _Panel:
             from integrations.cadwiz_plugin import setup_startup, install_setup
             self.setup_status_label.setText(setup_startup.status["message"])
             self.undo_connection_button.setVisible(any((install_setup.data_dir() / n).exists() for n in ("codex-undo.json", "duplicate-undo.json", "claude-undo.json")))
-            self.manual_connection_button.setVisible(selected != "claude")
+            self.setup.manual_connection_button.setVisible(selected != "claude")
         return light
 
     def connect_claude(self) -> None:
@@ -1603,7 +1604,8 @@ class _Panel:
         store = self._store()
         latest = store.latest() if store is not None else 0
         from integrations.cadwiz_plugin.engineering_control import mark_geometry
-        screen.freeze(picture=str(marked), clean_picture=str(clean), camera=camera, aspect=aspect, selection=view_link.selection(gui),
+        from integrations.cadwiz_plugin.freeze_compat import freeze_frame
+        freeze_frame(screen, picture=str(marked), clean_picture=str(clean), camera=camera, aspect=aspect, selection=view_link.selection(gui),
                       view=("cut-away, " if view_link.is_cut_away(view) else "")
                       + ("parts pulled apart (Assembly), " if view_link.is_exploded(document) else "") + view_link.view_name(camera),
                       cut_away=view_link.is_cut_away(view),
@@ -1760,6 +1762,17 @@ class _Panel:
 
     # ---- the slow refresh -----------------------------------------------------------------------
     def refresh(self) -> None:
+        screen = self.screen()
+        if getattr(self, '_displayed_project_screen', None) is not screen:
+            self._displayed_project_screen = screen
+            self.picture = None
+            self.picture_camera = None
+            self.picture_signature = None
+            self.pending_signature = None
+            self.compare = None
+            self.seen_read = None
+            self.concepts_view.seen_rounds = -1
+        self.communication_guidance.setVisible(self.picture is None and self.compare is None)
         if self.pages.currentIndex() == 3:
             self.free_ai.refresh()
         light = self.light_now()
@@ -1802,7 +1815,7 @@ class _Panel:
         same_file = session is not None and document is not None and str(getattr(document, "FileName", "")) == session.state.get("file")
         level = str(session.state.get("editability", "")) if same_file else ""
         text = "Last editability check: " + (level or "not verified — use Setup → Check model health")
-        if session is not None and session.document_authority is not None:
+        if session is not None and getattr(session, 'document_authority', None) is not None:
             authority = session.document_authority
             text += '\nWorking file: ' + Path(authority.target_path).name
             if authority.source_path:

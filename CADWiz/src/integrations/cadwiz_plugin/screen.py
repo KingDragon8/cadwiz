@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Steve Gregerson / WizLabs
 """What the founder and Claude look at together (ORDER-2026-10-18-01).
 
-One `ScreenState` per FreeCAD session, held by the plug-in session so the panel
+One `ScreenState` per project file, held by the plug-in session so the panel
 and Claude's tools share it (both run on FreeCAD's window thread):
 
   * the marks on the Visual Communications Screen -- his (blue) and Claude's
@@ -20,7 +20,10 @@ view, and this keeps the record.
 from __future__ import annotations
 
 import json
+import hashlib
+import os
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -42,6 +45,50 @@ HOW_TO_READ = ("The first picture is exactly what the user froze: their marks ar
 
 def _utc() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+class ProjectScreens:
+    """Keep saved-file histories separate; never guess ownership of legacy history."""
+
+    def __init__(self, folder: str | Path) -> None:
+        self.folder = Path(folder) / 'project-screens'
+        self.saved: dict[str, ScreenState] = {}
+        self.documents: dict[int, tuple[Any, ScreenState, bool]] = {}
+        self.empty = ScreenState(self.folder / ('empty-' + uuid.uuid4().hex))
+
+    def for_document(self, document: Any) -> ScreenState:
+        if document is None:
+            return self.empty
+        filename = str(getattr(document, 'FileName', '') or '')
+        key = os.path.normcase(str(Path(filename).resolve())) if filename else ''
+        previous = self.documents.get(id(document))
+        if key:
+            if key not in self.saved:
+                folder = self.folder / hashlib.sha256(key.encode('utf-8')).hexdigest()
+                if previous and previous[0] is document and not previous[2]:
+                    state = previous[1]
+                    state.folder = folder / 'shown'
+                    state.concepts_file = folder / 'concepts' / 'history.json'
+                    state.save_concepts()
+                    if state.shown:
+                        state._write()
+                else:
+                    state = ScreenState(folder)
+                self.saved[key] = state
+            state = self.saved[key]
+        elif previous and previous[0] is document:
+            state = previous[1]
+        else:
+            # Concepts may precede the first model. Claim that unassigned draft
+            # only for a new unsaved document, never for an existing saved file.
+            if self.empty.concepts.rounds:
+                state = self.empty
+                self.empty = ScreenState(self.folder / ('empty-' + uuid.uuid4().hex))
+            else:
+                state = ScreenState(self.folder / ('unsaved-' + uuid.uuid4().hex))
+        state.active_document = str(getattr(document, 'Name', ''))
+        self.documents[id(document)] = (document, state, bool(key))
+        return state
 
 
 class ScreenState:
@@ -69,6 +116,13 @@ class ScreenState:
         self.compose: Callable[[], str] | None = None
         #: Set by the panel: the camera and picture shape the screen shows now.
         self.current_view: Callable[[], tuple[Camera | None, float]] | None = None
+        try:
+            saved = json.loads((self.folder / 'shown.json').read_text(encoding='utf-8'))
+            if isinstance(saved, dict):
+                self.shown = saved
+                self.frames = int(saved.get('frame', 0))
+        except (OSError, ValueError, TypeError):
+            pass
 
     def book_for(self, document: str) -> MarkBook:
         return self.books.setdefault(str(document or ""), MarkBook())

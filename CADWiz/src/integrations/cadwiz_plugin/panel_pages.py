@@ -533,6 +533,13 @@ class SetupPage:
         for widget in (self.light, self.tools, steps, codex):
 
             l_col.addWidget(widget)
+        advanced = QtWidgets.QLabel("Advanced: manual settings are only needed if the main Connect button cannot configure your assistant.", link)
+        advanced.setWordWrap(True)
+        l_col.addWidget(advanced)
+        self.manual_connection_button = QtWidgets.QPushButton("Advanced: manual connection settings", link)
+        self.manual_connection_button.setObjectName("CADWiz_Manual_Connection")
+        self.manual_connection_button.clicked.connect(panel.manual_connection)
+        l_col.addWidget(self.manual_connection_button)
         column.addWidget(link)
 
         shop, s_col = panel._section(inner, "My workshop", "CADWiz_My_Workshop")
@@ -663,6 +670,7 @@ class SetupPage:
         column.addLayout(save_row)
 
         help_box, x_col = panel._section(inner, "Help & Support")
+        self.help_box = help_box
         contact = QtWidgets.QLabel("<b>Software support:</b> <a href='mailto:support@cadwiz.app'>support@cadwiz.app</a><br>"
                                   "<a href='https://cadwiz.app/support'>cadwiz.app/support</a> — help and feedback options.<br>"
                                   "Automatic support tries to reply promptly. Reply to continue; the owner receives a private copy.<br>"
@@ -776,7 +784,7 @@ class SetupPage:
         x_col.addWidget(clean)
         x_col.addWidget(self.report_result)
         x_col.addWidget(self.report_preview)
-        column.addWidget(help_box)
+        # The same controls live in the dedicated Help & Support page; no duplicates.
 
         from integrations.cadwiz_plugin.slim_panel import _build_line
 
@@ -1157,9 +1165,10 @@ class SetupPage:
         self.report_result.setText("\n".join(lines))
 
     def repair_installation(self) -> None:
+        from integrations.cadwiz_plugin import CADWIZ_VERSION
         self.run_doctor()
         self.report_result.setText(self.report_result.text() + '\n\nRepair CADWiz: Save your work and quit FreeCAD completely. '
-            'Extract the complete 0.9.5 release ZIP. On Mac, run Install-CADWiz.command (or bash scripts/install_macos.sh). '
+            f'Extract the complete {CADWIZ_VERSION} release ZIP. On Mac, run Install-CADWiz.command (or bash scripts/install_macos.sh). '
             'On Linux run bash scripts/install.sh with the selected FreeCAD Python. On Windows rerun Setup.exe. '
             'The Mac/Linux repair stages and verifies files, preserves old installations outside Mod, and prints a rollback manifest. '
             'It does not configure AI accounts. Restart FreeCAD, select CADWiz, verify its panel, then use AI Wiz Setup. '

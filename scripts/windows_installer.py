@@ -249,9 +249,25 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
                     identity = str(target / 'src/integrations/cadwiz_plugin/launch.py') if path.name == 'CADWiz.lnk' else str(data / 'uninstall_windows.ps1')
                     if link_identity(path, identity):
                         replacements[index] = (path, sha(path))
-    for path, expected in replacements:
-        if path.exists() and (linked(path) or expected is None or not path.is_file() or sha(path) != expected):
-            raise SetupError('An existing or modified setup file was preserved: ' + str(path))
+    # These fixed-name setup helpers are replaceable application code, not user data.
+    # Snapshot their current identity, then preserve their bytes in the transaction
+    # before replacement. A stale/missing receipt must not make repair impossible.
+    manager_paths = {data / name for name, _ in manager}
+    recovered = []
+    for index, (path, expected) in enumerate(replacements):
+        if linked(path):
+            raise SetupError('A linked setup file was preserved: ' + str(path))
+        if path.exists() and (expected is None or not path.is_file() or sha(path) != expected):
+            identities = [str(target / 'src/integrations/cadwiz_plugin/launch.py'),
+                          str(data / 'uninstall_windows.ps1'), str(data / 'windows_wizard.py')]
+            if old.get('installation_id'):
+                identities.append(old['installation_id'])
+            recoverable_link = path not in manager_paths and any(link_identity(path, identity) for identity in identities)
+            if (path in manager_paths and path.is_file()) or recoverable_link:
+                replacements[index] = (path, sha(path))
+                recovered.append(path)
+            else:
+                raise SetupError('An existing or modified setup file was preserved: ' + str(path))
     original = source_hashes(source)
     prerequisite(source)
     # Stage outside Mod, on the destination volume; backups are never loadable add-ons.
@@ -293,6 +309,8 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
             backup = transaction / ('file-' + str(index)) if dest.exists() else None
             if backup:
                 shutil.copy2(dest, backup)
+                if sha(backup) != expected:
+                    raise SetupError('Setup backup verification failed. The original file was preserved.')
             fd, name = tempfile.mkstemp(prefix='.cadwiz-', dir=dest.parent); os.close(fd)
             temp = Path(name)
             try:
@@ -306,6 +324,8 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
                    'addon': str(target), 'mod_dir': str(mod), 'python': sys.executable,
                    'freecad_version': info['version'], 'source_hashes': original,
                    'backup': str(earlier) if earlier else None,
+                   'recovery_backup': str(transaction) if recovered else None,
+                   'recovered_setup_files': [str(path) for path in recovered],
                    'managed_files': {str(data / name): sha(data / name) for name, src in manager},
                    'shortcuts': [str(absolute(spec['path'])) for spec in specs],
                    'shortcut_hashes': {str(absolute(spec['path'])): sha(absolute(spec['path'])) for spec in specs}}

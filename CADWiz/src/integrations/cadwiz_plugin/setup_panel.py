@@ -82,12 +82,18 @@ def undo(panel) -> None:
 def values(panel) -> None:
     try:
         info = setup.runtime()
+        if str(getattr(panel.prefs, "ai_app", "")) == "codex_cli":
+            info = dict(info, client_app="codex_cli")
+        connection = setup.server_values(info)
         qt = panel.QtWidgets
         dialog = qt.QDialog(panel.content)
-        dialog.setWindowTitle("Manual OpenAI connection")
+        dialog.setWindowTitle("Advanced connection settings")
         layout = qt.QVBoxLayout(dialog)
+        explanation = qt.QLabel("Only use these settings if the main Connect button could not configure your assistant. Copy them into its MCP connector settings; this is not a separate chat or an API-key entry.", dialog)
+        explanation.setWordWrap(True)
+        layout.addWidget(explanation)
         for label, value in [("Name", "cadwiz"), ("Type", "STDIO"), ("Command", info["python"]),
-                             ("Arguments", json.dumps(setup.server_values(info)["args"]))]:
+                             ("Arguments", json.dumps(connection["args"]))]:
             row = qt.QHBoxLayout()
             row.addWidget(qt.QLabel(label))
             edit = qt.QLineEdit(value)
@@ -97,7 +103,7 @@ def values(panel) -> None:
             button.clicked.connect(lambda _checked=False, v=value: qt.QApplication.clipboard().setText(v))
             row.addWidget(button)
             layout.addLayout(row)
-        layout.addWidget(qt.QLabel('Environment: CADWIZ_CLIENT_APP = chatgpt. Save, then Restart the assistant.'))
+        layout.addWidget(qt.QLabel('Environment: CADWIZ_CLIENT_APP = ' + connection['env']['CADWIZ_CLIENT_APP'] + '. Save, then restart the assistant.'))
         dialog.exec() if hasattr(dialog, "exec") else dialog.exec_()
     except Exception as error:
         panel.QtWidgets.QMessageBox.warning(panel.content, "Manual connection", str(error))

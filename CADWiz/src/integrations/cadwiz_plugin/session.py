@@ -114,9 +114,13 @@ class PluginSession:
                                       "picture": ""}
         #: The screen he and Claude share: marks, the frame he froze with Show
         #: Claude, and whether Claude has read it (ORDER-2026-10-18-01).
-        from integrations.cadwiz_plugin.screen import ScreenState
+        from integrations.cadwiz_plugin.screen import ProjectScreens
 
-        self.screen = ScreenState(self.log_path.parent)
+        self._project_screens = ProjectScreens(self.log_path.parent)
+
+    @property
+    def screen(self):
+        return self._project_screens.for_document(getattr(self.app, 'ActiveDocument', None))
 
     # ---- the one entry point ----------------------------------------------------------
     def call(self, tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -937,7 +941,7 @@ class PluginSession:
             raise TypeError(f"show one to {MAX_CARDS} cards")
         if new_design:
             self.screen.new_design()
-        folder = self.project.folder / "concepts" / f"round-{len(self.screen.concepts.rounds) + 1:02d}-{int(time.time())}"
+        folder = self.screen.concepts_file.parent / f"round-{len(self.screen.concepts.rounds) + 1:02d}-{time.time_ns()}"
         made: list[ConceptCard] = []
         for number, spec in enumerate(specs, start=1):           # every card checked and fetched before the round is shown
             if not isinstance(spec, dict):
