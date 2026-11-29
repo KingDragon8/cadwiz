@@ -239,6 +239,7 @@ _DIFF_KEYS = (
     ("width_mm", "overall width"),
     ("depth_mm", "overall depth"),
     ("height_mm", "overall height"),
+    ("volume_mm3", "volume"),
     ("min_wall_mm", "wall"),
     ("bottom_ports", "small openings in the bottom"),
     ("hole_count", "holes"),
@@ -279,7 +280,9 @@ def measured_diff(old: dict[str, Any], new: dict[str, Any], tolerance: float = 0
         a, b = old.get(key), new.get(key)
         if a is None or b is None or abs(float(a) - float(b)) <= tolerance:
             continue
-        if key in ("hole_count", "bottom_ports"):
+        if key == "volume_mm3":
+            changes.append(f"{label}: {float(a) / 1000:g} → {float(b) / 1000:g} cm³")
+        elif key in ("hole_count", "bottom_ports"):
             changes.append(f"{label}: {int(a)} → {int(b)}")
         else:
             changes.append(f"{label}: {both(float(a))} → {both(float(b))}")

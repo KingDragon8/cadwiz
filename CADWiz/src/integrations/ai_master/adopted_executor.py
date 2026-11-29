@@ -146,7 +146,8 @@ class AdoptedExecutor(AIMasterExecutor):
         return {"success": True, "version": record.version, "diff": diff, "measurements": facts.plain_summary(),
                 "bottom_opening": result.get("bottom_opening"), "images": renders,
                 "editability": facts.editability.display(), "health": health,
-                "limitation": health.get("exception", "")}
+                "limitation": health.get("exception", ""),
+                "stdout": result.get("stdout", ""), "stdout_truncated": bool(result.get("stdout_truncated"))}
 
     # ---- the tools ------------------------------------------------------------
     def build(self, source_version: int | None) -> dict[str, Any]:
@@ -158,9 +159,15 @@ class AdoptedExecutor(AIMasterExecutor):
                                    "project_dir": str(self.project.folder), "render_out": str(out), "views": ["iso"]})
         if not result.get("ok"):
             return {"success": False, "error": result.get("error", "could not measure")}
+        version = current.version if current else 0
+        if not result.get("facts"):
+            self._facts.pop(version, None)
+            self._adopted_facts = None
+            self._empty_note = result.get("note") or "No solid shape yet: an empty document or mesh."
+            return {"success": True, "version": version, "measurements": self._empty_note, "images": []}
+        self._empty_note = ""
         facts = _facts_from_dict(result["facts"])
         finish_report(facts, self.project.contract(), self.printer)
-        version = current.version if current else 0
         self._facts[version] = facts
         self._opening[version] = result.get("bottom_opening") or {}
         return {"success": True, "version": version, "measurements": facts.plain_summary(), "images": result.get("renders") or [],
@@ -205,7 +212,8 @@ class AdoptedExecutor(AIMasterExecutor):
                                    "render_out": str(self.project.object_folder(self.object_name) / "renders" / f"{target.stem}.png"),
                                    "contract": self.project.contract().to_dict() if self.project.contract() else None})
         if not result.get("ok"):
-            return {"success": False, "error": result.get("error"), "error_line": result.get("error_line"), "health": result.get("health")}
+            return {"success": False, "error": result.get("error"), "error_line": result.get("error_line"), "health": result.get("health"),
+                    "stdout": result.get("stdout", ""), "stdout_truncated": bool(result.get("stdout_truncated"))}
         return self._apply(result, target, note)
 
     def annular_edit(self, intent: dict[str, Any]) -> dict[str, Any]:
@@ -279,7 +287,7 @@ class AdoptedExecutor(AIMasterExecutor):
     def measure(self, queries: list[str]) -> dict[str, Any]:
         version, facts = self._current_facts()
         opening = self._opening.get(version) or self.adoption.get("bottom_opening")
-        return {"version": version, "summary": facts.plain_summary() if facts else "", "facts": facts.to_dict() if facts else {},
+        return {"version": version, "summary": facts.plain_summary() if facts else getattr(self, "_empty_note", "No solid shape yet."), "facts": facts.to_dict() if facts else {},
                 "bottom_opening": opening}
 
     def check_print(self, printer: str) -> dict[str, Any]:

@@ -4,7 +4,7 @@ Read CADWIZ-SUPPORT.md in this folder before troubleshooting this release.
 Run read-only Doctor checks first. Do not execute untrusted startup code to
 inspect it. Preserve all user data and use the existing FreeCAD window.
 Ask before repairs or sharing diagnostic information. Do not claim startup or
-AI access from installed files. This support package describes version 0.9.9.
+AI access from installed files. This support package describes version 0.9.6.
 
 Before model changes establish document_operation: inspect, modify, new or variant.
 For a variant, use the exact requested source path and a separately named target;
@@ -19,6 +19,17 @@ in the release for the supported scope, tolerances and tester procedure.
 
 For connection, login or account questions in ordinary language, use diagnostic_status and connection_status. Separate native account results, authenticated heartbeat, document access and successful CAD operations. Never infer a stale PID from an unreachable bridge. A replacement permits only matching-document read-only recovery until the owner explicitly selects its window with Connect. Do not substitute a standalone macro or another GUI for a failed connection.
 
+For inspection of an already open model, use CADWiz tools in the selected FreeCAD
+instance. Linking a project folder or the CADWiz source repository to the chat is
+not a prerequisite. An empty document list is a valid result: tell the user no
+model is open. Separate filesystem permission is needed only when the requested
+file operation requires it; do not request broad repository access to inspect an
+open model. A recent connector signal is distinct from successful model access.
+
 ## Gear quality and model-aware animation (0.9.4)
 
 Read GEAR-QUALITY-GUARD.md before creating or changing involute/helical gears. Use native helical sweeps; kernel validity and source profiles alone do not validate generated flanks. Check intermediate generated sections and inspect shaded teeth. MODEL-ANIMATION.md explains previews and their limits. Preserve parametric history and the existing FreeCAD window.
+
+## Default workspace for creation
+
+Create/build/design/modify/Make it 3D requests use CADWiz tools in the existing FreeCAD window and intended project. For an open-ended new object request, announce a brief search for alternatives, use the preferred sources/licences, and show up to three sourced alternatives inside the CADWiz communication screen. Clearly distinguish reference images, existing downloadable models and original SVG concepts. Research supports creation; it does not move the workspace to Printables or replace the requested build. Skip broad research for a supplied design/picture, an existing selection, a directed edit, direct-construction instructions or an explicit no-search request. If browsing is unavailable, disclose it and offer labelled sketches. If the bridge is unavailable, report the connection issue rather than silently switching workflows. Keep concept selection separate from build authorization and preserve original files.

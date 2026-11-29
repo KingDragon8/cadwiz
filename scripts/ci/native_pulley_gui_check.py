@@ -35,13 +35,20 @@ def check(app, gui, folder, panel):
     assert panel.strip.isVisible() and not panel.full_scroll.isVisible()
     panel.host.expand();gui.updateGui()
     assert panel.full.isVisible() and panel.full_scroll.isVisible()
+    for button in [*panel.tool_buttons.values(), panel.show_claude]:
+        assert button.isVisible(), 'Communication control missing: ' + button.text()
+        top = button.mapTo(panel.content, button.rect().topLeft())
+        bottom = button.mapTo(panel.content, button.rect().bottomRight())
+        assert panel.content.rect().contains(top) and panel.content.rect().contains(bottom), (
+            'Communication control outside visible panel: ' + button.text())
+    assert panel.canvas.height() >= 280, 'Communication screen must retain a usable screen-sized area'
     assert panel.full.width() <= panel.full_scroll.viewport().width(), 'Panel content exceeds its viewport'
     assert panel.full_scroll.horizontalScrollBar().maximum() == 0, 'No horizontal scrolling should be necessary'
     help_button = panel.full.findChild(panel.QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
     assert help_button is not None and help_button.isVisible(), 'Help & Support tab must be visible'
     help_rect = help_button.rect()
-    help_top = help_button.mapTo(panel.full_scroll.viewport(),help_rect.topLeft())
-    assert panel.full_scroll.viewport().rect().contains(help_top), 'Help must be visible on the home panel'
+    help_top = help_button.mapTo(panel.content,help_rect.topLeft())
+    assert panel.content.rect().contains(help_top), 'Pinned Help tab must be visible on the home panel'
     window=gui.getMainWindow()
     assert window.screen().availableGeometry().contains(window.frameGeometry()), 'FreeCAD window must fit the desktop'
     session=panel.session()

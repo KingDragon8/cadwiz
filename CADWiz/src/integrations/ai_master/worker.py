@@ -403,12 +403,11 @@ def _loops_at(shape, z):
 
 
 def _bottom_opening(shape, facts):
-    """The bottom opening of a shell (a helmet, a cup). A model measured as solid
-    throughout has none to find: the scan cuts it every half millimetre from the
-    bottom up -- about 50 s on a tennis ball with a swept seam, which then read
-    the seam groove as an "opening" (ORDER-2026-10-19-03)."""
-    if getattr(facts, "hollow", None) is False:
-        return {"which": "bottom", "note": "solid throughout: no opening to measure"}
+    """Measure section loops; volume/area hollow estimates cannot rule out openings.
+
+    A dense case can have a genuine opening, and a groove is not proof of a
+    through-opening. The section result reports its height, not connectivity.
+    """
     return _opening(shape, "bottom")
 
 
@@ -617,14 +616,20 @@ def _job_edit_existing(request, record):
     FreeCAD.setActiveDocument(doc.Name)
     policy = cadwiz_sandbox.SandboxPolicy(request["project_dir"])
     namespace = cadwiz_sandbox.make_sandbox_globals(policy, {"FreeCAD": FreeCAD, "App": FreeCAD, "doc": doc})
+    from integrations.ai_master.script_output import ScriptOutput
+    output = ScriptOutput()
     record["hardened"] = cadwiz_sandbox.harden_process(policy)
     try:
-        exec(compile(request["script"], "<edit script>", "exec"), namespace)  # noqa: S102 - the master's edit, inside the envelope
+        with output:
+            exec(compile(request["script"], "<edit script>", "exec"), namespace)  # noqa: S102 - the master's edit, inside the envelope
     except Exception as error:  # noqa: BLE001
         tb = traceback.extract_tb(sys.exc_info()[2])
         line = next((f.lineno for f in reversed(tb) if f.filename == "<edit script>"), None)
         record.update(ok=False, error=f"{type(error).__name__}: {error}", error_line=getattr(error, "lineno", None) if isinstance(error, SyntaxError) else line)
         return
+    finally:
+        record["stdout"] = output.text
+        record["stdout_truncated"] = output.truncated
     doc.recompute()
     broken = [o.Label for o in doc.Objects if set(map(str, getattr(o, "State", []) or [])) & {"Invalid", "Error"}]
     main, objects = _main_shape(doc)

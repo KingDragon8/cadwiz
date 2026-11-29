@@ -148,10 +148,12 @@ jobs:
           New-Item -ItemType Junction -Path $autoPath -Target (Join-Path $tools 'FreeCAD_1.1.4-Windows-x86_64-py311') | Out-Null
           "CADWIZ_TEST_FREECAD_BIN=$tools\FreeCAD_1.1.4-Windows-x86_64-py311\bin" | Out-File $env:GITHUB_ENV -Append
           "CADWIZ_INNO_COMPILER=$compilerDir\ISCC.exe" | Out-File $env:GITHUB_ENV -Append
+      - name: Required installer failure and recovery matrix
+        run: python scripts/ci/installer_failure_matrix.py --output installer-failure-matrix
       - name: Build the committed customer installer
         run: python scripts/release/build_windows_installer.py --compiler "$env:CADWIZ_INNO_COMPILER" --output windows-release
       - name: Install, upgrade, uninstall and recover using native FreeCAD
-        run: python scripts/ci/windows_installer_acceptance.py --freecad-bin "$env:CADWIZ_TEST_FREECAD_BIN" --installer windows-release/CADWiz-Setup-0.9.9.exe --output windows-acceptance --autodetect
+        run: python scripts/ci/windows_installer_acceptance.py --freecad-bin "$env:CADWIZ_TEST_FREECAD_BIN" --installer windows-release/CADWiz-Setup-0.9.6.exe --output windows-acceptance --autodetect
       - name: Required native launcher MCP handshake, discovery and read-only call
         shell: pwsh
         run: |
@@ -191,6 +193,7 @@ jobs:
         with:
           name: windows-installer-acceptance
           path: |
+            installer-failure-matrix/
             windows-acceptance/
             windows-release/Setup-build.json
             windows-release/Setup-build.log

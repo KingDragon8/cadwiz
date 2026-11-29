@@ -292,3 +292,91 @@ def test_stale_uninstall_shortcut_repaired_only_for_cadwiz_target(area, owned):
     else:
         with pytest.raises(installer.SetupError, match='preserved'): run()
         assert link.read_bytes() == original
+
+
+@pytest.mark.parametrize('failure', ['disk-full', 'access-denied', 'file-locked', 'corrupt-stage', 'corrupt-backup'])
+def test_storage_failure_preserves_old_installation(area, monkeypatch, failure):
+    import errno
+    first = install(area)
+    record = (area.data / 'install.json').read_bytes()
+    manager = (area.data / 'windows_installer.py').read_bytes()
+    (area.mod / 'CADWiz/owner-model.FCStd').write_bytes(b'private model')
+    prefs = area.data / 'preferences.json'; prefs.write_bytes(b'private preferences')
+    (area.source / 'important.txt').write_text('replacement package')
+    copytree, copy2 = installer.shutil.copytree, installer.shutil.copy2
+    def staged(source, dest, *args, **kwargs):
+        if failure == 'disk-full': raise OSError(errno.ENOSPC, 'simulated disk full')
+        result = copytree(source, dest, *args, **kwargs)
+        if failure == 'corrupt-stage' and (Path(dest) / 'important.txt').exists():
+            (Path(dest) / 'important.txt').write_bytes(b'corrupt copy')
+        return result
+    def copied(source, dest, *args, **kwargs):
+        result = copy2(source, dest, *args, **kwargs)
+        if failure == 'corrupt-backup' and Path(dest).name.startswith('file-'):
+            Path(dest).write_bytes(b'corrupt backup')
+        return result
+    def replace(source, dest):
+        if Path(dest).name == 'uninstall_windows.ps1' and failure in {'access-denied', 'file-locked'}:
+            raise PermissionError(errno.EACCES, 'simulated sharing violation or access denied')
+        os.replace(source, dest)
+    monkeypatch.setattr(installer.shutil, 'copytree', staged)
+    monkeypatch.setattr(installer.shutil, 'copy2', copied)
+    with pytest.raises((OSError, installer.SetupError)): install(area, replace=replace)
+    assert installer.owned_addon(area.mod / 'CADWiz', first['installation_id'])
+    assert (area.mod / 'CADWiz/important.txt').read_text() == 'fixture package'
+    assert (area.mod / 'CADWiz/owner-model.FCStd').read_bytes() == b'private model'
+    assert (area.data / 'install.json').read_bytes() == record
+    assert (area.data / 'windows_installer.py').read_bytes() == manager
+    assert prefs.read_bytes() == b'private preferences'
+
+
+@pytest.mark.parametrize('broken', ['missing-init', 'missing-addon', 'invalid-receipt'])
+def test_bad_package_or_record_preserves_working_install(area, broken):
+    first = install(area)
+    if broken == 'missing-init': (area.source / 'InitGui.py').unlink()
+    elif broken == 'missing-addon': (area.source / 'src/integrations/cadwiz_plugin/addon.py').unlink()
+    else: (area.data / 'install.json').write_bytes(b'{interrupted record')
+    record = (area.data / 'install.json').read_bytes()
+    with pytest.raises(installer.SetupError): install(area)
+    assert installer.owned_addon(area.mod / 'CADWiz', first['installation_id'])
+    assert (area.data / 'install.json').read_bytes() == record
+
+
+def test_freecad_opening_during_setup_preserves_install(area):
+    first = install(area); record = (area.data / 'install.json').read_bytes()
+    observations = iter([False, True])
+    with pytest.raises(installer.SetupError, match='opened during setup'):
+        installer.install(area.source, area.info, area.mod, area.data, prerequisite=lambda _: None,
+            make_shortcuts=lambda *args: [], running=lambda: next(observations))
+    assert installer.owned_addon(area.mod / 'CADWiz', first['installation_id'])
+    assert (area.data / 'install.json').read_bytes() == record
+
+
+def test_concurrent_helper_edit_is_preserved_and_addon_restored(area):
+    first = install(area); helper = area.data / 'windows_installer.py'
+    def concurrent_edit(_): helper.write_bytes(b'concurrent external edit')
+    with pytest.raises(installer.SetupError, match='changed during installation'):
+        installer.install(area.source, area.info, area.mod, area.data, prerequisite=concurrent_edit,
+            make_shortcuts=lambda *args: [], running=lambda: False)
+    assert helper.read_bytes() == b'concurrent external edit'
+    assert installer.owned_addon(area.mod / 'CADWiz', first['installation_id'])
+
+
+def test_verification_timeout_preserves_install(area, monkeypatch):
+    first = install(area); record = (area.data / 'install.json').read_bytes()
+    def timeout(*args, **kwargs): raise installer.subprocess.TimeoutExpired('helper', 180)
+    monkeypatch.setattr(installer.subprocess, 'run', timeout)
+    with pytest.raises(installer.subprocess.TimeoutExpired):
+        installer.install(area.source, area.info, area.mod, area.data, running=lambda: False)
+    assert installer.owned_addon(area.mod / 'CADWiz', first['installation_id'])
+    assert (area.data / 'install.json').read_bytes() == record
+
+
+def test_unicode_profile_and_package_paths(area):
+    root = area.root / 'Profile-\u00e9-\u8bbe\u8ba1'
+    source = root / 'Package/CADWiz'; shutil.copytree(area.source, source)
+    mod = root / 'FreeCAD/Mod'; data = root / 'CADWiz setup'
+    info = dict(area.info, user_data=str(mod.parent), mod_dir=str(mod))
+    result = installer.install(source, info, mod, data, prerequisite=lambda _: None,
+                              make_shortcuts=lambda *args: [], running=lambda: False)
+    assert installer.owned_addon(mod / 'CADWiz', result['installation_id'])

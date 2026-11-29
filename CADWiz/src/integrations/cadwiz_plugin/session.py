@@ -137,6 +137,9 @@ class PluginSession:
             if mutating and self.document_authority is None and not safe_new:
                 raise ControlError('USER INPUT REQUIRED', 'Bind the requested source and working document with document_operation (modify, new or variant) before editing. An active window alone does not authorize a target.')
             if mutating and self.document_authority is not None:
+                if tool == 'build_model' and args.get('new_document') and self._reuse_empty_failed_draft(args):
+                    args.pop('new_document')
+                    args['document'] = self.document_authority.target_name
                 if args.get('new_document') or (tool == 'save_document' and args.get('path') and Path(args['path']).resolve() != Path(self.document_authority.target_path).resolve()):
                     raise ControlError('TARGET UNRESOLVED', 'The working target is already protected. Retry on document=' + self.document_authority.target_path + ' and omit new_document. Use the Working file button only to authorize a different target.')
                 self.document_authority.check(self.app, self._document(args.get('document')))
@@ -518,13 +521,19 @@ class PluginSession:
             if outcome.get('verification_status'):
                 return {'ok': False, 'verification_status': outcome['verification_status'],
                         'detail_for_claude': error, 'health': outcome.get('health') or {},
+                        'stdout': outcome.get('stdout', ''), 'stdout_truncated': bool(outcome.get('stdout_truncated')),
                         'say_to_founder': 'The edit failed verification. The last accepted working model was preserved.'}
             if outcome.get("health"):
                 return {"ok": False, "health": outcome["health"], "detail_for_claude": error,
+                        "stdout": outcome.get("stdout", ""), "stdout_truncated": bool(outcome.get("stdout_truncated")),
                         "verification_status": outcome.get('verification_status', 'VERIFICATION FAILED'),
                         "say_to_founder": "The result did not pass its editable-model or dimension checks. I kept the previous model; the construction needs correction."}
             line = outcome.get("error_line")
-            raise _ScriptFailed(error + (f" (line {line})" if line else ""))
+            result = {"ok": False, "say_to_founder": "The code could not complete. The last accepted model was preserved.",
+                      "detail_for_claude": error + (f" (line {line})" if line else ""),
+                      "stdout": outcome.get("stdout", ""), "stdout_truncated": bool(outcome.get("stdout_truncated"))}
+            self._attach_report(result, "CW-PLUGIN-FAIL", "build_model")
+            return result
         state = executor.current_state() if hasattr(executor, "current_state") else {}
         self.state.update(version=int(state.get("version") or 0), last_change=str(outcome.get("diff") or state.get("diff") or ""),
                           measurements=str(outcome.get("measurements") or ""),
@@ -611,6 +620,23 @@ class PluginSession:
                 "file": str(getattr(target, "FileName", "")), "version": executor.store.latest(),
                 "presentation_note": "Use the geometry render to verify the requested document; an empty live viewport is not proof of success."}
 
+    def _reuse_empty_failed_draft(self, args):
+        """Only an explicit retry of this session's unchanged empty draft is safe."""
+        draft = getattr(self, '_retry_draft', None)
+        authority = self.document_authority
+        if not draft or not draft['failed'] or authority.mode != 'new':
+            return False
+        if _safe_doc_name(str(args['new_document'])) != draft['requested']:
+            return False
+        if authority.target_path != draft['path'] or authority.target_name != draft['name']:
+            return False
+        target = self._document(authority.target_name)
+        if args.get('document') and self._document(args['document']) is not target:
+            return False
+        from integrations.cadwiz_plugin.engineering_control import file_hash
+        return (not list(target.Objects) and same_file(target.FileName, draft['path'])
+                and file_hash(draft['path']) == draft['sha256'])
+
     def _build_model(self, code: str, document: str | None = None, note: str = "", new_document: str | None = None) -> dict[str, Any]:
         if not code.strip():
             raise PlainError("There was no FreeCAD code to run.")
@@ -633,12 +659,26 @@ class PluginSession:
             from integrations.cadwiz_plugin.engineering_control import DocumentAuthority
             self.document_authority = DocumentAuthority('new', str(path.resolve()), created.Name)
             self.state['document_authority'] = self.document_authority.record()
+            from integrations.cadwiz_plugin.engineering_control import file_hash
+            self._retry_draft = {'requested': name, 'path': str(path.resolve()), 'name': created.Name,
+                                 'sha256': file_hash(path), 'failed': False}
         target = self._document(document)
         executor = self._executor(target)
         # New designs are already required to prove editability in the worker.
         # Existing legacy geometry retains its actual capability classification.
         executor.require_parametric = False
-        return self._after_change(executor, executor.edit_existing(code, note or "built by Claude"))
+        try:
+            result = self._after_change(executor, executor.edit_existing(code, note or "built by Claude"))
+        except Exception:
+            if getattr(self, '_retry_draft', None):
+                self._retry_draft['failed'] = True
+            raise
+        if getattr(self, '_retry_draft', None):
+            if result.get('ok', result.get('success', True)):
+                self._retry_draft = None
+            else:
+                self._retry_draft['failed'] = True
+        return result
 
     def _edit_object(self, object: str | None = None, parameters: dict[str, Any] | None = None, script: str | None = None,  # noqa: A002
                      inner_bottom_circumference_mm: float | None = None, note: str = "", document: str | None = None) -> dict[str, Any]:

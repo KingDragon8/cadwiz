@@ -110,7 +110,7 @@ def test_the_toolbar_names_the_eight_marks_in_the_approved_order() -> None:
 def test_the_scrolling_part_of_page_one_keeps_to_its_share() -> None:
     assert slim_panel.lower_max_height(1000) == 400            # the picture keeps most of a tall page
     assert slim_panel.lower_max_height(200) == slim_panel.LOWER_MIN_HEIGHT   # never squeezed to nothing
-    assert slim_panel.CANVAS_MIN_HEIGHT < 220                    # the picture may shrink further than before
+    assert slim_panel.CANVAS_MIN_HEIGHT >= 280  # Owner: retain an expanded screen, not a small text box.
 
 
 def test_every_drag_tool_says_how_when_it_is_only_clicked() -> None:

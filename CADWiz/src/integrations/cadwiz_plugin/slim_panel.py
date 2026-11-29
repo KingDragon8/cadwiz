@@ -163,7 +163,7 @@ NO_FACE_HERE = "Highlight: click on a face of the model (or drag to paint an are
 # CANVAS_MIN_HEIGHT; the scrolling part under the marking bar never below
 # LOWER_MIN_HEIGHT and never above LOWER_MAX_SHARE of the page, so the picture
 # keeps most of the room.
-CANVAS_MIN_HEIGHT = 160
+CANVAS_MIN_HEIGHT = 280
 LOWER_MIN_HEIGHT = 100
 LOWER_MAX_SHARE = 0.4
 THUMB_SIZE = (80, 60)
@@ -549,12 +549,14 @@ class _Panel:
         self.full_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.full_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
         self.full_scroll.setWidget(self.full)
-        outer.addWidget(self.full_scroll, 1)
         column = QtWidgets.QVBoxLayout(self.full)
         column.setContentsMargins(14, 10, 14, 10)
         column.setSpacing(8)
-        column.addWidget(self._build_header())
-        column.addWidget(self._build_page_bar())
+        self.header_widget = self._build_header()
+        self.page_bar = self._build_page_bar()
+        outer.addWidget(self.header_widget)
+        outer.addWidget(self.page_bar)
+        outer.addWidget(self.full_scroll, 1)
         working_button = QtWidgets.QPushButton('Working file: create a variant or edit', self.full)
         working_button.setObjectName('CADWiz_Working_File')
         working_button.setToolTip('Choose an exact source and separate working variant, or explicitly edit this document.')
@@ -576,6 +578,9 @@ class _Panel:
         self.help_page = build_help_page(self, self.setup.help_box)
         self.pages.addWidget(self.help_page)
         column.addWidget(self.pages, 1)
+        # Annotation controls belong to the workspace, not the scrolled document.
+        self.pages.widget(0).layout().removeWidget(self.mark_toolbar)
+        outer.addWidget(self.mark_toolbar)
         self.strip = self._build_strip()
         outer.addWidget(self.strip)
         self.strip.hide()
@@ -588,6 +593,8 @@ class _Panel:
         from integrations.cadwiz_plugin import panel_host
 
         self.host = panel_host.attach(dock, self)
+        from integrations.cadwiz_plugin.build_progress import BuildProgress
+        self.build_progress = BuildProgress(self)
         content._cadwiz_refresh = self.refresh       # type: ignore[attr-defined]
         content._cadwiz_panel = self                 # type: ignore[attr-defined]
         self.fast = QtCore.QTimer(content)
@@ -701,7 +708,9 @@ class _Panel:
         wordmark.setFont(font)
         wordmark.setStyleSheet(f"color: {WORDMARK_BLUE};")
         row.addWidget(wordmark, 0, QtCore.Qt.AlignTop)
-        info = QtWidgets.QVBoxLayout()
+        self.header_details = QtWidgets.QWidget(header)
+        info = QtWidgets.QVBoxLayout(self.header_details)
+        info.setContentsMargins(0, 0, 0, 0)
         info.setSpacing(2)
         self.light = QtWidgets.QLabel(header)
         self.light.setObjectName("CADWiz_Connection_Light")
@@ -717,7 +726,7 @@ class _Panel:
 
         # One row: the light(s) and the Claude/ChatGPT choice, so the header never grows (ORDER-2026-10-19-02).
         self.ai_choice = AiChoice(self, header)
-        info.addWidget(self.light)
+        header_column.addWidget(self.light)
         self.ai_choice.row.removeWidget(self.ai_choice.second)
         info.addWidget(self.ai_choice.second)
         # Connect (ORDER-2026-10-20-01): shown while the light is not green; opens the
@@ -744,7 +753,12 @@ class _Panel:
         setup_actions.addWidget(self.undo_connection_button)
         info.addWidget(actions_widget)
         row.addStretch(1)
-        header_column.addLayout(info)
+        self.header_details_toggle = QtWidgets.QPushButton('Connection details', header)
+        self.header_details_toggle.setCheckable(True)
+        self.header_details_toggle.setChecked(True)
+        self.header_details_toggle.toggled.connect(self.header_details.setVisible)
+        row.addWidget(self.header_details_toggle)
+        header_column.addWidget(self.header_details)
         return header
 
     def _build_page_bar(self) -> Any:
@@ -854,14 +868,10 @@ class _Panel:
         self.communication_title.setFont(title_font)
         self.communication_title.setWordWrap(True)
         column.addWidget(self.communication_title)
-        self.communication_guidance = QtWidgets.QLabel(COMMUNICATION_GUIDANCE.replace('\n\n', ' '), page)
-        self.communication_guidance.setObjectName('CADWiz_Communication_Guidance')
-        self.communication_guidance.setWordWrap(True)
-        self.communication_guidance.setAlignment(QtCore.Qt.AlignCenter)
-        column.addWidget(self.communication_guidance)
         self.screen_stack = QtWidgets.QStackedWidget(page)
         self.canvas = _make_canvas(QtCore, self.QtGui, QtWidgets)(self.screen_stack, self)
         self.canvas.setObjectName("CADWiz_Screen")
+        self.communication_guidance = self.canvas.empty_hint
         from integrations.cadwiz_plugin.panel_pages import ConceptsView
 
         self.concepts_view = ConceptsView(self, self.screen_stack)
@@ -1003,7 +1013,7 @@ class _Panel:
         QtCore, QtWidgets = self.QtCore, self.QtWidgets
         bar = QtWidgets.QFrame(parent)
         bar.setObjectName("CADWiz_Mark_Toolbar")
-        row = QtWidgets.QHBoxLayout(bar)
+        row = QtWidgets.QVBoxLayout(bar)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
         holder = QtWidgets.QWidget(bar)
@@ -1030,11 +1040,11 @@ class _Panel:
         clear.clicked.connect(self.clear_marks)
         flow.addWidget(undo)
         flow.addWidget(clear)
-        row.addWidget(holder, 1)
+        row.addWidget(holder)
         self.show_claude = _button(QtWidgets, "show_claude", bar)
         self.show_claude.setProperty("role", "primary")
         self.show_claude.clicked.connect(lambda: self.freeze_for_claude())
-        row.addWidget(self.show_claude, 0, QtCore.Qt.AlignBottom)
+        row.addWidget(self.show_claude, 0, QtCore.Qt.AlignRight)
         return bar
 
     def _build_versions(self, parent: Any) -> Any:
@@ -1104,6 +1114,10 @@ class _Panel:
 
     def open_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
+        self.mark_toolbar.setVisible(index == 0 and not self.strip.isVisible())
+        self.header_details_toggle.setChecked(index != 0)
+        if index == 0:
+            self.QtCore.QTimer.singleShot(0, lambda: self.full_scroll.ensureWidgetVisible(self.canvas, 0, 12))
         for i, button in enumerate(self.page_buttons):
             button.setChecked(i == index)
         if index == 1:
@@ -1242,6 +1256,9 @@ class _Panel:
     def show_collapsed(self, collapsed: bool) -> None:
         self.full_scroll.setVisible(not collapsed)
         self.full.setVisible(not collapsed)
+        self.header_widget.setVisible(not collapsed)
+        self.page_bar.setVisible(not collapsed)
+        self.mark_toolbar.setVisible(not collapsed and self.pages.currentIndex() == 0)
         self.strip.setVisible(collapsed)
         self.collapse_button.setText("Collapse")
 
@@ -1263,6 +1280,7 @@ class _Panel:
     def watch_view(self) -> None:
         """Every 200 ms: if the view, the model, the selection or the screen size
         changed, take a new picture once it has been still for 150 ms."""
+        self.build_progress.tick()
         if (not self.full.isVisible() or self.pages.currentIndex() != 0 or self.compare is not None
                 or self.screen_stack.currentIndex() != 0):
             return
@@ -1859,6 +1877,16 @@ QWidget#CADWiz_Slim_Panel QCheckBox, QWidget#CADWiz_Slim_Panel QRadioButton {{ f
 QWidget#CADWiz_Slim_Panel QSpinBox, QWidget#CADWiz_Slim_Panel QDoubleSpinBox {{ font-size: {px}px; padding: 2px 4px;
     color: {INK}; background: white; }}
 QWidget#CADWiz_Slim_Panel QScrollArea, QWidget#CADWiz_Slim_Panel QScrollArea > QWidget > QWidget {{ background: #F4F5FD; }}
+QWidget#CADWiz_Slim_Panel QScrollBar:vertical {{ width: 22px; background: #DCE7F7;
+    border: 1px solid #9CB4D9; border-radius: 10px; margin: 0px; }}
+QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical {{ background: {FOUNDER_BLUE};
+    border: 1px solid #0D47A1; border-radius: 8px; min-height: 48px; margin: 2px; }}
+QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical:hover,
+QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical:pressed {{ background: #0D47A1; }}
+QWidget#CADWiz_Slim_Panel QScrollBar::add-line:vertical,
+QWidget#CADWiz_Slim_Panel QScrollBar::sub-line:vertical {{ height: 0px; border: none; }}
+QWidget#CADWiz_Slim_Panel QScrollBar::add-page:vertical,
+QWidget#CADWiz_Slim_Panel QScrollBar::sub-page:vertical {{ background: transparent; }}
 QWidget#CADWiz_Slim_Panel QAbstractItemView {{ color: {INK}; background: white; selection-background-color: {FOUNDER_BLUE};
     selection-color: white; }}
 QWidget#CADWiz_Slim_Panel QTextEdit, QWidget#CADWiz_Slim_Panel QPlainTextEdit {{ color: {INK}; background: white; }}
@@ -2104,7 +2132,8 @@ def _make_canvas(QtCore: Any, QtGui: Any, QtWidgets: Any) -> Any:
                     self.empty_hint_key = empty_model
                     intro = NO_MODEL if empty_model else NO_PICTURE
                     self.empty_hint.setHtml(
-                        '<div align="center"><p>' + intro + '</p></div>')
+                        '<div align="center"><p>' + intro + '</p><p>' +
+                        COMMUNICATION_GUIDANCE.replace('\n\n', '</p><p>') + '</p></div>')
                 self.empty_hint.setGeometry(self.rect().adjusted(18, 12, -18, -12))
                 self.empty_hint.show()
             else:
@@ -2326,12 +2355,9 @@ def _make_flow_layout(QtCore: Any, QtWidgets: Any) -> Any:
             size = QtCore.QSize(0, 0)
             for item in self._items:
                 size = size.expandedTo(item.minimumSize())
-            # Once it has a width, its least height is every row it wraps into at that
-            # width: reporting one row let a short panel squeeze the second row of
-            # marking buttons over the picture (ORDER-2026-10-19-01).
-            width = self.geometry().width()
-            if width > 0:
-                size.setHeight(max(size.height(), self.heightForWidth(width)))
+            # Height depends on the new available width, not the previous geometry.
+            # Caching wrapped rows here kept a narrow initial layout permanently tall.
+            # Parent layouts obtain the wrapped height through heightForWidth.
             return size
 
         def _layout(self, rect: Any, apply: bool) -> int:

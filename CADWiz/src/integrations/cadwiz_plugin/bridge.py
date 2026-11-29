@@ -27,6 +27,7 @@ from typing import Any, Callable
 
 from integrations.cadwiz_plugin.session import plugin_data_dir
 from integrations.cadwiz_plugin.loopback_http import LoopbackHTTPServer
+from integrations.cadwiz_plugin.build_progress import MODEL_TOOLS, timing_key
 
 #: How long after the last hello the panel still says "Connected to Claude".
 CONNECTED_WITHIN_S = 90.0
@@ -64,6 +65,12 @@ class Bridge:
         self.hellos: dict[str, float] = {}
         self.cad_success: dict[str, float] = {}
         self.busy = False
+        self.active_tool = ''
+        self.active_started = 0.0
+        self.active_timing_key = ''
+        self.activity_id = 0
+        self.activity_instance = secrets.token_hex(16)
+        self.last_operation: dict = {}
         self.documents: list[dict[str, Any]] = []
         bridge = self
 
@@ -187,9 +194,22 @@ class Bridge:
                     tool, arguments, box, done = self._jobs.get_nowait()
                 except queue.Empty:
                     return
+                self.activity_id += 1
+                self.active_tool, self.active_started = tool, time.monotonic()
+                self.active_timing_key = timing_key(tool, arguments) if tool in MODEL_TOOLS else ''
                 try:
                     box["reply"] = self._call(tool, arguments)
                 finally:
+                    if tool in MODEL_TOOLS:
+                        self.last_operation = {'id': self.activity_id, 'tool': tool,
+                                               'run_id': timing_key('operation', {'instance': self.activity_instance,
+                                                                                 'id': self.activity_id}),
+                                               'ok': bool((box.get('reply') or {}).get('ok')),
+                                               'timing_key': self.active_timing_key,
+                                               'duration': max(0, time.monotonic() - self.active_started),
+                                               'finished': time.monotonic()}
+                    self.active_tool = ''
+                    self.active_timing_key = ''
                     done.set()
         finally:
             self.busy = False

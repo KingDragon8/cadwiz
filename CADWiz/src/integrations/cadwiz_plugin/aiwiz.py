@@ -211,8 +211,9 @@ class AIWizPage:
 
     def refresh(self):
         apps = connected_apps(self.panel.bridge())
-        self.status.setText(('Connection verified: ' + ', '.join(apps) +
-                             '. Ask your assistant to inspect the open model.') if apps else
+        self.status.setText(('CADWiz connector detected: ' + ', '.join(apps) +
+                             '. This confirms a recent connector signal. To verify model access, '
+                             'ask your assistant to inspect the open FreeCAD document.') if apps else
                             'Choose your AI. No desktop assistant is connected right now.')
         if getattr(self, 'route', '') == 'codex_cli':
             from .codex_cli import connection_status

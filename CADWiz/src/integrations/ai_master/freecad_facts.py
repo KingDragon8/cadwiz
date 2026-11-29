@@ -91,7 +91,8 @@ def _hollow_and_wall(shape: Any, bbox: tuple[float, float, float]) -> tuple[bool
     wall = 2.0 * volume / area
     if wall < 0.15 * min(bbox) or len(getattr(shape, "Shells", []) or []) > 1:
         return True, round(wall, 3)
-    return False, None
+    # Density cannot prove that a solid has no cavities or openings.
+    return None, None
 
 
 def measure_document(document: Any, *, object_name: str = "", subject_names: Iterable[str] | None = None,

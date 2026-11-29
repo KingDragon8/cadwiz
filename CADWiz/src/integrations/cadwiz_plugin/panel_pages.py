@@ -1347,6 +1347,9 @@ class ConceptsView:
             return
         self.panel.screen().save_concepts()
         self.render()
+        if getattr(self.panel, 'build_progress', None) is not None:
+            self.panel.show_screen(0)
+            self.panel.build_progress.request()
         self.panel.flash(f"Now tell your assistant “make it 3D” in its app ({asked['title']}).", self.panel.FOUNDER_BLUE, seconds=5.0)
 
 

@@ -95,7 +95,7 @@ def finish():
         if creating:
             creating.click()
         title = window.findChild(QtWidgets.QLabel, 'CADWiz_Communication_Title')
-        guidance = window.findChild(QtWidgets.QLabel, 'CADWiz_Communication_Guidance')
+        guidance = window.findChild(QtWidgets.QTextBrowser, 'CADWiz_Communication_Guidance')
         aiwiz = window.findChild(QtWidgets.QTabWidget, 'CADWiz_AIWiz')
         content = window.findChild(QtWidgets.QWidget, 'CADWiz_Slim_Panel')
         support = window.findChild(QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
@@ -106,7 +106,7 @@ def finish():
                       freecad_version=FreeCAD.Version()[:3], cadwiz_version=plugin.CADWIZ_VERSION,
                       loaded_source=str(Path(plugin.__file__).resolve().parents[3]),
                       communication_title=title.text() if title else '',
-                      guidance_present=bool(guidance and 'Point, Highlight' in guidance.text() and 'Press Show' in guidance.text()),
+                      guidance_present=bool(guidance and 'Point, Highlight' in guidance.toPlainText() and 'Press Show' in guidance.toPlainText()),
                       aiwiz_tabs=[aiwiz.tabText(i) for i in range(aiwiz.count())] if aiwiz else [],
                       restored_ai_choice=getattr(getattr(panel, 'free_ai', None), 'route', ''))
         result['support_button_visible'] = bool(support and support.isVisible())

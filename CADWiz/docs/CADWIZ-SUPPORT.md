@@ -1,4 +1,4 @@
-# CADWiz support — 0.9.9
+# CADWiz support — 0.9.6
 
 ## Get help from the home panel
 
