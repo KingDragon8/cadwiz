@@ -446,6 +446,8 @@ def _main_shape(doc):
 def _job_adopt(request, record):
     import FreeCAD
 
+    say = _progress(request)
+    say('Reading the saved native model')
     path = request["source_path"]
     doc, kind = _open_any(path)
     if kind != "fcstd" and request.get("save_as"):
@@ -461,13 +463,14 @@ def _job_adopt(request, record):
         # part into a fresh document); there is just nothing to measure yet.
         record.update(ok=True, note="no solid shape yet: a mesh (E0) or an empty document")
         return
+    say('Measuring existing geometry')
     facts, _ = _measure(doc, request)
     record["facts"] = facts.to_dict()
     record["main_object"] = main.Label
     record["objects"] = [{"label": o.Label, "visible": bool(o.Visibility), "bbox_mm": [round(_tight(o.Shape).XLength, 2), round(_tight(o.Shape).YLength, 2), round(_tight(o.Shape).ZLength, 2)],
                           "volume_mm3": round(o.Shape.Volume, 2), "solids": len(o.Shape.Solids)} for o in objects]
     try:
-        record["bottom_opening"] = _bottom_opening(main.Shape, facts)
+        record["bottom_opening"] = _inspection_opening(main.Shape, facts)
     except Exception as error:  # noqa: BLE001
         record["bottom_opening"] = {"error": str(error)}
     visible = [o for o in objects if getattr(o, "Visibility", True)] or objects
@@ -480,6 +483,13 @@ def _job_adopt(request, record):
 def _construction(doc):
     """How the main model was built, when CADWiz can edit it at that level
     (ORDER-2026-10-12-04: a lofted ring body is reshaped by its rings)."""
+    native = [o for o in doc.Objects if str(o.TypeId).startswith('PartDesign::')
+              and str(o.TypeId) not in ('PartDesign::Body', 'PartDesign::Feature')]
+    if native:
+        return {'kind': 'native feature history', 'feature_history': True,
+                'feature_types': sorted({str(o.TypeId) for o in native}),
+                'edit_with': 'set_parameters or edit_existing',
+                'plain': 'Existing native features are retained; unconstrained sketches do not make this a fixed imported solid.'}
     try:
         from integrations.ai_master import lofted_rings
 
@@ -492,15 +502,28 @@ def _construction(doc):
     return {"kind": "solid or parametric model"}
 
 
+def _inspection_opening(shape, facts):
+    # General inspection must not spend its entire deadline slicing hundreds
+    # of repeated grip features. This optional measurement is explicit, never
+    # a claim of solid material or no openings. The section tool stays exact.
+    if len(shape.Faces) > 250:
+        return {'status': 'not_measured', 'reason': 'Detailed opening sections are on demand for this complex model; use the section tool.'}
+    return _bottom_opening(shape, facts)
+
+
 def _progress(request):
     """Progress lines for the founder's screen, written as the job runs."""
     path = request.get("progress_path")
+    import time
+    started = time.monotonic()
 
     def say(text):
         if not path:
             return
         with open(path, "a", encoding="utf-8") as handle:
             handle.write(text.replace("\n", " ") + "\n")
+        with open(path + '.jsonl', 'a', encoding='utf-8') as handle:
+            handle.write(json.dumps({'stage': text, 'elapsed_seconds': round(time.monotonic() - started, 3)}) + '\n')
 
     return say
 
@@ -565,9 +588,11 @@ def _set_parameter(doc, where, value_mm):
 
 def _job_set_parameters(request, record):
     from integrations.ai_master.parametric_checks import STATUS, final_shapes, native_evidence, verify_saved
+    from integrations.ai_master.native_preservation import snapshot, failures, requires_e3
     doc, _ = _open_any(request["source_path"])
     owned = doc.getObject(STATUS) is not None
-    parametric = native_evidence(doc)["functional_tree"]
+    baseline = snapshot(doc)
+    required = requires_e3(new_design=False, baseline=baseline, explicit=request.get('require_parametric', False))
     for where, value in request["changes"].items():
         before = final_shapes(doc)
         old = next((p["value"] for p in _named_parameters(doc) if p["where"] == where), None)
@@ -582,8 +607,12 @@ def _job_set_parameters(request, record):
         record.update(ok=False, error="the model broke after the change: " + ", ".join(broken))
         return
     exception = str((request.get("contract") or {}).get("construction_exception", ""))
-    doc, health = verify_saved(doc, request["result_path_fcstd"], owned=owned, exception=exception)
-    if not health["roundtrip"] or ((owned or parametric) and health["level"] != "E3" and not health["exception"]):
+    preservation_errors = failures(baseline, snapshot(doc))
+    if preservation_errors:
+        record.update(ok=False, error='Native design preservation failed: ' + '; '.join(preservation_errors))
+        return
+    doc, health = verify_saved(doc, request["result_path_fcstd"], owned=owned, exception=exception, probe_parameters=required)
+    if not health["roundtrip"] or (required and health["level"] != "E3" and not health["exception"]):
         record.update(ok=False, health=health, error="The parameter change did not preserve verified editability. The accepted model was preserved.")
         return
     facts, _ = _measure(doc, request)
@@ -606,13 +635,22 @@ def _job_edit_existing(request, record):
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection  # noqa: F401
     import Part  # noqa: F401
 
+    say = _progress(request)
+    say('Opening the protected working copy')
     from integrations.ai_master.parametric_checks import STATUS, final_shapes, native_evidence, remember_references, verify_saved
+    from integrations.ai_master.native_preservation import snapshot, failures, requires_e3
     doc, _ = _open_any(request["source_path"])
     new_design = not bool(final_shapes(doc))
     owned = new_design or doc.getObject(STATUS) is not None
     if not new_design:
         remember_references(doc)
-    preserve_parametric = bool(native_evidence(doc)["functional_tree"])
+    baseline = snapshot(doc)
+    required = requires_e3(new_design=new_design, baseline=baseline, explicit=request.get('require_parametric', False))
+    allowed_curve_changes = request.get('intentional_curve_changes') or []
+    if (not isinstance(allowed_curve_changes, list) or len(allowed_curve_changes) > 64
+            or any(not isinstance(name, str) or name not in baseline['sketches'] for name in allowed_curve_changes)):
+        record.update(ok=False, error='Intentional curve changes must name exact existing sketches; wildcards and unknown sketches are not allowed.')
+        return
     FreeCAD.setActiveDocument(doc.Name)
     policy = cadwiz_sandbox.SandboxPolicy(request["project_dir"])
     namespace = cadwiz_sandbox.make_sandbox_globals(policy, {"FreeCAD": FreeCAD, "App": FreeCAD, "doc": doc})
@@ -620,6 +658,7 @@ def _job_edit_existing(request, record):
     output = ScriptOutput()
     record["hardened"] = cadwiz_sandbox.harden_process(policy)
     try:
+        say('Executing the native feature edit')
         with output:
             exec(compile(request["script"], "<edit script>", "exec"), namespace)  # noqa: S102 - the master's edit, inside the envelope
     except Exception as error:  # noqa: BLE001
@@ -630,6 +669,7 @@ def _job_edit_existing(request, record):
     finally:
         record["stdout"] = output.text
         record["stdout_truncated"] = output.truncated
+    say('Recomputing the native model')
     doc.recompute()
     broken = [o.Label for o in doc.Objects if set(map(str, getattr(o, "State", []) or [])) & {"Invalid", "Error"}]
     main, objects = _main_shape(doc)
@@ -640,17 +680,23 @@ def _job_edit_existing(request, record):
         record.update(ok=False, error="objects in error after the edit: " + ", ".join(broken))
         return
     exception = str((request.get("contract") or {}).get("construction_exception", "")).strip()
-    doc, health = verify_saved(doc, request["result_path_fcstd"], owned=owned, exception=exception)
-    required = new_design or preserve_parametric or owned or request.get("require_parametric", False)
+    preservation_errors = failures(baseline, snapshot(doc), intentional_curve_changes=allowed_curve_changes)
+    if preservation_errors:
+        record.update(ok=False, error='Native design preservation failed: ' + '; '.join(preservation_errors) + '. The accepted model is unchanged.')
+        return
+    say('Saving and reopening for native design verification')
+    doc, health = verify_saved(doc, request["result_path_fcstd"], owned=owned, exception=exception, probe_parameters=required, progress=say)
     if not health["roundtrip"] or (required and health["level"] != "E3" and not health["exception"]):
         record.update(ok=False, health=health, error="The result was not accepted: native editable features must survive save/reopen and a real driving-dimension change. Build sketches with constraints and linked Pad/Pocket features. If native construction is technically impractical, record construction_exception in design_record and disclose the limitation. The accepted model is unchanged.")
         return
+    if allowed_curve_changes:
+        health['intentional_curve_changes'] = allowed_curve_changes
     facts, _ = _measure(doc, request)
     facts.feature_tree["verified_parameters"] = len(health["changed_parameters"]) if health["level"] == "E3" else 0
     from ai_freecad_core.ai_master.fact_layer import finish_report
     finish_report(facts, None)
     main, objects = _main_shape(doc)
-    record.update(ok=True, health=health, facts=facts.to_dict(), bottom_opening=_bottom_opening(main.Shape, facts),
+    record.update(ok=True, health=health, facts=facts.to_dict(), bottom_opening=_inspection_opening(main.Shape, facts),
                   renders=_render(doc, [o for o in objects if getattr(o, "Visibility", True)] or objects, request["render_out"], ["iso"], False) if request.get("render_out") else [])
 
 

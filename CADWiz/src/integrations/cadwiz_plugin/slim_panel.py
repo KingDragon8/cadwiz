@@ -189,6 +189,10 @@ EXAMPLE_SENTENCES = (
 
 # ---- plain values (tested without Qt) ---------------------------------------------------------
 def connection(bridge: Any, seconds_open: float | None = None) -> dict[str, str]:
+    from integrations.cadwiz_plugin.runtime_control import access_error
+    denied = access_error()
+    if denied:
+        return {'light': GREY, 'line': 'CADWiz disabled' if denied['error_code'] == 'CW-DISABLED' else 'AI disconnected by you', 'todo': denied['say_to_founder']}
     """The light. `seconds_open`: how long the panel has been open; for the first
     CONNECTING_GRACE_S with no check-in yet it is amber "Connecting", not red."""
     if bridge is None:
@@ -1136,6 +1140,12 @@ class _Panel:
         bridge = self.bridge()
         light = connection(bridge, time.monotonic() - self.opened_at)
         connector = getattr(self, "connector", None)
+        from integrations.cadwiz_plugin.runtime_control import access_error
+        if access_error() and connector is not None:
+            cancel = getattr(connector, 'cancel', None)
+            if callable(cancel):
+                cancel()
+            self.connector = connector = None
         if connector is not None and bridge is not None:
             connected = (bridge.connected_to(connector.app) if hasattr(bridge, "connected_to")
                          else bool(bridge.connected))
@@ -1158,6 +1168,9 @@ class _Panel:
         return light
 
     def connect_claude(self) -> None:
+        from integrations.cadwiz_plugin.runtime_control import load, set_state
+        if not load()['assistant_access']:
+            set_state(assistant_access=True)
         from integrations.cadwiz_plugin.setup_panel import connect
         choose = getattr(self.bridge(), "select_current", None)
         if callable(choose):

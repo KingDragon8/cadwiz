@@ -97,12 +97,15 @@ jobs:
       - name: Founder reliability regressions and real native worker on every platform
         env:
           CADWIZ_RELIABILITY_EVIDENCE: ${{ runner.temp }}/founder-reliability
+          CADWIZ_RUNTIME_CONTROL_EVIDENCE: ${{ runner.temp }}/runtime-control
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"
-          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py tests/test_learning_handoff.py tests/test_cadwiz_learning.py --junitxml="$RUNNER_TEMP/founder-regressions.xml"
+          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py tests/test_learning_handoff.py tests/test_cadwiz_learning.py tests/test_native_preservation.py tests/test_execution_budget.py tests/test_existing_native_inspection.py tests/test_runtime_control.py tests/test_worker_termination_recovery.py --junitxml="$RUNNER_TEMP/founder-regressions.xml"
           python -c "import xml.etree.ElementTree as E; c=list(E.parse('$RUNNER_TEMP/founder-regressions.xml').iter('testcase')); assert c and all(not list(x) for x in c), 'Founder regressions cannot fail or skip'"
           "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/founder_reliability_native.py
           "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/native_learning_check.py
+          "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/native_runtime_control_check.py
+          "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/native_pulley_controls_check.py
       - name: Native document bridge and restart recovery
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"
@@ -125,6 +128,7 @@ jobs:
             ${{ runner.temp }}/founder-reliability/session-proof.json
             ${{ runner.temp }}/founder-reliability/learning-widget-proof.json
             ${{ runner.temp }}/founder-reliability/learning-window.png
+            ${{ runner.temp }}/runtime-control/runtime-controls-proof.json
             ${{ runner.temp }}/native-launcher-mcp.xml
             ${{ runner.temp }}/native-connection-policy.xml
             ${{ runner.temp }}/distribution/SHA256SUMS.txt

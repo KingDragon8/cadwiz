@@ -203,10 +203,11 @@ class AdoptedExecutor(AIMasterExecutor):
             return {"success": False, "error": result.get("error"), "health": result.get("health")}
         return self._apply(result, target, note or "; ".join(f"{k} = {v:g} mm" for k, v in values.items()))
 
-    def edit_existing(self, script: str, note: str) -> dict[str, Any]:
+    def edit_existing(self, script: str, note: str, *, intentional_curve_changes=None) -> dict[str, Any]:
         self._ensure_backup()
         target = self.store.next_version_file()
         result = self._run_worker({"action": "edit_existing", "source_path": str(self._latest_file()), "script": script,
+                                   "intentional_curve_changes": intentional_curve_changes or [],
                                    "require_parametric": bool(getattr(self, "require_parametric", False)),
                                    "result_path_fcstd": str(target), "object_name": self.object_name, "project_dir": str(self.project.folder),
                                    "render_out": str(self.project.object_folder(self.object_name) / "renders" / f"{target.stem}.png"),

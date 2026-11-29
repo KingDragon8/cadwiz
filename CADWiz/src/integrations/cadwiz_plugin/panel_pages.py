@@ -540,6 +540,17 @@ class SetupPage:
         self.manual_connection_button.setObjectName("CADWiz_Manual_Connection")
         self.manual_connection_button.clicked.connect(panel.manual_connection)
         l_col.addWidget(self.manual_connection_button)
+        controls = QtWidgets.QVBoxLayout()
+        for text, name, handler in [
+            ('Disconnect AI', 'CADWiz_Disconnect_AI', self.disconnect_ai),
+            ('Disable CADWiz', 'CADWiz_Disable', self.disable_cadwiz),
+            ('Cancel operation', 'CADWiz_Cancel_Operation', self.cancel_operation),
+        ]:
+            button = QtWidgets.QPushButton(text, link)
+            button.setObjectName(name)
+            button.clicked.connect(handler)
+            controls.addWidget(button)
+        l_col.addLayout(controls)
         column.addWidget(link)
 
         shop, s_col = panel._section(inner, "My workshop", "CADWiz_My_Workshop")
@@ -862,6 +873,26 @@ class SetupPage:
             spin.setValue(value)
         self.nozzle.setValue(printer.nozzle_mm)
         self.default_box.setChecked(printer.name == self.panel.prefs.default_printer)
+
+    def disconnect_ai(self) -> None:
+        from integrations.cadwiz_plugin.runtime_control import set_state
+        set_state(assistant_access=False)
+        bridge = self.panel.bridge()
+        if bridge is not None:
+            bridge.cancel_operations()
+        self.panel.refresh()
+
+    def disable_cadwiz(self) -> None:
+        from integrations.cadwiz_plugin.addon import disable_runtime
+        disable_runtime()
+
+    def cancel_operation(self) -> None:
+        bridge = self.panel.bridge()
+        if bridge is not None and getattr(bridge, 'active_tool', ''):
+            bridge.cancel_operations()
+            self.tools.setText('Cancellation requested. Waiting for the worker to stop safely; the accepted model is preserved.')
+        else:
+            self.tools.setText('No CADWiz operation is running.')
 
     def _keep_printer(self, index: int) -> None:
         if not 0 <= index < len(self._printers):

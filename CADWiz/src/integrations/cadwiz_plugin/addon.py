@@ -40,6 +40,9 @@ def plugin_bridge() -> Any:
 
 def start_bridge() -> Any:
     global _bridge
+    from integrations.cadwiz_plugin.runtime_control import load
+    if not load()['enabled']:
+        return None
     if _bridge is not None:
         return _bridge
     if os.environ.get("CADWIZ_PLUGIN_BRIDGE", "").strip().lower() == "off":
@@ -89,6 +92,9 @@ def ensure_dock() -> Any:
 
 
 def show_panel() -> Any:
+    from integrations.cadwiz_plugin.runtime_control import load
+    if not load()['enabled']:
+        return show_disabled_panel()
     try:
         dock = ensure_dock()
         dock.show()
@@ -96,6 +102,73 @@ def show_panel() -> Any:
     except Exception as error:  # noqa: BLE001 - FreeCAD must still start; the CADWiz workbench brings it back
         print(f"CADWiz: the panel could not be shown: {type(error).__name__}: {error}")
         return None
+
+
+def show_disabled_panel() -> Any:
+    """A dormant re-enable control only: no bridge, document hooks or polling."""
+    global _dock
+    gui = import_module('FreeCADGui')
+    qt = import_module('PySide.QtWidgets')
+    core = import_module('PySide.QtCore')
+    window = gui.getMainWindow()
+    dock = _dock or window.findChild(qt.QDockWidget, DOCK_OBJECT_NAME)
+    if dock is None:
+        dock = qt.QDockWidget('CADWiz', window)
+        dock.setObjectName(DOCK_OBJECT_NAME)
+        area = getattr(core.Qt, 'RightDockWidgetArea', None)
+        if area is None:
+            area = core.Qt.DockWidgetArea.RightDockWidgetArea
+        window.addDockWidget(area, dock)
+    old = dock.widget()
+    if old is not None:
+        panel = getattr(old, '_cadwiz_panel', None)
+        host = getattr(panel, 'host', None)
+        if host is not None:
+            host.active = False
+            with contextlib.suppress(Exception):
+                host.toolbar.setEnabled(False)
+            with contextlib.suppress(Exception):
+                host.window.removeEventFilter(host._filter)
+                dock.removeEventFilter(host._filter)
+                host.window.workbenchActivated.disconnect(host._workbench_changed)
+        for timer in dock.findChildren(core.QTimer):
+            timer.stop()
+    holder = qt.QWidget(dock)
+    holder.setObjectName('CADWiz_Disabled')
+    layout = qt.QVBoxLayout(holder)
+    words = qt.QLabel('CADWiz is disabled. FreeCAD operates independently. Your models and assistant settings were kept.', holder)
+    words.setWordWrap(True)
+    layout.addWidget(words)
+    button = qt.QPushButton('Enable CADWiz', holder)
+    button.setObjectName('CADWiz_Enable')
+    def enable():
+        global _dock
+        from integrations.cadwiz_plugin.runtime_control import set_state
+        set_state(enabled=True)
+        window.removeDockWidget(dock)
+        dock.deleteLater()
+        _dock = None
+        start_bridge()
+        show_panel()
+    button.clicked.connect(enable)
+    layout.addWidget(button)
+    layout.addStretch()
+    dock.setWidget(holder)
+    if old is not None:
+        old.deleteLater()
+    _dock = dock
+    dock.show()
+    return dock
+
+
+def disable_runtime() -> None:
+    from integrations.cadwiz_plugin.runtime_control import set_state
+    set_state(enabled=False)
+    bridge = plugin_bridge()
+    if bridge is not None:
+        bridge.cancel_operations()
+    stop_bridge()
+    show_disabled_panel()
 
 
 def _schedule_panel_at_startup() -> None:

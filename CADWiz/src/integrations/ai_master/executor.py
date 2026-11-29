@@ -46,6 +46,10 @@ class WorkerFailed(RuntimeError):
     pass
 
 
+class WorkerTimedOut(WorkerFailed):
+    """A bounded computation ended; this is not an assistant connection failure."""
+
+
 def _facts_from_dict(data: dict[str, Any]) -> FactReport:
     """Rebuild a FactReport from the worker's JSON (editability and printer
     are recomputed by `finish_report` from the raw fields)."""
@@ -121,7 +125,8 @@ class AIMasterExecutor:
         if Path(self.freecadcmd).name.lower() in ("freecad.exe", "freecad"):
             raise WorkerFailed("A windowless FreeCAD worker is required. CADWiz will not launch another FreeCAD application to perform this edit.")
         work = Path(tempfile.mkdtemp(prefix="cadwiz_master_"))
-        time_limit_s = float(request.get("time_limit_s") or self.time_limit_s)
+        from integrations.ai_master.execution_budget import seconds_for
+        time_limit_s = seconds_for(request, self.time_limit_s)
         request = dict(request, result_path=str(work / "result.json"), time_limit_s=time_limit_s,
                        memory_limit_bytes=self.memory_limit_bytes, progress_path=str(work / "progress.txt"))
         request_path = work / "request.json"
@@ -147,7 +152,8 @@ class AIMasterExecutor:
             while process.poll() is None:
                 if time.monotonic() - started > ceiling:
                     process.kill()
-                    raise WorkerFailed(f"the job ran past its {time_limit_s:g}-second limit and was stopped")
+                    process.wait(timeout=10)
+                    raise WorkerTimedOut(f"the job ran past its {time_limit_s:g}-second limit and was stopped")
                 if report is not None and progress_path.exists():
                     lines = progress_path.read_text(encoding="utf-8", errors="ignore").splitlines()
                     for line in lines[shown:]:
@@ -160,6 +166,7 @@ class AIMasterExecutor:
         except BaseException:
             if process.poll() is None:
                 process.kill()
+                process.wait(timeout=10)
             raise
         result_path = Path(request["result_path"])
         if not result_path.exists():

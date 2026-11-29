@@ -29,17 +29,21 @@ def shape_signature(obj):
                                          box.XMax, box.YMax, box.ZMax)] + [len(shape.Solids), len(shape.Faces), len(shape.Edges), faces]
 
 
-def final_shapes(doc):
-    result = {}
+def final_objects(doc):
+    result = []
     for obj in doc.Objects:
         kind = str(obj.TypeId)
         if kind in ("App::Part", "App::DocumentObjectGroup", "App::LinkGroup") or kind.startswith(("Sketcher::", *REFERENCE_TYPES)):
             continue
         if kind == "PartDesign::Body" or not getattr(obj, "InList", []):
-            signature = shape_signature(obj)
-            if signature is not None:
-                result[obj.Name] = signature
+            shape = getattr(obj, 'Shape', None)
+            if shape is not None and not shape.isNull():
+                result.append(obj)
     return result
+
+
+def final_shapes(doc):
+    return {obj.Name: shape_signature(obj) for obj in final_objects(doc)}
 
 
 def broken(doc):
@@ -95,15 +99,19 @@ def signature(doc):
 
 
 def native_evidence(doc):
+    def has_shape(obj):
+        shape = getattr(obj, 'Shape', None)
+        return shape is not None and not shape.isNull()
     features = [o for o in doc.Objects if str(o.TypeId).startswith("PartDesign::")
                 and str(o.TypeId) not in ("PartDesign::Body", "PartDesign::Feature")
                 and not str(o.TypeId).startswith(REFERENCE_TYPES)
-                and shape_signature(o) is not None and getattr(o, "OutList", [])]
-    sketches = [o for o in doc.Objects if str(o.TypeId).startswith("Sketcher::") and getattr(o, "Constraints", [])]
-    bodies = [o for o in doc.Objects if str(o.TypeId) == "PartDesign::Body" and shape_signature(o) is not None]
-    fixed_bases = [o for o in doc.Objects if o.TypeId in ("Part::Feature", "PartDesign::Feature") and shape_signature(o) is not None]
+                and has_shape(o) and getattr(o, "OutList", [])]
+    sketches = [o for o in doc.Objects if str(o.TypeId).startswith("Sketcher::") and getattr(o, "Geometry", [])
+                and any(item in features for item in getattr(o, 'InListRecursive', getattr(o, 'InList', [])))]
+    bodies = [o for o in doc.Objects if str(o.TypeId) == "PartDesign::Body" and has_shape(o)]
+    fixed_bases = [o for o in doc.Objects if o.TypeId in ("Part::Feature", "PartDesign::Feature") and has_shape(o)]
     tree = bool(features and sketches and bodies and not fixed_bases and all(getattr(b, "Tip", None) in features for b in bodies)
-                and all(doc.getObject(name).TypeId == "PartDesign::Body" for name in final_shapes(doc)) and not broken(doc))
+                and all(o.TypeId == "PartDesign::Body" for o in final_objects(doc)) and not broken(doc))
     names = sorted({item[4] for item in drivers(doc)})
     verified = []
     status = doc.getObject(STATUS)
@@ -156,25 +164,33 @@ def remember_references(doc):
             and bool(getattr(o, "Visibility", False))])
 
 
-def verify_saved(doc, path, *, owned=False, exception=""):
+def verify_saved(doc, path, *, owned=False, exception="", probe_parameters=True, progress=None):
     """Save/reopen, perturb up to three driving dimensions, discard probes, reopen unchanged."""
     import FreeCAD
+    say = progress or (lambda _message: None)
 
     status = doc.getObject(STATUS)
     exception = exception or str(getattr(status, "ConstructionException", ""))
     present(doc, created=owned)
+    say('Recording baseline geometry for the saved-file check')
     baseline = final_shapes(doc)
+    say('Saving the working revision')
     doc.saveAs(str(path))
     FreeCAD.closeDocument(doc.Name)
+    say('Reopening and recomputing the saved revision')
     doc = FreeCAD.openDocument(str(path))
     doc.recompute()
-    persisted = final_shapes(doc) == baseline and not broken(doc)
+    say('Comparing reopened geometry with the pre-save baseline')
+    reopened_shapes = final_shapes(doc)
+    persisted = reopened_shapes == baseline and not broken(doc)
     evidence = native_evidence(doc)
-    candidates = [(kind, obj.Name, key, label) for obj, kind, key, _value, label in drivers(doc)][:12]
+    candidates = [(kind, obj.Name, key, label) for obj, kind, key, _value, label in drivers(doc)][:12] if probe_parameters else []
     changed = []
     covered = set()
+    probed = False
     if persisted and evidence["functional_tree"]:
         for kind, name, key, label in candidates:
+            probed = True
             obj = doc.getObject(name)
             try:
                 before = final_shapes(doc)
@@ -201,8 +217,9 @@ def verify_saved(doc, path, *, owned=False, exception=""):
                 doc.recompute()
             if len(changed) >= 3 and covered >= set(baseline):
                 break
-    restored = final_shapes(doc) == baseline and not broken(doc)
-    solid = any(len(doc.getObject(name).Shape.Solids) > 0 for name in final_shapes(doc))
+    restored_shapes = final_shapes(doc) if probed else reopened_shapes
+    restored = restored_shapes == baseline and not broken(doc)
+    solid = any(len(doc.getObject(name).Shape.Solids) > 0 for name in restored_shapes)
     report = {"roundtrip": bool(persisted and restored), "changed_parameters": changed,
               "functional_tree": evidence["functional_tree"], "exception": exception,
               "verified_components": sorted(covered),

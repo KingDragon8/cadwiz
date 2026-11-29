@@ -341,6 +341,56 @@ class Cases(unittest.TestCase):
         self.assertTrue(result['ok'],result)
 
 
+    def test_T43_zero_constraint_native_history_and_ordinary_edit(self):
+        from integrations.ai_master.parametric_checks import native_evidence
+        for sketch in (self.a.BaseSketch,self.a.AnnularSketch):
+            for index in reversed(range(sketch.ConstraintCount)):sketch.delConstraint(index)
+        self.a.recompute();self.a.save()
+        evidence=native_evidence(self.a)
+        self.assertEqual(evidence['functional_tree'],1)
+        self.assertEqual(evidence['unconstrained_sketches'],2)
+        target=self.variant()
+        result=self.session.call('build_model',{'document':target.Name,'code':'doc.BasePad.Length=11','note':'Native legacy dimension edit'})
+        self.assertTrue(result['ok'],result)
+        self.assertEqual(result['health']['level'],'E2')
+        self.assertTrue(result['health']['roundtrip'])
+        self.session.document_authority.check_source(App)
+
+    def test_T44_generic_worker_rejects_curve_to_polygon_replacement(self):
+        target=self.variant();before=file_hash(target.FileName)
+        code='''
+import Part,math
+s=doc.AnnularSketch
+for i in reversed(range(s.GeometryCount)):s.delGeometry(i)
+for radius in [20,24]:
+ points=[App.Vector(radius*math.cos(2*math.pi*i/12),radius*math.sin(2*math.pi*i/12),0) for i in range(12)]
+ for a,b in zip(points,points[1:]+points[:1]):s.addGeometry(Part.LineSegment(a,b),False)
+'''
+        result=self.session.call('build_model',{'document':target.Name,'code':code,'note':'Deliberate negative control: curves to polygon'})
+        self.assertFalse(result['ok'],result)
+        self.assertIn('lost curved geometry',json.dumps(result))
+        self.assertEqual(file_hash(target.FileName),before)
+        self.session.document_authority.check_source(App)
+
+
+    def test_T45_explicit_curve_conversion_remains_available(self):
+        target=self.variant()
+        code='''
+import Part,math
+s=doc.AnnularSketch
+for i in reversed(range(s.GeometryCount)):s.delGeometry(i)
+for radius in [20,24]:
+ points=[App.Vector(radius*math.cos(2*math.pi*i/12),radius*math.sin(2*math.pi*i/12),0) for i in range(12)]
+ for a,b in zip(points,points[1:]+points[:1]):s.addGeometry(Part.LineSegment(a,b),False)
+'''
+        result=self.session.call('build_model',{'document':target.Name,'code':code,
+            'intentional_curve_changes':['AnnularSketch'],'note':'Explicitly requested faceted ring, isolated native regression'})
+        self.assertTrue(result['ok'],result)
+        self.assertEqual(result['health']['intentional_curve_changes'],['AnnularSketch'])
+        self.assertTrue(result['health']['roundtrip'])
+        self.session.document_authority.check_source(App)
+
+
 if __name__ == '__main__':
     class Result(unittest.TextTestResult):
         def startTest(self,test):self.started=time.monotonic();super().startTest(test)

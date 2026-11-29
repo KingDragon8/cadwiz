@@ -32,7 +32,7 @@ from integrations.cadwiz_plugin.build_progress import MODEL_TOOLS, timing_key
 #: How long after the last hello the panel still says "Connected to Claude".
 CONNECTED_WITHIN_S = 90.0
 #: How long one request may take before the client is told (the work goes on).
-REQUEST_TIMEOUT_S = 900.0
+REQUEST_TIMEOUT_S = 1500.0  # Bounded adoption + edit workers may each need up to 600s.
 
 
 def bridge_file(pid: int | None = None) -> Path:
@@ -65,6 +65,7 @@ class Bridge:
         self.hellos: dict[str, float] = {}
         self.cad_success: dict[str, float] = {}
         self.busy = False
+        self.cancel_requested = threading.Event()
         self.active_tool = ''
         self.active_started = 0.0
         self.active_timing_key = ''
@@ -89,6 +90,16 @@ class Bridge:
                     self.send_error(400)
                     return
                 if self.path == "/hello":
+                    from integrations.cadwiz_plugin.runtime_control import access_error
+                    denied = access_error()
+                    if denied:
+                        data = json.dumps(denied).encode('utf-8')
+                        self.send_response(403)
+                        self.send_header('Content-Type', 'application/json')
+                        self.send_header('Content-Length', str(len(data)))
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
                     bridge.last_hello = time.time()
                     bridge.client = str(body.get("client", ""))
                     bridge.hellos[app_of(bridge.client)] = bridge.last_hello
@@ -140,7 +151,13 @@ class Bridge:
         atomic_write(self.info_path.parent.parent / "selected-window.json", json.dumps(identity))
 
     def stop(self) -> None:
+        self.cancel_operations()
+        timer = getattr(self, 'timer', None)
+        if timer is not None:
+            timer.stop()
         self._server.shutdown()
+        self._server.server_close()
+        self._thread.join(timeout=2)
         try:
             data = json.loads(self.info_path.read_text(encoding="utf-8"))
             if data.get("instance_id") == self.identity["instance_id"]:
@@ -150,12 +167,18 @@ class Bridge:
 
     @property
     def connected(self) -> bool:
+        from integrations.cadwiz_plugin.runtime_control import access_error
+        if access_error():
+            return False
         return time.time() - self.last_hello < CONNECTED_WITHIN_S
 
     def connected_to(self, app: str) -> bool:
         """Whether that AI app ("claude" or "chatgpt") said hello lately. The newest
         hello counts for its own app even if it never reached `hellos` (a witness
         setting `last_hello` directly, as the panel witnesses do)."""
+        from integrations.cadwiz_plugin.runtime_control import access_error
+        if access_error():
+            return False
         latest = self.hellos.get(app, 0.0)
         if app == app_of(self.client):
             latest = max(latest, self.last_hello)
@@ -165,7 +188,23 @@ class Bridge:
         return self.connected_to(app) and time.time() - self.cad_success.get(app, 0.0) < CONNECTED_WITHIN_S
 
     # ---- requests ----------------------------------------------------------------------
+    def cancel_operations(self) -> None:
+        """Cancel the active worker and reject queued work; never replay it on re-enable."""
+        self.cancel_requested.set()
+        while True:
+            try:
+                _tool, _arguments, box, done = self._jobs.get_nowait()
+            except queue.Empty:
+                break
+            box['reply'] = {'ok': False, 'verification_status': 'CANCELLED',
+                            'say_to_founder': 'Queued operation cancelled. Nothing was executed or replayed.'}
+            done.set()
+
     def submit(self, tool: str, arguments: dict) -> dict:
+        from integrations.cadwiz_plugin.runtime_control import access_error
+        denied = access_error()
+        if denied:
+            return denied
         if self._run_on_gui is None:            # headless and tests: run right here
             return self._call(tool, arguments)
         box: dict = {}
@@ -194,6 +233,13 @@ class Bridge:
                     tool, arguments, box, done = self._jobs.get_nowait()
                 except queue.Empty:
                     return
+                from integrations.cadwiz_plugin.runtime_control import access_error
+                denied = access_error()
+                if denied:
+                    box['reply'] = denied
+                    done.set()
+                    continue
+                self.cancel_requested.clear()
                 self.activity_id += 1
                 self.active_tool, self.active_started = tool, time.monotonic()
                 self.active_timing_key = timing_key(tool, arguments) if tool in MODEL_TOOLS else ''
@@ -228,6 +274,13 @@ def start_in_freecad() -> Bridge | None:
 
     def pump() -> None:
         QtWidgets.QApplication.processEvents()
+        from integrations.cadwiz_plugin.engineering_control import ControlError
+        if bridge.cancel_requested.is_set():
+            raise ControlError('CANCELLED', 'The current operation was cancelled. The accepted model was preserved; no edit was replayed.')
+        from integrations.cadwiz_plugin.runtime_control import access_error
+        denied = access_error()
+        if denied:
+            raise ControlError('CANCELLED', denied['say_to_founder'] + ' The active worker was stopped; no edit was replayed.')
 
     session = PluginSession(app=FreeCAD, gui=FreeCADGui, pump=pump)
     bridge = Bridge(session.call, run_on_gui=lambda fn: fn())

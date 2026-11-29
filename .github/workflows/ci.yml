@@ -157,7 +157,7 @@ jobs:
       - name: Build the committed customer installer
         run: python scripts/release/build_windows_installer.py --compiler "$env:CADWIZ_INNO_COMPILER" --output windows-release
       - name: Install, upgrade, uninstall and recover using native FreeCAD
-        run: python scripts/ci/windows_installer_acceptance.py --freecad-bin "$env:CADWIZ_TEST_FREECAD_BIN" --installer windows-release/CADWiz-Setup-0.9.6.exe --output windows-acceptance --autodetect
+        run: python scripts/ci/windows_installer_acceptance.py --freecad-bin "$env:CADWIZ_TEST_FREECAD_BIN" --installer windows-release/CADWiz-Setup-0.9.10.exe --output windows-acceptance --autodetect
       - name: Required native launcher MCP handshake, discovery and read-only call
         shell: pwsh
         run: |
@@ -187,6 +187,7 @@ jobs:
       - name: Founder reliability on native Windows FreeCAD
         env:
           CADWIZ_RELIABILITY_EVIDENCE: ${{ runner.temp }}/founder-reliability
+          CADWIZ_RUNTIME_CONTROL_EVIDENCE: ${{ runner.temp }}/runtime-control
         run: |
           python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py tests/test_learning_handoff.py tests/test_cadwiz_learning.py --junitxml=founder-regressions.xml
           if ($LASTEXITCODE -ne 0) { throw 'Founder regressions failed' }
@@ -194,6 +195,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Founder native session failed' }
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_learning_check.py
           if ($LASTEXITCODE -ne 0) { throw 'Learning widget check failed' }
+          & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_runtime_control_check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime disable/re-enable check failed' }
       - name: Synthetic herringbone benchmark
         run: |
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/herringbone_benchmark.py
@@ -211,6 +214,7 @@ jobs:
             windows-acceptance/
             windows-release/Setup-build.json
             windows-release/Setup-build.log
+            ${{ runner.temp }}/runtime-control/runtime-controls-proof.json
             windows-release/*.exe
             founder-regressions.xml
             ${{ runner.temp }}/founder-reliability/session-proof.json

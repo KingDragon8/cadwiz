@@ -22,6 +22,7 @@ Rules enforced here, in code:
     to pass it on.
 """
 from __future__ import annotations
+from integrations.ai_master.executor import WorkerTimedOut, WorkerFailed
 
 import contextlib
 import json
@@ -130,6 +131,9 @@ class PluginSession:
         entry: dict[str, Any] = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "tool": tool,
                                  "arguments": {k: (v[:400] + "..." if isinstance(v, str) and len(v) > 400 else v) for k, v in args.items()}}
         try:
+            from integrations.cadwiz_plugin.runtime_control import load as runtime_state
+            if not runtime_state()['enabled']:
+                raise ControlError('DISABLED', 'CADWiz is disabled. FreeCAD remains available independently; enable CADWiz before using its tools.')
             if tool not in TOOL_NAMES:
                 raise PlainError(f"CADWiz has no tool called {tool!r}.")
             mutating = tool in ('build_model', 'edit_object', 'save_document', 'mesh_edit', 'swap_part', 'repair_mesh', 'import_mesh', 'annular_edit', 'construction_visibility') or (tool == 'versions' and args.get('action', 'list') != 'list')
@@ -153,6 +157,16 @@ class PluginSession:
                 self.state['verification_status'] = result['verification_status']
         except ControlError as error:
             result = {'ok': False, 'verification_status': error.status, 'say_to_founder': str(error)}
+        except WorkerTimedOut as error:
+            result = {'ok': False, 'verification_status': 'ROLLED BACK', 'error_code': 'CW-WORKER-TIMEOUT',
+                      'say_to_founder': 'FreeCAD reached the bounded computation limit. The last accepted model was not replaced. The worker was stopped; inspect the model before deciding whether to retry.',
+                      'detail_for_claude': str(error), 'automatic_retry': False}
+            self._attach_report(result, 'CW-WORKER-TIMEOUT', tool)
+        except WorkerFailed as error:
+            result = {'ok': False, 'verification_status': 'ROLLED BACK', 'error_code': 'CW-WORKER-EXITED',
+                      'say_to_founder': 'The FreeCAD worker stopped without a usable result. The last accepted model was not replaced. Inspect it before retrying.',
+                      'detail_for_claude': str(error), 'automatic_retry': False}
+            self._attach_report(result, 'CW-WORKER-EXITED', tool)
         except PlainError as error:
             result = {"ok": False, "say_to_founder": str(error)}
         except PermissionError as error:
@@ -637,7 +651,8 @@ class PluginSession:
         return (not list(target.Objects) and same_file(target.FileName, draft['path'])
                 and file_hash(draft['path']) == draft['sha256'])
 
-    def _build_model(self, code: str, document: str | None = None, note: str = "", new_document: str | None = None) -> dict[str, Any]:
+    def _build_model(self, code: str, document: str | None = None, note: str = "", new_document: str | None = None,
+                     intentional_curve_changes: list[str] | None = None) -> dict[str, Any]:
         if not code.strip():
             raise PlainError("There was no FreeCAD code to run.")
         if new_document or (document is None and getattr(self.app, "ActiveDocument", None) is None):
@@ -668,7 +683,8 @@ class PluginSession:
         # Existing legacy geometry retains its actual capability classification.
         executor.require_parametric = False
         try:
-            result = self._after_change(executor, executor.edit_existing(code, note or "built by Claude"))
+            options = {'intentional_curve_changes': intentional_curve_changes} if intentional_curve_changes else {}
+            result = self._after_change(executor, executor.edit_existing(code, note or "built by Claude", **options))
         except Exception:
             if getattr(self, '_retry_draft', None):
                 self._retry_draft['failed'] = True
@@ -681,7 +697,8 @@ class PluginSession:
         return result
 
     def _edit_object(self, object: str | None = None, parameters: dict[str, Any] | None = None, script: str | None = None,  # noqa: A002
-                     inner_bottom_circumference_mm: float | None = None, note: str = "", document: str | None = None) -> dict[str, Any]:
+                     inner_bottom_circumference_mm: float | None = None, note: str = "", document: str | None = None,
+                     intentional_curve_changes: list[str] | None = None) -> dict[str, Any]:
         target = self._document(document)
         executor = self._executor(target)
         if inner_bottom_circumference_mm:
@@ -689,7 +706,8 @@ class PluginSession:
         if parameters:
             return self._after_change(executor, executor.set_parameters(dict(parameters), note))
         if script:
-            return self._after_change(executor, executor.edit_existing(script, note or f"edited {object or 'the model'}"))
+            options = {'intentional_curve_changes': intentional_curve_changes} if intentional_curve_changes else {}
+            return self._after_change(executor, executor.edit_existing(script, note or f"edited {object or 'the model'}", **options))
         raise PlainError("Tell me what to change: named sizes, a shape operation, or the new distance around the bottom ring.")
 
     def _versions(self, action: str = "list", version: int | None = None, other: int | None = None, document: str | None = None,
@@ -1477,6 +1495,8 @@ def _describe_object(obj: Any) -> dict[str, Any]:
         constraints = list(getattr(obj, "Constraints", []) or [])
         entry["constraints"] = len(constraints)
         entry["named_constraints"] = [c.Name for c in constraints if getattr(c, "Name", "")]
+        from integrations.ai_master.native_preservation import describe_sketch
+        entry.update(describe_sketch(obj))
     elif type_id.startswith("Spreadsheet::"):
         with contextlib.suppress(Exception):
             entry["aliases"] = [obj.getAlias(cell) for cell in obj.getUsedCells() if obj.getAlias(cell)]

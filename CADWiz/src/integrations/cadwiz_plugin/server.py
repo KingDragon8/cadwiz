@@ -54,7 +54,26 @@ INSTRUCTIONS = """CADWiz gives you hands and eyes in the user's FreeCAD on this 
 - For moving mechanisms, check the full intended motion against every surrounding part, including covers, lift tabs and fixed supports. Check travel limits and removal paths. Distinguish sampled positions from a continuous sweep, and CAD clearance from physical strength, friction and fatigue tests.
 - Export or print only when the user asks."""
 
-TIMEOUT_S = 900.0
+TIMEOUT_S = 1500.0
+
+INSTRUCTIONS += """
+- For an existing native model, preserve its original feature history and actual
+  editability. An unconstrained sketch is not an imported fixed solid. Do not
+  rebuild a legacy model merely to obtain E3. Inspect the sketch geometry first;
+  ArcOfCircle and LineSegment with the same endpoints are different engineering
+  profiles. Before a resize, distinguish uniform scaling from radial extension
+  with a fixed groove cross-section. Record and independently measure the requested
+  dimensions and unchanged interfaces, curves, bore, snap features and patterns.
+  Never call a model verified because its bounding dimensions and solids pass alone.
+- Only supply intentional_curve_changes when the user explicitly asks to replace
+  curved geometry with straight geometry in those exact existing sketches. Never
+  use it to make a resize pass, repair a failed script, or skip fidelity checks.
+  Report any intentional curve conversion in the result. Native feature history,
+  real constraints and save/reopen checks remain mandatory.
+- The owner can disconnect AI while keeping local CADWiz functions, or disable
+  CADWiz persistently. Do not change MCP settings to defeat that choice. Respect
+  cancellation and never automatically replay a timed-out geometry operation.
+"""
 
 INSTRUCTIONS += """
 - Recognize status intent without slash syntax. For 'Am I connected?', 'What is my AI status?',
@@ -352,16 +371,24 @@ def build_server() -> Any:
         return reply(call('annular_edit', {'intent': intent, 'document': document}))
 
     @server.tool(structured_output=False)
-    def build_model(code: str, document: str | None = None, note: str = "", new_document: str | None = None) -> list[Any]:
+    def build_model(code: str, document: str | None = None, note: str = "", new_document: str | None = None,
+                    intentional_curve_changes: list[str] | None = None) -> list[Any]:
         """Run FreeCAD Python that creates or edits objects in `doc`: the open document, or -- for something NEW -- a fresh document named `new_document` (use this for a new part so it never lands inside the user's open model). Runs sandboxed (no network, files or programs) on a copy; the user's file is backed up first, the result becomes a new version and appears in their FreeCAD. On failure you get the exact error and line."""
-        return reply(call("build_model", {"code": code, "document": document, "note": note, "new_document": new_document}))
+        arguments = {"code": code, "document": document, "note": note, "new_document": new_document}
+        if intentional_curve_changes:
+            arguments['intentional_curve_changes'] = intentional_curve_changes
+        return reply(call("build_model", arguments))
 
     @server.tool(structured_output=False)
     def edit_object(object: str | None = None, parameters: dict[str, Any] | None = None, script: str | None = None,  # noqa: A002
-                    inner_bottom_circumference_mm: float | None = None, note: str = "", document: str | None = None) -> list[Any]:
+                    inner_bottom_circumference_mm: float | None = None, note: str = "", document: str | None = None,
+                    intentional_curve_changes: list[str] | None = None) -> list[Any]:
         """Change an existing object: `parameters` for named values of a parametric model (e.g. {"Params.wall": "2 mm"}, {"Cone.Radius1": "30 mm"}); `script` for shape operations on a fixed solid or mesh (boolean, offset/thicken, scale, fillet) editing `doc` in place; or `inner_bottom_circumference_mm` to resize a lofted ring body (e.g. a helmet shell) by its rings, keeping wall and bladder thickness, height and top. Backed up first; a new version."""
-        return reply(call("edit_object", {"object": object, "parameters": parameters, "script": script,
-                                          "inner_bottom_circumference_mm": inner_bottom_circumference_mm, "note": note, "document": document}))
+        arguments = {"object": object, "parameters": parameters, "script": script,
+                     "inner_bottom_circumference_mm": inner_bottom_circumference_mm, "note": note, "document": document}
+        if intentional_curve_changes:
+            arguments['intentional_curve_changes'] = intentional_curve_changes
+        return reply(call("edit_object", arguments))
 
     @server.tool(structured_output=False)
     def versions(action: str = "list", version: int | None = None, other: int | None = None, document: str | None = None) -> list[Any]:

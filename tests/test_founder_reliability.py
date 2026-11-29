@@ -63,7 +63,7 @@ def test_b5_script_stdout_is_returned_even_when_geometry_is_rejected(monkeypatch
     monkeypatch.setattr(checks,'final_shapes',lambda _: {})
     monkeypatch.setattr(checks,'native_evidence',lambda _: {'functional_tree':False})
     doc=NS(Name='Draft',Objects=[],getObject=lambda _:None,recompute=lambda:None)
-    fn=worker_function('_job_edit_existing',{'_open_any':lambda _:(doc,'fcstd'),'_main_shape':lambda _:(None,[]),'sys':sys,'traceback':__import__('traceback')})
+    fn=worker_function('_job_edit_existing',{'_open_any':lambda _:(doc,'fcstd'),'_main_shape':lambda _:(None,[]),'sys':sys,'traceback':__import__('traceback'),'_progress':lambda _:lambda _message:None})
     record={}
     fn({'source_path':'unused','project_dir':'unused','script':'print("Diagnostic width: 52 mm")'},record)
     assert record['ok'] is False

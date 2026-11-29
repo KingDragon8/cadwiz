@@ -51,6 +51,7 @@ FIND_APP = (
 def say(stage: str, app: str = "claude") -> str:
     name, download = APPS[app]["name"], APPS[app]["download"]
     return {
+        "cancelled": "Connection request cancelled.",
         "checking": f"Checking {name}…",
         "opening": f"Opening {name}… it connects by itself in about half a minute.",
         "waiting": f"{name[0].upper() + name[1:]} is open; waiting for it to check in (up to a minute).",
@@ -126,8 +127,13 @@ class Connector:
         self.stage = "checking"
         self.started = clock()
         self.opened = False
+        self.cancelled = threading.Event()
         self.thread = threading.Thread(target=self._work, name="cadwiz-connect", daemon=True)
         self.thread.start()
+
+    def cancel(self) -> None:
+        self.cancelled.set()
+        self.stage = 'cancelled'
 
     def _look(self, app: str) -> dict[str, Any]:
         try:
@@ -139,6 +145,10 @@ class Connector:
             return {"running": False, "appid": "", "discovery_failed": True}
 
     def _work(self) -> None:
+        from integrations.cadwiz_plugin.runtime_control import access_error
+        if self.cancelled.is_set() or access_error():
+            self.stage = 'cancelled'
+            return
         candidates = list(APPS) if self.choice == "auto" else [self.app]
         from integrations.cadwiz_plugin.connection_control import reconnect
 
@@ -147,6 +157,9 @@ class Connector:
                 self.app, self.stage = app, "waiting"
                 return
         found = {app: self._look(app) for app in candidates}
+        if self.cancelled.is_set() or access_error():
+            self.stage = 'cancelled'
+            return
         if any(info.get("discovery_failed") for info in found.values()):
             self.stage = "discovery_failed"
             return
@@ -160,6 +173,9 @@ class Connector:
             return
         self.app = installed[0]
         try:
+            if self.cancelled.is_set() or access_error():
+                self.stage = 'cancelled'
+                return
             self.opener(found[self.app]["appid"])
         except Exception:  # noqa: BLE001
             self.stage = "open_failed"

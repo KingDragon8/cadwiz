@@ -54,8 +54,10 @@ def test_local_authentication_request_cannot_follow_redirect():
             pass
         def do_POST(self):
             paths.append(self.path)
+            self.rfile.read(int(self.headers.get('Content-Length') or 0))
             self.send_response(302)
             self.send_header('Location',f'http://127.0.0.1:{self.server.server_port}/target')
+            self.send_header('Content-Length','0')
             self.end_headers()
         def do_GET(self):
             paths.append(self.path)

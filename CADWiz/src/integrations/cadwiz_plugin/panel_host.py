@@ -104,6 +104,7 @@ class PanelHost:
         self._viewport_guard.timeout.connect(self.protect_viewport)
         self.window.installEventFilter(self._filter)
         self.toolbar = self._ensure_toolbar()
+        self.toolbar.setEnabled(True)
         with contextlib.suppress(Exception):
             self.window.workbenchActivated.connect(self._workbench_changed)
         self.QtCore.QTimer.singleShot(0, self.restore)
@@ -118,6 +119,8 @@ class PanelHost:
         "several times" for it beside Model (ORDER-2026-10-20-01). Now: whenever
         Tasks is not already a tab beside Model, it is put there. Returns True when
         Tasks is on the left afterwards."""
+        if not getattr(self, 'active', True):
+            return False
         window, Qt = self.window, self.QtCore.Qt
         if window is None:
             return False
@@ -147,6 +150,8 @@ class PanelHost:
 
     # ---- remembered size and place -----------------------------------------------------------
     def restore(self) -> None:
+        if not getattr(self, 'active', True):
+            return False
         if self.settings.get("floating"):
             self.pop_out()
         elif self.width_before:
@@ -197,6 +202,8 @@ class PanelHost:
         Bounded layout repair, not continuous camera following. Valid manual
         navigation is left alone; fitting runs only when the view was squeezed.
         """
+        if not getattr(self, 'active', True):
+            return False
         try:
             mdi = self.window.findChild(self.QtWidgets.QMdiArea)
             if mdi is None:
@@ -268,6 +275,8 @@ class PanelHost:
 
     def reset_layout(self) -> None:
         """Explicit recovery affects CADWiz only; other docks and documents stay intact."""
+        if not getattr(self, 'active', True):
+            return False
         self.settings["floating"] = False
         self.settings["collapsed"] = False
         if self.collapsed:
@@ -341,6 +350,8 @@ class PanelHost:
 
     def _watch_sketcher(self) -> None:
         """Editing a sketch: CADWiz steps aside to its strip, and comes back after."""
+        if not getattr(self, 'active', True):
+            return False
         from integrations.cadwiz_plugin.view_link import sketch_in_edit
 
         gui = None
@@ -385,6 +396,8 @@ class PanelHost:
 
     def _workbench_changed(self, _name: Any = None) -> None:
         """A workbench switch never hides CADWiz or its button."""
+        if not getattr(self, 'active', True):
+            return False
         with contextlib.suppress(Exception):
             if self.toolbar is not None and not self.toolbar.isVisible():
                 self.toolbar.show()
