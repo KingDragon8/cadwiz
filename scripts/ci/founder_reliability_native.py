@@ -4,6 +4,12 @@ root=Path(__file__).resolve().parents[2]
 work=Path(os.environ.get('CADWIZ_RELIABILITY_EVIDENCE','founder-reliability-evidence')).resolve();work.mkdir(parents=True,exist_ok=False)
 os.environ['LOCALAPPDATA']=str(work/'local')
 sys.path.insert(0,str(root/'CADWiz/src'))
+# Native macOS/Linux Python needs its own bundle's FreeCAD extension directory.
+if sys.platform in {'darwin','linux'}:
+ resources=Path(sys.executable).resolve().parent.parent
+ modules=[p for p in resources.rglob('FreeCAD*.so') if p.name=='FreeCAD.so' or p.name.startswith('FreeCAD.cpython-')]
+ if len(modules)!=1: raise RuntimeError(f'Expected one native FreeCAD module: {modules}')
+ sys.path.insert(0,str(modules[0].parent))
 import FreeCAD,Part
 from types import SimpleNamespace
 from integrations.cadwiz_plugin.session import PluginSession

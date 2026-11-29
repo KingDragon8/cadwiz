@@ -89,6 +89,14 @@ jobs:
           python -c "import xml.etree.ElementTree as E; r=E.parse('$RUNNER_TEMP/native-launcher-mcp.xml'); cases=list(r.iter('testcase')); assert len(cases)==3 and all(not list(c) for c in cases), 'Required launcher tests cannot fail or skip'"
           python -m pytest tests/test_offline_runtime_identity.py tests/test_cadwiz_connection_control.py tests/test_reconnect_response_recovery.py tests/test_loopback_http_policy.py tests/test_bridge_recovery.py tests/test_egress_scanner_opener.py --junitxml="$RUNNER_TEMP/native-connection-policy.xml"
           python -c "import xml.etree.ElementTree as E; cases=list(E.parse('$RUNNER_TEMP/native-connection-policy.xml').iter('testcase')); assert len(cases)>=58 and all(not list(c) for c in cases), 'Required connection policies cannot fail or skip'"
+      - name: Founder reliability regressions and real native worker on every platform
+        env:
+          CADWIZ_RELIABILITY_EVIDENCE: ${{ runner.temp }}/founder-reliability
+        run: |
+          cd "$CADWIZ_PACKAGE_ROOT"
+          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py --junitxml="$RUNNER_TEMP/founder-regressions.xml"
+          python -c "import xml.etree.ElementTree as E; c=list(E.parse('$RUNNER_TEMP/founder-regressions.xml').iter('testcase')); assert c and all(not list(x) for x in c), 'Founder regressions cannot fail or skip'"
+          "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/founder_reliability_native.py
       - name: Native document bridge and restart recovery
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"
@@ -107,6 +115,8 @@ jobs:
         with:
           name: connector-${{ matrix.platform }}
           path: |
+            ${{ runner.temp }}/founder-regressions.xml
+            ${{ runner.temp }}/founder-reliability/session-proof.json
             ${{ runner.temp }}/native-launcher-mcp.xml
             ${{ runner.temp }}/native-connection-policy.xml
             ${{ runner.temp }}/distribution/SHA256SUMS.txt

@@ -180,6 +180,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Native session check failed' }
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_bridge_recovery_check.py
           if ($LASTEXITCODE -ne 0) { throw 'Native bridge restart check failed' }
+      - name: Founder reliability on native Windows FreeCAD
+        env:
+          CADWIZ_RELIABILITY_EVIDENCE: ${{ runner.temp }}/founder-reliability
+        run: |
+          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py --junitxml=founder-regressions.xml
+          if ($LASTEXITCODE -ne 0) { throw 'Founder regressions failed' }
+          & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/founder_reliability_native.py
+          if ($LASTEXITCODE -ne 0) { throw 'Founder native session failed' }
       - name: Synthetic herringbone benchmark
         run: |
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/herringbone_benchmark.py
@@ -198,6 +206,8 @@ jobs:
             windows-release/Setup-build.json
             windows-release/Setup-build.log
             windows-release/*.exe
+            founder-regressions.xml
+            ${{ runner.temp }}/founder-reliability/session-proof.json
             windows-shell.xml
             native-launcher-mcp.xml
             herringbone-report.json

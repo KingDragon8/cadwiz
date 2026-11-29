@@ -1,4 +1,4 @@
-# CADWiz 0.9.6 — candidate, not published
+# CADWiz 0.9.6 — uncertified test build
 
 Owner-selected version number; numerically lower than the current public 0.9.9.
 Do not silently roll back 0.9.9 or remove its downloads. Use explicit version links
@@ -22,9 +22,9 @@ and validate installation over 0.9.9 before promotion.
   recovery from 0.9.9. SCANWiz remains excluded.
 - Require exact-artifact release certification and retain failure/recovery evidence.
 
-## Incomplete acceptance — publication blocked
+## Owner-authorized test publication; incomplete certification
 
-A live Yahoo sign-in/mailbox round trip remains unproven. An Outlook-specific
+The owner explicitly authorized this version as an uncertified public test build before laptop validation; see OWNER-EXCEPTION-0.9.6.md. A live Yahoo sign-in/mailbox round trip remains unproven. An Outlook-specific
 inbox test requires an Outlook account; the owner instead supplied Yahoo.
 No Mac/Linux/clean-Windows browser-security, real low-disk/ACL/lock,
 termination/reboot, or complete advertised-matrix evidence exists for these bytes.
