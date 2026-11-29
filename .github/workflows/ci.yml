@@ -148,6 +148,10 @@ jobs:
           New-Item -ItemType Junction -Path $autoPath -Target (Join-Path $tools 'FreeCAD_1.1.4-Windows-x86_64-py311') | Out-Null
           "CADWIZ_TEST_FREECAD_BIN=$tools\FreeCAD_1.1.4-Windows-x86_64-py311\bin" | Out-File $env:GITHUB_ENV -Append
           "CADWIZ_INNO_COMPILER=$compilerDir\ISCC.exe" | Out-File $env:GITHUB_ENV -Append
+      - name: Install installer test dependencies
+        run: |
+          python -m pip install "pytest>=8,<10"
+          if ($LASTEXITCODE -ne 0) { throw 'Installer test dependencies failed' }
       - name: Required installer failure and recovery matrix
         run: python scripts/ci/installer_failure_matrix.py --output installer-failure-matrix
       - name: Build the committed customer installer
