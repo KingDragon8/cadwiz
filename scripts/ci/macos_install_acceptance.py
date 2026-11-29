@@ -94,6 +94,7 @@ def finish():
         creating = window.findChild(QtWidgets.QPushButton, 'CADWiz_Page_Creating')
         if creating:
             creating.click()
+        FreeCADGui.updateGui()  # Paint the newly selected screen before reading its guidance.
         title = window.findChild(QtWidgets.QLabel, 'CADWiz_Communication_Title')
         guidance = window.findChild(QtWidgets.QTextBrowser, 'CADWiz_Communication_Guidance')
         aiwiz = window.findChild(QtWidgets.QTabWidget, 'CADWiz_AIWiz')

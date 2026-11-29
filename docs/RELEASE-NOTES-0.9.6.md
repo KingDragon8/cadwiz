@@ -16,6 +16,7 @@ and validate installation over 0.9.9 before promotion.
   report volume-only changes in cubic units; return bounded script stdout.
 - Communication screen retains its screen area and visible marking controls,
   clearer blue scrollbars, concise creation examples, and accurate connector wording.
+- Learn stays selected while open, explains each teaching mode, shows the copied lesson request and tells the user to paste it into the assistant; capture/clipboard failures remain visible.
 - Show truthful build/render activity and historical time ranges where sufficient
   matching machine-local samples exist; no invented percentages or AI-thinking ETA.
 - Keep help/support, project-scoped history, Show Codex compatibility, and installer

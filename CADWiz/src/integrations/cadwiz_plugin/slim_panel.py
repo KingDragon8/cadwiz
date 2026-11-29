@@ -828,6 +828,7 @@ class _Panel:
         self.learn_button = QtWidgets.QPushButton("Learn", page)
         self.learn_button.setObjectName("CADWiz_Learn")
         self.learn_button.setProperty("role", "view")
+        self.learn_button.setCheckable(True)
         self.learn_button.setToolTip("Learn by demonstration, guided practice, or explaining a selected feature.")
         self.learn_button.clicked.connect(self.show_learning)
         views.addWidget(self.learn_button)
@@ -1357,6 +1358,8 @@ class _Panel:
         from integrations.cadwiz_plugin.learning import LearningPanel
 
         self.stop_animation()
+        self.learn_button.setCheckable(True)
+        self.learn_button.setChecked(True)
         if not hasattr(self, "learning"):
             self.learning = LearningPanel(self)
         self.learning.dialog.show()
@@ -1588,7 +1591,7 @@ class _Panel:
         return list(self.book().marks)
 
     # ---- Show Claude -------------------------------------------------------------------------------
-    def freeze_for_claude(self, request: dict[str, Any] | None = None) -> None:
+    def freeze_for_claude(self, request: dict[str, Any] | None = None) -> bool:
         from integrations.cadwiz_plugin import view_link
         choose = getattr(self.bridge(), "select_current", None)
         if callable(choose):
@@ -1599,7 +1602,7 @@ class _Panel:
         self.wiz_player.activity()
         if view is None or document is None:
             self.flash(NO_MODEL, RED)
-            return
+            return False
         if self.picture is None:
             self.capture()
         camera = self.picture_camera or view_link.read_camera(view)
@@ -1610,7 +1613,7 @@ class _Panel:
         marked = screen.picture_path("marked")
         if not view_link.capture(view, str(clean), width, height):
             self.flash("CADWiz could not take the picture. Try again in a moment.", RED)
-            return
+            return False
         image = self.QtGui.QImage(str(clean))
         painter = self.QtGui.QPainter(image)
         painter.setRenderHint(self.QtGui.QPainter.Antialiasing, True)
@@ -1631,6 +1634,7 @@ class _Panel:
                       broken=view_link.broken_objects(document), request=request, geometry_references=mark_geometry(document, self.marks()))
         self.seen_read = None
         self.flash(FROZEN, FOUNDER_BLUE, seconds=4.0)
+        return True
 
     def compose_now(self) -> str:
         """The screen as it is now -- picture and every mark -- for Claude's
@@ -2006,7 +2010,9 @@ def _make_canvas(QtCore: Any, QtGui: Any, QtWidgets: Any) -> Any:
             hint_font.setPixelSize(TEXT_PX)
             self.empty_hint.setFont(hint_font)
             self.empty_hint.hide()
-            self.empty_hint_key = None
+            self.empty_hint_key = True
+            self.empty_hint.setHtml('<div align="center"><p>' + NO_MODEL + '</p><p>' +
+                                    COMMUNICATION_GUIDANCE.replace('\n\n', '</p><p>') + '</p></div>')
             self.compare_bar = QtWidgets.QWidget(self)
             row = QtWidgets.QHBoxLayout(self.compare_bar)
             row.setContentsMargins(8, 8, 8, 8)

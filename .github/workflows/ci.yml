@@ -188,10 +188,12 @@ jobs:
         env:
           CADWIZ_RELIABILITY_EVIDENCE: ${{ runner.temp }}/founder-reliability
         run: |
-          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py --junitxml=founder-regressions.xml
+          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py tests/test_learning_handoff.py tests/test_cadwiz_learning.py --junitxml=founder-regressions.xml
           if ($LASTEXITCODE -ne 0) { throw 'Founder regressions failed' }
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/founder_reliability_native.py
           if ($LASTEXITCODE -ne 0) { throw 'Founder native session failed' }
+          & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_learning_check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Learning widget check failed' }
       - name: Synthetic herringbone benchmark
         run: |
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/herringbone_benchmark.py
@@ -212,6 +214,8 @@ jobs:
             windows-release/*.exe
             founder-regressions.xml
             ${{ runner.temp }}/founder-reliability/session-proof.json
+            ${{ runner.temp }}/founder-reliability/learning-widget-proof.json
+            ${{ runner.temp }}/founder-reliability/learning-window.png
             windows-shell.xml
             native-launcher-mcp.xml
             herringbone-report.json

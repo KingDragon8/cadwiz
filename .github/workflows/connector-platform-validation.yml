@@ -64,6 +64,11 @@ jobs:
           expected=$(awk '{print $1; exit}' checksums.txt)
           actual=$(shasum -a 256 "$file" | awk '{print $1}')
           test "$expected" = "$actual"
+          echo "CADWIZ_FREECAD_ASSET=$file" >> "$GITHUB_ENV"
+      - name: Extract the verified native FreeCAD bundle
+        run: |
+          file="$CADWIZ_FREECAD_ASSET"
+          cd "$RUNNER_TEMP"
           if [[ "$RUNNER_OS" == Linux ]]; then
             chmod +x "$file"
             "./$file" --appimage-extract > /dev/null
@@ -94,9 +99,10 @@ jobs:
           CADWIZ_RELIABILITY_EVIDENCE: ${{ runner.temp }}/founder-reliability
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"
-          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py --junitxml="$RUNNER_TEMP/founder-regressions.xml"
+          python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py tests/test_learning_handoff.py tests/test_cadwiz_learning.py --junitxml="$RUNNER_TEMP/founder-regressions.xml"
           python -c "import xml.etree.ElementTree as E; c=list(E.parse('$RUNNER_TEMP/founder-regressions.xml').iter('testcase')); assert c and all(not list(x) for x in c), 'Founder regressions cannot fail or skip'"
           "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/founder_reliability_native.py
+          "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/native_learning_check.py
       - name: Native document bridge and restart recovery
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"
@@ -117,6 +123,8 @@ jobs:
           path: |
             ${{ runner.temp }}/founder-regressions.xml
             ${{ runner.temp }}/founder-reliability/session-proof.json
+            ${{ runner.temp }}/founder-reliability/learning-widget-proof.json
+            ${{ runner.temp }}/founder-reliability/learning-window.png
             ${{ runner.temp }}/native-launcher-mcp.xml
             ${{ runner.temp }}/native-connection-policy.xml
             ${{ runner.temp }}/distribution/SHA256SUMS.txt

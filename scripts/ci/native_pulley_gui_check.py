@@ -44,7 +44,7 @@ def check(app, gui, folder, panel):
     assert panel.canvas.height() >= 280, 'Communication screen must retain a usable screen-sized area'
     assert panel.full.width() <= panel.full_scroll.viewport().width(), 'Panel content exceeds its viewport'
     assert panel.full_scroll.horizontalScrollBar().maximum() == 0, 'No horizontal scrolling should be necessary'
-    help_button = panel.full.findChild(panel.QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
+    help_button = panel.content.findChild(panel.QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
     assert help_button is not None and help_button.isVisible(), 'Help & Support tab must be visible'
     help_rect = help_button.rect()
     help_top = help_button.mapTo(panel.content,help_rect.topLeft())
@@ -97,6 +97,15 @@ def check(app, gui, folder, panel):
     from native_viewport_check import verify
     native_viewport = verify(app,gui,session.document_authority,folder)
     stage('native-viewport-verified',native_viewport=native_viewport)
+    panel.learn_button.click();gui.updateGui()
+    assert panel.learn_button.isChecked() and panel.learning.dialog.isVisible()
+    for style, button in panel.learning.mode_buttons.items():
+        button.click();gui.updateGui()
+        assert button.isChecked() and style in panel.learning.preview.toPlainText()
+        assert 'Paste it into your AI assistant' in panel.learning.status.text()
+    panel.learning.dialog.close();gui.updateGui()
+    assert not panel.learn_button.isChecked()
+    assert hashes==[file_hash(a.FileName),file_hash(b.FileName)], 'Learning must preserve source models'
     screenshot=folder/'pointer-edit-verified.png'
     for document in list(app.listDocuments().values()):
         if document.FileName and Path(document.FileName).resolve().is_relative_to(folder.resolve()):app.closeDocument(document.Name)
