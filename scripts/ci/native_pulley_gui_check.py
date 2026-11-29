@@ -5,6 +5,7 @@ import os
 import json
 import contextlib
 import shutil
+import time
 
 
 def check(app, gui, folder, panel):
@@ -50,7 +51,21 @@ def check(app, gui, folder, panel):
     help_top = help_button.mapTo(panel.content,help_rect.topLeft())
     assert panel.content.rect().contains(help_top), 'Pinned Help tab must be visible on the home panel'
     window=gui.getMainWindow()
-    assert window.screen().availableGeometry().contains(window.frameGeometry()), 'FreeCAD window must fit the desktop'
+    # Collapse/expand schedules the actual 150 ms viewport guard. Allow its real
+    # timer/native window-manager events to run before asserting final geometry.
+    deadline=time.monotonic()+1.5
+    while not window.screen().availableGeometry().contains(window.frameGeometry()) and time.monotonic()<deadline:
+        gui.updateGui()
+        panel.QtCore.QCoreApplication.processEvents()
+        panel.QtCore.QThread.msleep(25)
+    def rect(value): return [value.x(),value.y(),value.width(),value.height()]
+    available=window.screen().availableGeometry()
+    stage('native-window-layout',frame=rect(window.frameGeometry()),available=rect(available),
+          window_minimum=[window.minimumWidth(),window.minimumHeight()],
+          panel_minimum=[panel.content.minimumSizeHint().width(),panel.content.minimumSizeHint().height()])
+    assert available.contains(window.frameGeometry()), 'FreeCAD window must fit the desktop: '+str(progress)
+    for button in [*panel.tool_buttons.values(),panel.show_claude,help_button]:
+        assert available.contains(button.mapToGlobal(button.rect().topLeft())) and available.contains(button.mapToGlobal(button.rect().bottomRight())), 'Control outside usable desktop: '+button.text()
     session=panel.session()
     assert session is not None and session.document_authority is None
     real_factory=session._factory
