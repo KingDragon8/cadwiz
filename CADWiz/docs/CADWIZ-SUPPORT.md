@@ -1,4 +1,4 @@
-# CADWiz support — 0.9.12
+# CADWiz support — 0.9.14
 
 ## Get help from the home panel
 
@@ -116,3 +116,29 @@ unreleased scanning as available.
 ## Beta 0.8.6 model recovery
 
 Setup: Check model health tests a disposable snapshot; Reset CADWiz Layout restores right docking; Clean model view hides construction and Show construction reveals it. E1 is a fixed solid: ask for a separate native reconstruction, keeping the original. Accepted new mechanical models require verified native editability. An explicit direct-solid exception must explain the limitation. See docs/RELEASE-NOTES-0.8.6.md and docs/AUDIT-0.8.6.md in the package root.
+
+
+## Editing a received file and preparing a handoff
+
+A FreeCAD file may mix native editable parts and imported meshes or fixed shapes.
+In Creating, choose **Check each part / prepare an editable handoff**, or in Setup
+choose **Check part editability / prepare handoff**. This checks a separate copy,
+opens a part-by-part report and writes recipient instructions alongside that copy.
+The report names available spreadsheet cells, sketch dimensions and feature
+properties and distinguishes tested controls from controls that were not tested.
+It also reports broken dependencies, custom features and linked components.
+
+For a particular dimension, ask your assistant to inspect the part first, then
+run model_health with the exact parameter names listed in its part report.
+Only a measured change followed by successful restoration is verified. Default
+sampling is bounded to twelve probes; it is not proof that every possible edit
+works. Missing history cannot simply be enabled by changing the file extension.
+
+Exporting a native FCStd automatically includes a file-hash-bound editability
+report (.editability.json) and recipient instructions (.editing.txt). Send these
+with the FCStd. Failed checks remain failures in the report; an exported file is
+not a promise that all its parts are editable. Keep the original and try edits on
+a separate revision. STEP and STL exports do not preserve the original feature
+tree. A supplied GUI view is retained where available; recipient presentation
+and physical fit still require checking. Regular Save does not run a handoff
+probe: use the explicit handoff action or native export before sharing.

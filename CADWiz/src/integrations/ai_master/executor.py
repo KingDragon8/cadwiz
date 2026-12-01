@@ -320,11 +320,14 @@ class AIMasterExecutor:
         out_dir = self.project.folder / "exports"
         out_dir.mkdir(exist_ok=True)
         out = out_dir / f"{self.object_name}_v{record.version}{_EXPORT_EXT[fmt]}"
+        if fmt == 'fcstd' and out.exists():
+            import uuid
+            out = out.with_stem(out.stem + '-' + uuid.uuid4().hex[:8])
         self.project.guard_write(out)
         result = self._run_worker({"action": "export", "native_path": str(native), "format": fmt, "export_path": str(out)})
         if not result.get("ok"):
             raise RuntimeError(result.get("error", "export failed"))
-        return {"path": str(out), "bytes": result.get("bytes", 0)}
+        return {"path": str(out), "bytes": result.get("bytes", 0), **({'handoff': result['handoff']} if result.get('handoff') else {})}
 
     def show(self, content: dict[str, Any]) -> dict[str, Any]:
         if self._show is not None:

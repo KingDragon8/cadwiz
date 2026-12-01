@@ -12,6 +12,7 @@ def test_patterns_receive_more_than_the_simple_edit_budget(tmp_path):
     path=fixture(tmp_path,'<Document><Property name="Occurrences"><Integer value="303"/></Property><Property name="Occurrences"><Integer value="303"/></Property></Document>')
     assert saved_pattern_instances(path)==606
     assert 500 < seconds_for({'source_path':str(path)}) <= 600
+    assert 500 < seconds_for({'action':'export','native_path':str(path)}) <= 600
     assert seconds_for({})==60
 
 

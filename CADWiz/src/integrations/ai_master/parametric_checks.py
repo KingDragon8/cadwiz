@@ -59,10 +59,21 @@ def drivers(doc):
         if kind.startswith("Spreadsheet::"):
             for cell in obj.getUsedCells():
                 alias = obj.getAlias(cell)
+                contents = getattr(obj, 'getContents', obj.get)(cell)
+                if str(contents).lstrip().startswith('='):
+                    # FreeCAD also serializes literal quantities as '=8 mm'.
+                    # Parse without a document context: cell references/formulas
+                    # must not be mistaken for independent input dimensions.
+                    try:
+                        import FreeCAD
+                        FreeCAD.Units.Quantity(str(contents).lstrip()[1:])
+                    except (ImportError, ValueError, RuntimeError):
+                        continue
                 if alias and any(re.search(re.escape(prefix + alias) + r"(?![A-Za-z0-9_])", expressions)
                                  for prefix in (f"{obj.Name}.", f"<<{obj.Label}>>.")):
                     try:
-                        value = float(getattr(obj.get(cell), "Value", obj.get(cell)))
+                        raw = getattr(obj, alias, obj.get(cell))
+                        value = float(getattr(raw, "Value", raw))
                         if value > 0:
                             yield obj, "cell", cell, value, f"{obj.Name}.{alias}"
                     except (ValueError, TypeError):
@@ -79,6 +90,10 @@ def drivers(doc):
         elif kind.startswith(("PartDesign::", "Part::")) and kind not in ("PartDesign::Body", "PartDesign::Feature", "Part::Feature"):
             for prop in DIMENSIONS:
                 if prop not in getattr(obj, "PropertiesList", []) or prop in controlled:
+                    continue
+                mode = getattr(obj, 'getEditorMode', lambda _prop: [])(prop)
+                if (isinstance(mode, int) and mode != 0) or (not isinstance(mode, int) and
+                        set(map(str, mode)) & {'ReadOnly', 'Hidden'}):
                     continue
                 value = getattr(obj, prop)
                 scalar = getattr(value, "Value", value)

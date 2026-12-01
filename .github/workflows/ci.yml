@@ -191,6 +191,7 @@ jobs:
         env:
           CADWIZ_RELIABILITY_EVIDENCE: ${{ runner.temp }}/founder-reliability
           CADWIZ_RUNTIME_CONTROL_EVIDENCE: ${{ runner.temp }}/runtime-control
+          CADWIZ_HANDOFF_EVIDENCE: ${{ runner.temp }}/editability-handoff
         run: |
           python -m pytest tests/test_founder_reliability.py tests/test_build_progress.py tests/test_learning_handoff.py tests/test_cadwiz_learning.py --junitxml=founder-regressions.xml
           if ($LASTEXITCODE -ne 0) { throw 'Founder regressions failed' }
@@ -200,6 +201,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Learning widget check failed' }
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_runtime_control_check.py
           if ($LASTEXITCODE -ne 0) { throw 'Runtime disable/re-enable check failed' }
+          & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_editability_handoff_check.py
+          if ($LASTEXITCODE -ne 0) { throw 'Native editability handoff check failed' }
       - name: Synthetic herringbone benchmark
         run: |
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/herringbone_benchmark.py
@@ -218,6 +221,7 @@ jobs:
             windows-release/Setup-build.json
             windows-release/Setup-build.log
             ${{ runner.temp }}/runtime-control/runtime-controls-proof.json
+            ${{ runner.temp }}/editability-handoff/
             windows-release/*.exe
             founder-regressions.xml
             ${{ runner.temp }}/founder-reliability/session-proof.json

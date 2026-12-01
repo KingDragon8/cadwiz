@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 MODEL_TOOLS = frozenset({'build_model', 'edit_object', 'import_mesh', 'mesh_edit',
-                         'swap_part', 'repair_mesh', 'annular_edit', 'document_operation', 'render'})
+                         'swap_part', 'repair_mesh', 'annular_edit', 'document_operation', 'render', 'model_health', 'export'})
 
 
 def timing_key(tool, arguments):

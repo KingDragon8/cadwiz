@@ -578,10 +578,13 @@ class PluginSession:
         facts = adoption.get("facts") or {}
         editability = (facts.get("editability") or {})
         construction = adoption.get("construction") or {}
+        from integrations.ai_master.editability_report import inspect_parts
+        part_report = inspect_parts(target)
         return {"open_documents": open_list, "document": target.Label, "objects": tree,
                 "script_execution": "Headless geometry worker. FreeCADGui window/view APIs are unavailable in edit scripts; use render for pictures and the native panel for views.",
-                "how_it_was_built": construction.get("plain") or construction.get("kind") or "",
+                "how_it_was_built": 'Per-part editing capabilities: ' + part_report['summary'] + '. ' + (construction.get("plain") or construction.get("kind") or ""),
                 "editability": {"level": editability.get("level"), "evidence": editability.get("evidence")},
+                "part_editability": part_report,
                 "measurements": executor.measure([]).get("summary", ""), "bottom_opening": adoption.get("bottom_opening"),
                 "versions": [{"version": v.version, "kind": v.kind, "diff": v.diff} for v in executor.store.list_recent(10)]}
 
@@ -704,6 +707,12 @@ class PluginSession:
         if inner_bottom_circumference_mm:
             return self._after_change(executor, executor.reshape_rings(float(inner_bottom_circumference_mm), note))
         if parameters:
+            if object:
+                from integrations.ai_master.editability_report import parameter_preflight
+                try:
+                    parameter_preflight(target, object)
+                except ValueError as error:
+                    raise PlainError(str(error)) from error
             return self._after_change(executor, executor.set_parameters(dict(parameters), note))
         if script:
             options = {'intentional_curve_changes': intentional_curve_changes} if intentional_curve_changes else {}
@@ -860,22 +869,26 @@ class PluginSession:
         target.save() if current else self._file_of(target)
         return {"saved": str(getattr(target, "FileName", "") or "")}
 
-    def _model_health(self, document: str | None = None) -> dict[str, Any]:
+    def _model_health(self, document: str | None = None, parameters: list[str] | None = None) -> dict[str, Any]:
         target = self._document(document)
         folder = Path(tempfile.mkdtemp(prefix="health-", dir=str(self.project.folder)))
         snapshot = folder / "snapshot.FCStd"
         if hasattr(target, "saveCopy"):
             target.saveCopy(str(snapshot))
         else:
+            if getattr(target, 'Modified', False):
+                raise PlainError('This FreeCAD version cannot snapshot unsaved edits safely. Save your revision before checking its handoff.')
             shutil.copyfile(str(target.FileName), snapshot)
         from integrations.ai_master.executor import AIMasterExecutor
         worker = AIMasterExecutor(self.project, "Health check", pump=self._pump)
         result = worker._run_worker({"action": "health", "source_path": str(snapshot),
-                                     "result_path_fcstd": str(folder / "checked.FCStd"), "project_dir": str(self.project.folder)})
+                                     "result_path_fcstd": str(folder / "checked.FCStd"), "project_dir": str(self.project.folder),
+                                     "parameters": parameters})
         if not result.get("ok"):
             raise PlainError("The model health check could not finish; your model was not changed.")
-        self.state.update(health=result["health"], editability=result["health"]["level"], document=target.Label, file=str(target.FileName))
-        return {"health": result["health"], "checked_copy_only": True}
+        self.state.update(health=result["health"], editability=result["health"]["level"], document=target.Label,
+                          health_document=target.Name, file=str(target.FileName))
+        return {"health": result["health"], "handoff": result.get('handoff'), "checked_copy_only": True}
 
     def _construction_visibility(self, show: bool = False, document: str | None = None) -> dict[str, Any]:
         from integrations.ai_master.parametric_checks import STATUS, present

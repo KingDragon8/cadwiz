@@ -775,7 +775,7 @@ class SetupPage:
         ai_help.clicked.connect(self.copy_ai_help)
         x_col.addWidget(ai_help)
         recovery = QtWidgets.QHBoxLayout()
-        health = QtWidgets.QPushButton("Check model health", help_box)
+        health = QtWidgets.QPushButton("Check part editability / prepare handoff", help_box)
         health.setObjectName("CADWiz_Check_Model_Health")
         health.clicked.connect(self.check_model_health)
         reset = QtWidgets.QPushButton("Reset CADWiz Layout", help_box)
@@ -1142,6 +1142,29 @@ class SetupPage:
         self.panel.QtWidgets.QApplication.processEvents()
         result = self.panel._call("model_health", {})
         health = result.get("health", {})
+        handoff = result.get('handoff')
+        if handoff:
+            from integrations.ai_master.editability_report import plain_report
+            self.report_result.setText(handoff['verification_status'] + ': ' + handoff['summary'] +
+                                      '\nChecked copy and recipient instructions: ' + handoff['model_file'])
+            QtWidgets = self.panel.QtWidgets
+            dialog = QtWidgets.QDialog(self.page)
+            dialog.setWindowTitle('CADWiz — part editability and handoff')
+            layout = QtWidgets.QVBoxLayout(dialog)
+            text = QtWidgets.QPlainTextEdit(dialog)
+            text.setReadOnly(True)
+            text.setPlainText(plain_report(handoff))
+            layout.addWidget(text)
+            copy = QtWidgets.QPushButton('Copy editing instructions', dialog)
+            copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(text.toPlainText()))
+            layout.addWidget(copy)
+            close = QtWidgets.QPushButton('Close', dialog)
+            close.clicked.connect(dialog.close)
+            layout.addWidget(close)
+            dialog.resize(700, 480)
+            dialog.show()
+            self.handoff_dialog = dialog
+            return
         recovery = (" To make this editable, ask your assistant to reconstruct a separate native parametric copy using this model as the reference. Keep the original; its missing history cannot simply be switched on."
                     if health.get("level") in ("E0", "E1") else "")
         self.report_result.setText((f"{health.get('level', 'Unverified')}: save/reopen {'passed' if health.get('roundtrip') else 'failed'}. "

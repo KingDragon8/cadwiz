@@ -345,10 +345,13 @@ class AdoptedExecutor(AIMasterExecutor):
         ext = {"stl": ".stl", "3mf": ".3mf", "step": ".step", "fcstd": ".FCStd"}[format.lower().strip(".")]
         current = self.store.current()
         out = out_dir / f"{self.object_name}_v{current.version if current else 0}{ext}"
+        if ext.lower() == '.fcstd' and out.exists():
+            import uuid
+            out = out.with_stem(out.stem + '-' + uuid.uuid4().hex[:8])
         result = self._run_worker({"action": "export", "native_path": str(self._latest_file()), "format": format.lower(), "export_path": str(out)})
         if not result.get("ok"):
             raise RuntimeError(result.get("error", "export failed"))
-        return {"path": str(out), "bytes": result.get("bytes", 0)}
+        return {"path": str(out), "bytes": result.get("bytes", 0), **({'handoff': result['handoff']} if result.get('handoff') else {})}
 
     def read_file(self, path: str) -> dict[str, Any]:
         return super().read_file(path)

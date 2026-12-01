@@ -32,7 +32,7 @@ def saved_pattern_instances(path):
 def seconds_for(request, base=60):
     if request.get('time_limit_s') is not None:
         return max(1.0, min(MAX_SECONDS, float(request['time_limit_s'])))
-    instances = saved_pattern_instances(request.get('source_path', ''))
+    instances = saved_pattern_instances(request.get('source_path') or request.get('native_path', ''))
     script = request.get('script', '')
     if isinstance(script, str) and len(script) <= 200_000:
         try:

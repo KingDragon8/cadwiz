@@ -271,7 +271,9 @@ def _job_export(request, record):
         import Part
         Part.export(objects, out)
     elif fmt == "fcstd":
-        doc.saveCopy(out)
+        from integrations.ai_master.editability_report import verify_handoff
+        doc, handoff = verify_handoff(doc, out, progress=_progress(request))
+        record['handoff'] = handoff
     else:
         record.update(ok=False, error=f"unknown format {fmt}")
         return
@@ -710,11 +712,13 @@ def _job_annular_edit(request, record):
 
 
 def _job_health(request, record):
-    from integrations.ai_master.parametric_checks import verify_saved
+    from integrations.ai_master.editability_report import verify_handoff
     doc, _ = _open_any(request["source_path"])
-    doc, health = verify_saved(doc, request["result_path_fcstd"])
-    facts, _ = _measure(doc, request)
-    record.update(ok=True, health=health, facts=facts.to_dict())
+    doc, handoff = verify_handoff(doc, request['result_path_fcstd'], parameters=request.get('parameters'), progress=_progress(request))
+    health = {'roundtrip': handoff['roundtrip'], 'level': 'per-part report',
+              'changed_parameters': [p['parameter'] for p in handoff['probes'] if p['status'] == 'PASS'],
+              'verification_status': handoff['verification_status'], 'part_editability': handoff}
+    record.update(ok=True, health=health, handoff=handoff)
 
 
 def main() -> int:

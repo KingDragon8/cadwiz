@@ -929,6 +929,7 @@ class _Panel:
         self.editability_label = QtWidgets.QLabel(holder)
         self.editability_label.setObjectName("CADWiz_Editability")
         self.editability_label.setWordWrap(True)
+        self.editability_label.linkActivated.connect(lambda _link: self.setup.check_model_health())
         below.addWidget(self.editability_label)
         from integrations.cadwiz_plugin.panel_pages import ProblemsCard
 
@@ -1863,6 +1864,8 @@ class _Panel:
         self.last_change.setVisible(bool(self.last_change.text()))
         session = self.session()
         same_file = session is not None and document is not None and str(getattr(document, "FileName", "")) == session.state.get("file")
+        if same_file and session.state.get('editability') == 'per-part report':
+            same_file = session.state.get('health_document') == document.Name
         level = str(session.state.get("editability", "")) if same_file else ""
         text = "Last editability check: " + (level or "not verified — use Setup → Check model health")
         if session is not None and getattr(session, 'document_authority', None) is not None:
@@ -1874,7 +1877,9 @@ class _Panel:
             text += '\n' + session.state['verification_status']
         if level and bool(getattr(document, "Modified", False)):
             text += " · Unsaved changes: recheck model health."
-        self.editability_label.setText(text)
+        from html import escape
+        self.editability_label.setText(escape(text).replace('\n', '<br>') +
+                                      '<br><a href="cadwiz:editability">Check each part / prepare an editable handoff</a>')
         self.apply_folds()
         shown = self.screen().shown
         read = shown.get("read_by_claude_utc") if shown else None

@@ -38,6 +38,7 @@ INSTRUCTIONS = """CADWiz gives you hands and eyes in the user's FreeCAD on this 
 - Engineered parts (brackets, bridges, lures, boxes, knobs): follow the build rules `design_questions` returns -- PartDesign bodies, constrained sketches, named sizes, fillets and chamfers, print clearances, walls of at least two nozzle widths. Organic shapes (figurines, sculpted bodies) are meshes: `import_mesh`, `mesh_edit`, `swap_part`, `repair_mesh`.
 - If `shown_to_claude` carries `the_founder_asks` (the user pressed a button such as "Ask Claude to fix"), that is their request: do it. `problems` lists what their screen shows as problems, with the technical detail for you.
 - Measure instead of asking the user for any number the model holds (`measure`, `inspect_document`).
+- Before dimension edits, read inspect_document.part_editability for the EXACT part. Mixed assemblies can contain native bodies and imported meshes. Missing original controls are a file limitation, not a connector failure. Never call the whole assembly fully editable from a file extension or E-level alone. Explain direct shape/mesh edits versus separate parametric reconstruction; preserve the original. Native FCStd exports return a hash-bound handoff report and recipient instructions. For intended dimensions use model_health(parameters=[exact names from the part report]); disclose failed and untested controls and custom/external dependencies. Only the listed changed-and-restored controls are verified.
 - Mechanical designs default to genuinely editable native construction regardless of complexity or keyword family. Use constrained sketches, linked dimensions and PartDesign features. A Body or spreadsheet alone is insufficient. Completion requires verified save/reopen and actual driving-dimension changes; E3 is tested, E4 is never inferred from a saved file. A refusal is a request to correct the construction, not permission to weaken the check. Use the existing design_record construction_exception field only for a concrete technical reason (imports or specialised surfaces); explain the limitation to the user and preserve the original. Do not relabel a mechanical part organic to bypass acceptance. Use model_health for read-only checks on disposable copies and construction_visibility to show/hide references without deleting them.
 - When the user says "this", "here", "that one" or "what I'm showing you", call `shown_to_claude` FIRST: it is the frame they froze on their CADWiz screen with the Show Claude button -- the picture, their numbered marks (anchored on the model, with the face each sits on), their selection, the view and the version. "This" means their newest mark or their selection. If they have not pressed Show Claude, use `get_selection` and `render` with current_view=true.
 - To point back at something, draw on their screen with `mark_for_user` (your marks appear in orange beside their blue ones and stay on the model as they turn it); clear them when they no longer apply.
@@ -329,9 +330,9 @@ def build_server() -> Any:
         return reply(call("inspect_document", {"document": document}))
 
     @server.tool(structured_output=False)
-    def model_health(document: str | None = None) -> list[Any]:
-        """Verify native features, driving-dimension changes and save/reopen on a disposable copy. Never changes the accepted model."""
-        return reply(call("model_health", {"document": document}))
+    def model_health(document: str | None = None, parameters: list[str] | None = None) -> list[Any]:
+        """Prepare a checked native handoff copy and per-part editing instructions with its file hash. Probe up to twelve representative controls, or up to sixteen exact parameter names from inspect_document.part_editability. Explicitly reports untested/failed controls; never changes the accepted model."""
+        return reply(call("model_health", {"document": document, "parameters": parameters}))
 
     @server.tool(structured_output=False)
     def construction_visibility(show: bool = False, document: str | None = None) -> list[Any]:

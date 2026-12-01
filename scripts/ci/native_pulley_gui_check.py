@@ -120,6 +120,11 @@ def check(app, gui, folder, panel):
         assert 'Paste it into your AI assistant' in panel.learning.status.text()
     panel.learning.dialog.close();gui.updateGui()
     assert not panel.learn_button.isChecked()
+    panel.setup.check_model_health();gui.updateGui()
+    assert panel.setup.handoff_dialog.isVisible(), 'Per-part handoff report must be visible'
+    report_text=panel.setup.handoff_dialog.findChild(panel.QtWidgets.QPlainTextEdit).toPlainText()
+    assert 'SHA256:' in report_text and 'Only specifically tested controls' in report_text
+    panel.setup.handoff_dialog.close();gui.updateGui()
     assert hashes==[file_hash(a.FileName),file_hash(b.FileName)], 'Learning must preserve source models'
     screenshot=folder/'pointer-edit-verified.png'
     for document in list(app.listDocuments().values()):
