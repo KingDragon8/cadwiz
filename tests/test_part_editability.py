@@ -44,6 +44,15 @@ def test_parameter_preflight_rejects_selected_mesh_without_blocking_native_part(
         parameter_preflight(doc,'Unknown')
 
 
+def test_exact_internal_name_wins_over_a_different_parts_display_label():
+    doc,body,pad,sketch,mesh=fixture()
+    mesh.Label='Body'
+    assert parameter_preflight(doc,'Body')['counts']['native_history']==1
+    body.Label=mesh.Label='Repeated label'
+    with pytest.raises(ValueError,match='missing or ambiguous'):
+        parameter_preflight(doc,'Repeated label')
+
+
 def test_session_cannot_apply_a_different_parts_parameters_to_the_selected_mesh():
     from integrations.cadwiz_plugin.session import PluginSession, PlainError
     doc,*_=fixture(); calls=[]

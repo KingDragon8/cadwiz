@@ -85,7 +85,8 @@ def inspect_parts(doc):
 
 
 def parameter_preflight(doc, object_name):
-    matches = [o for o in doc.Objects if o.Name == object_name or str(o.Label) == object_name]
+    matches = ([o for o in doc.Objects if o.Name == object_name] or
+               [o for o in doc.Objects if str(o.Label) == object_name])
     if len(matches) != 1:
         raise ValueError('Select one exact part before changing its dimensions; the object name is missing or ambiguous.')
     obj = matches[0]

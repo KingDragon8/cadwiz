@@ -36,6 +36,7 @@ for name, length in [('Motor', 10), ('Jackshaft', 15)]:
     if name == 'Jackshaft':
         pad.setExpression('Length', 'Params.Derived')
 mesh = doc.addObject('Mesh::Feature', 'ImportedPulley')
+mesh.Label = 'Motor'  # Display labels can collide with another part's internal Name.
 mesh.Mesh = MeshPart.meshFromShape(Shape=Part.makeBox(5, 5, 5), LinearDeflection=1, AngularDeflection=.5, Relative=False)
 doc.recompute()
 source = work/'Original.FCStd';doc.saveAs(str(source))
@@ -45,6 +46,7 @@ assert report['counts']['native_history'] == 2 and report['counts']['mesh'] == 1
 from integrations.ai_master.parametric_checks import drivers
 assert 'Params.Derived' not in [item[4] for item in drivers(doc)], 'A derived formula must not become a mutable input'
 assert 'MotorPad.Length2' not in [item[4] for item in drivers(doc)], 'An inactive/read-only property is not a working input'
+assert parameter_preflight(doc, 'Motor')['counts']['native_history'] == 2
 try:
     parameter_preflight(doc, 'ImportedPulley')
 except ValueError:
