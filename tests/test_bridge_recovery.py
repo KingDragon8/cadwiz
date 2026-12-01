@@ -81,6 +81,61 @@ def test_explicit_pid_does_not_recover_to_another_instance(tmp_path,monkeypatch)
     finally:b.stop()
 
 
+@pytest.mark.parametrize('client_restarted', [False, True])
+def test_exited_process_automatically_restores_unique_bridge_without_connect(tmp_path, monkeypatch, client_restarted):
+    old,_=start(tmp_path); old.select_current()
+    assert server.call('inspect_document',{})['ok']
+    old.stop()
+    replacement,calls=start(tmp_path,'different.FCStd')
+    monkeypatch.setattr(server,'_process_exited',lambda pid: True)
+    if client_restarted:server._chosen.clear()
+    try:
+        assert server.call('inspect_document',{})['ok']
+        selected=json.loads((tmp_path/'selected-window.json').read_text())
+        assert selected['instance_id']==replacement.identity['instance_id']
+        assert 'token' not in selected
+        assert calls==['inspect_document']
+        assert server.connection_report()['state']=='connected'
+    finally:replacement.stop()
+
+
+def test_reconnect_never_overrides_disconnect_or_disabled_state(tmp_path, monkeypatch):
+    from integrations.cadwiz_plugin import runtime_control
+    old,_=start(tmp_path);old.select_current();old.stop()
+    replacement,calls=start(tmp_path)
+    monkeypatch.setattr(server,'_process_exited',lambda pid:True)
+    try:
+        runtime_control.set_state(assistant_access=False)
+        assert server.call('inspect_document',{})['error_code']=='CW-DISCONNECTED'
+        runtime_control.set_state(enabled=False)
+        assert server.call('inspect_document',{})['error_code']=='CW-DISABLED'
+        assert not calls
+    finally:replacement.stop()
+
+
+def test_exited_process_with_multiple_windows_needs_actionable_selection(tmp_path, monkeypatch):
+    old,_=start(tmp_path);old.select_current();old.stop()
+    a,ac=start(tmp_path,'other.FCStd');b,bc=start(tmp_path,'third.FCStd')
+    monkeypatch.setattr(server,'_process_exited',lambda pid:True)
+    try:
+        result=server.call('edit_object',{})
+        assert result['error_code']=='CW-RECONNECT-REQUIRED' and result['requires_user_action']
+        assert result['recovery_action']=='connect_in_intended_freecad_window'
+        assert not ac and not bc
+    finally:a.stop();b.stop()
+
+
+def test_process_exit_query_distinguishes_running_and_exited_process():
+    import subprocess, sys
+    child=subprocess.Popen([sys.executable,'-c','pass'])
+    try:
+        assert not server._process_exited(__import__('os').getpid())
+        child.wait(timeout=20)
+        assert server._process_exited(child.pid)
+    finally:
+        if child.poll() is None:child.terminate();child.wait(timeout=10)
+
+
 def test_reused_pid_or_authenticated_wrong_identity_is_not_alive(monkeypatch):
     info={'pid':989,'started_utc':'old','instance_id':'one'}
     monkeypatch.setattr(server,'_send',lambda *a,**k: {'ok':True,'freecad_pid':989,'started_utc':'old','instance_id':'two'})

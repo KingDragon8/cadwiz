@@ -88,6 +88,7 @@ INSTRUCTIONS += """
 
 
 _chosen: dict[str, Any] = {}
+_discovery_lock = threading.RLock()
 _client: list[str] = []
 
 
@@ -170,11 +171,81 @@ def _selected_window() -> dict[str, Any]:
         return {'selection_invalid': True}
 
 
+def _process_exited(pid: int) -> bool:
+    """Positive evidence only: unreachable or denied is not a closed process.
+
+    os.kill(pid, 0) is unsafe on Windows; query a read-only process handle there.
+    A reused PID stays conservative and requires explicit window selection.
+    """
+    if type(pid) is not int or not 0 < pid < 2**31:
+        return False
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 87  # ERROR_INVALID_PARAMETER: no such PID
+        try:
+            code = wintypes.DWORD()
+            return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value != 259
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except (PermissionError, OSError):
+        pass
+    return False
+
+
+def _resume_after_restart(previous: dict[str, Any], selected: dict[str, Any]) -> dict[str, Any] | None:
+    # Recover transport after a genuinely exited process, never a temporary
+    # outage, explicit PID pin, corrupt selection or another still-open window.
+    if not previous.get('instance_id') or not _process_exited(previous.get('pid')):
+        return None
+    from integrations.cadwiz_plugin.runtime_control import access_error
+    if access_error():
+        return None
+    live = [info for info in _bridges() if _alive(info)]
+    if len(live) != 1 or not live[0].get('instance_id'):
+        return None
+    info = live[0]
+    if selected:
+        from integrations.cadwiz_plugin.session import plugin_data_dir
+        from integrations.cadwiz_plugin.install_setup import atomic_write
+        # Do not overwrite a panel selection made while discovery was running.
+        if _selected_window() != selected:
+            return None
+        identity = {key: info[key] for key in ('pid', 'started_utc', 'instance_id')}
+        active = next((d for d in info.get('documents', []) if d.get('active')), None)
+        if active:
+            identity['document'] = active
+        try:
+            atomic_write(plugin_data_dir() / 'selected-window.json', json.dumps(identity))
+        except OSError:
+            return None
+    _chosen.clear()
+    _chosen.update(info)
+    return _chosen
+
+
 def _bridge() -> dict[str, Any] | None:
-    """Keep the selected process across outages; never redirect edits silently.
+    with _discovery_lock:
+        return _bridge_locked()
+
+
+def _bridge_locked() -> dict[str, Any] | None:
+    """Restore a unique authenticated instance after an actual process restart.
 
     CADWIZ_FREECAD_PID explicitly selects a running instance when several are
-    open. No operation here launches or closes FreeCAD.
+    open. Document intent is enforced separately by PluginSession. No operation
+    here launches/closes FreeCAD or replays a previously submitted CAD operation.
     """
     requested = os.environ.get("CADWIZ_FREECAD_PID", "").strip()
     selected = _selected_window() if not requested else {}
@@ -185,9 +256,11 @@ def _bridge() -> dict[str, Any] | None:
                 _chosen.clear()
                 _chosen.update(info)
                 return _chosen
-        return None
+        return _resume_after_restart(selected, selected)
     if _chosen and (not requested or str(_chosen.get("pid")) == requested):
-        return _chosen if _alive(_chosen) else None
+        if _alive(_chosen):
+            return _chosen
+        return None if requested else _resume_after_restart(dict(_chosen), {})
     if requested:
         for info in _bridges():
             if str(info.get("pid")) == requested and _alive(info):
@@ -218,6 +291,10 @@ NOT_RUNNING = ("CADWiz cannot reach the selected FreeCAD window. Keep your work 
 
 
 def _post(route: str, payload: dict[str, Any], timeout: float = TIMEOUT_S) -> dict[str, Any]:
+    from integrations.cadwiz_plugin.runtime_control import access_error
+    denied = access_error()
+    if denied:
+        return {**denied, 'requires_user_action': True, 'recovery_action': 'enable_or_connect_in_cadwiz_panel'}
     info = _bridge()
     if not info:
         tool = payload.get("tool") if route == "call" else None
@@ -235,12 +312,17 @@ def _post(route: str, payload: dict[str, Any], timeout: float = TIMEOUT_S) -> di
                         return result
                     except (urllib.error.URLError, ConnectionError, TimeoutError, OSError, ValueError):
                         pass
-            return {"ok": False, "say_to_founder": status["guidance"], "connection": status}
-        return {"ok": False, "say_to_founder": NOT_RUNNING}
+            return {"ok": False, "error_code": "CW-RECONNECT-REQUIRED", "requires_user_action": True,
+                    "recovery_action": "connect_in_intended_freecad_window", "say_to_founder": status["guidance"], "connection": status}
+        return {"ok": False, "error_code": "CW-CONNECTION-LOST", "requires_user_action": True,
+                "recovery_action": "inspect_before_retrying_operation", "say_to_founder": NOT_RUNNING,
+                "operation_replayed": False}
     try:
         return _send(info, route, payload, timeout)
     except (urllib.error.URLError, ConnectionError, TimeoutError, OSError, ValueError):
-        return {"ok": False, "say_to_founder": NOT_RUNNING}
+        return {"ok": False, "error_code": "CW-CONNECTION-LOST", "requires_user_action": True,
+                "recovery_action": "inspect_before_retrying_operation", "say_to_founder": NOT_RUNNING,
+                "operation_replayed": False}
 
 
 def call(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -285,6 +367,11 @@ SERVER_TOOLS = ("cadwiz_known_issues", "cadwiz_send_feedback", "connection_statu
 
 
 def connection_report() -> dict[str, Any]:
+    from integrations.cadwiz_plugin.runtime_control import access_error
+    denied = access_error()
+    if denied:
+        return {'state': 'disabled' if denied['error_code'] == 'CW-DISABLED' else 'disconnected',
+                **denied, 'guidance': denied['say_to_founder'], 'requires_user_action': True}
     info = _bridge()
     if info:
         return {"state": "connected", "selected_pid": info["pid"],

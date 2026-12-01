@@ -106,6 +106,11 @@ def _geometry(doc):
             result[obj.Name] = hashlib.sha256(json.dumps(values).encode()).hexdigest()
         else:
             result[obj.Name] = shape_signature(obj)
+        # Local mesh topology does not change when a component or its parent
+        # assembly moves. Include the global transform in unchanged-part checks.
+        placement = obj.getGlobalPlacement() if callable(getattr(obj, 'getGlobalPlacement', None)) else getattr(obj, 'Placement', None)
+        if placement is not None:
+            result[obj.Name] = (result[obj.Name], [round(float(v), 8) for v in placement.toMatrix().A])
     return result
 
 

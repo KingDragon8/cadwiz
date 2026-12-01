@@ -22,6 +22,15 @@ Skips 0.9.13. Version 1.0 remains held. Builds on published 0.9.12.
   inferred from partial results.
 - Health/export work reports actual activity and calculation stages with a hard
   execution ceiling. Original models and existing GUI windows are preserved.
+- Restarting FreeCAD automatically reconnects to a single authenticated replacement
+  after the old process has exited. The assistant's first inspection needs no
+  Connect click, including when its own client has also restarted. Explicit
+  Disconnect/Disable and PID pins remain respected; ambiguous windows or a
+  temporarily unreachable running process need explicit selection. Recovery never
+  replays a submitted edit or transfers the old process's editing authorization.
+  Errors expose a clear recovery action for the assistant to explain.
+- Unchanged-part verification includes global component placement as well as
+  geometry, so moving an imported mesh cannot be mistaken for an unchanged part.
 
 This does not reconstruct all imported models automatically, repair customer
 parts without an agreed design change, certify physical performance or prove

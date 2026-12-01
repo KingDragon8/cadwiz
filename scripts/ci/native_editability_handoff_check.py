@@ -18,7 +18,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 import MeshPart
-from integrations.ai_master.editability_report import inspect_parts, verify_handoff, parameter_preflight
+from integrations.ai_master.editability_report import inspect_parts, verify_handoff, parameter_preflight, _geometry
 from integrations.ai_master.native_preservation import snapshot, failures
 
 doc = App.newDocument('MixedHandoff')
@@ -39,6 +39,13 @@ mesh = doc.addObject('Mesh::Feature', 'ImportedPulley')
 mesh.Label = 'Motor'  # Display labels can collide with another part's internal Name.
 mesh.Mesh = MeshPart.meshFromShape(Shape=Part.makeBox(5, 5, 5), LinearDeflection=1, AngularDeflection=.5, Relative=False)
 doc.recompute()
+before_move = _geometry(doc)
+mesh.Placement.Base = App.Vector(3, 0, 0)
+doc.recompute()
+assert _geometry(doc)['ImportedPulley'] != before_move['ImportedPulley'], 'Mesh placement changes must not be reported unchanged'
+mesh.Placement.Base = App.Vector(0, 0, 0)
+doc.recompute()
+assert _geometry(doc) == before_move
 source = work/'Original.FCStd';doc.saveAs(str(source))
 source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
 report = inspect_parts(doc)

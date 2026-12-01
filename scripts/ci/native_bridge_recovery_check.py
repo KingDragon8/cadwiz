@@ -84,17 +84,18 @@ def run():
         assert server.call('inspect_document',{})['ok']
         (folder/'stop').touch();old.wait(timeout=30);assert old.returncode==0
         new=launch(False);assert new.pid!=old.pid
-        assert server._bridge() is None
-        recovered=server.call('inspect_document',{});assert recovered['ok'] and recovered['connection_recovery']
+        recovered=server.call('inspect_document',{});assert recovered['ok'],recovered
+        assert server._bridge()['pid']==new.pid
+        assert json.loads((folder/'selected-window.json').read_text())['pid']==new.pid
+        # Transport recovery does not restore edit authority from the old process.
         assert not server.call('edit_object',{'parameters':{'Params.Width':'46 mm'}})['ok']
-        (folder/'select').touch()
-        wait(lambda:json.loads((folder/'selected-window.json').read_text())['pid']==new.pid)
         assert server.call('document_operation',{'mode':'modify'})['ok']
         edited=server.call('edit_object',{'parameters':{'Params.Width':'46 mm'}})
         assert edited.get('success') or edited.get('ok'),edited
         saved=server.call('save_document',{});assert saved.get('ok'),saved
         (folder/'stop').touch();new.wait(timeout=30);assert new.returncode==0
-        reopened=launch(True)
+        server._chosen.clear()  # Client restart as well as FreeCAD restart.
+        reopened=launch(False)
         assert server.call('inspect_document',{})['ok']
         assert server.call('document_operation',{'mode':'modify'})['ok']
         changed_again=server.call('edit_object',{'parameters':{'Params.Width':'47 mm'}})
@@ -104,7 +105,7 @@ def run():
         final=json.loads((folder/f'final-{reopened.pid}.json').read_text())
         assert final['valid'] and final['sketches_constrained'] and abs(final['width']-47)<.001
         assert 'Sketcher::SketchObject' in final['types'] and 'PartDesign::Pad' in final['types']
-        print(json.dumps({'result':'PASS','scope':'real headless FreeCAD process restart, authenticated loopback and production PluginSession edit/save/reopen; no GUI or Mac hardware claim','pids':[p.pid for p,_ in processes],'evidence':str(folder),'final':final},indent=2))
+        print(json.dumps({'result':'PASS','scope':'real headless FreeCAD process restart, first inspection without Connect, client-cache restart and production PluginSession authorized edit/save/reopen; no GUI or Mac hardware claim','pids':[p.pid for p,_ in processes],'evidence':str(folder),'final':final},indent=2))
     finally:
         (folder/'stop').touch()
         for p,log in processes:

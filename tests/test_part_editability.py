@@ -6,6 +6,19 @@ from integrations.ai_master.editability_report import inspect_parts, parameter_p
 from integrations.ai_master.native_preservation import failures, requires_e3, snapshot
 
 
+def test_unchanged_mesh_check_includes_global_assembly_placement():
+    from integrations.ai_master.editability_report import _geometry
+    mesh=NS(Name='Mesh',TypeId='Mesh::Feature',Mesh=NS(Topology=([NS(x=0,y=0,z=0)], [])))
+    matrix=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
+    mesh.getGlobalPlacement=lambda:NS(toMatrix=lambda:NS(A=matrix[:]))
+    doc=NS(Objects=[mesh])
+    original=_geometry(doc)
+    matrix[3]=5
+    assert _geometry(doc)!=original
+    matrix[3]=0
+    assert _geometry(doc)==original
+
+
 def fixture():
     sketch = NS(Name='Sketch', Label='Profile', TypeId='Sketcher::SketchObject', Constraints=[], OutList=[],
                 State=[], ExpressionEngine=[], Geometry=[], FullyConstrained=False)
