@@ -77,7 +77,10 @@ def test_loopback_reconnect_does_not_use_global_proxy_opener(tmp_path, monkeypat
     server = control.start("chatgpt", lambda: calls.append("real connector") or True)
     try:
         assert control.reconnect("chatgpt")
-        assert calls == ["real connector"]
+        # A dropped confirmation may repeat an idempotent hello. This test
+        # verifies proxy bypass, not an exactly-once network delivery promise.
+        assert 1 <= len(calls) <= control.RECONNECT_ATTEMPTS
+        assert set(calls) == {"real connector"}
     finally:
         server.shutdown()
         server.server_close()

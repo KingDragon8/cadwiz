@@ -131,6 +131,7 @@ jobs:
             ${{ runner.temp }}/founder-reliability/learning-window.png
             ${{ runner.temp }}/runtime-control/runtime-controls-proof.json
             ${{ runner.temp }}/native-launcher-mcp.xml
+            ${{ runner.temp }}/embedded-stream-transport.xml
             ${{ runner.temp }}/native-connection-policy.xml
             ${{ runner.temp }}/distribution/SHA256SUMS.txt
             ${{ runner.temp }}/mac-acceptance/
