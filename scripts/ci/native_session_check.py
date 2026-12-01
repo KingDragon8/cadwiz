@@ -36,7 +36,13 @@ def run():
     current=A.ActiveDocument;current.Label='Unsaved label for diagnostic snapshot'
     filename=current.FileName;label=current.Label;digest=hashlib.sha256(Path(filename).read_bytes()).hexdigest()
     health=session.call('model_health',{})
-    assert health.get('ok') and health['health']['level']=='E3',health
+    assert health.get('ok') and health['checked_copy_only'],health
+    handoff=health['handoff']
+    assert health['health']['level']=='per-part report' and handoff['roundtrip'] and handoff['source_unchanged'],health
+    assert handoff['verification_status']=='PARTIALLY VERIFIED' and not handoff['all_controls_verified'],handoff
+    assert handoff['parts'] and all(p['category']=='native_history' and p['verified_parameters'] for p in handoff['parts']),handoff
+    assert handoff['model_sha256']==hashlib.sha256(Path(handoff['model_file']).read_bytes()).hexdigest(),handoff
+    assert current.getObject(STATUS).Editability=='E3', 'Checking a copy must not relabel the accepted model'
     assert current.Label==label and current.FileName==filename
     assert hashlib.sha256(Path(filename).read_bytes()).hexdigest()==digest
     # A wrong objective dimension is refused before promotion.
