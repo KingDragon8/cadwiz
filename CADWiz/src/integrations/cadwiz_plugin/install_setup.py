@@ -16,7 +16,7 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "0.9.10"
+VERSION = "0.9.12"
 
 
 def data_dir() -> Path:

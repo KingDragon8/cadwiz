@@ -316,7 +316,7 @@ def test_the_slim_panel_lines(session) -> None:
     assert lines["working_on"] == "Working on: Cone / Cone, version 2"
     assert lines["last_change"] == "Last change: width 60 -> 70 mm"
     bridge.connected = True
-    assert slim_panel.panel_lines(bridge)["connection"] == "Connected to Claude"
+    assert slim_panel.panel_lines(bridge)["connection"] == "Assistant identity not verified"
 
 
 def test_gui_open_uses_native_recent_file_route(session, tmp_path):

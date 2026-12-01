@@ -60,7 +60,7 @@ BROKEN_RED = "#D93025"
 INK = "#162331"
 TEXT_PX = 18                        # docs/UI-LAYOUT-STANDARD.md: normal content at least 18 px
 
-CONNECTED = "Connected to Claude"
+CONNECTED = "Assistant connector detected"
 # ORDER-2026-10-20-01: "It's not connected open in the Claude app. I don't know what
 # that means. I thought all I needed to do was open CADWiz when Claude was [open]."
 # He was right: that is all. The light was red for the first half-minute after
@@ -69,14 +69,14 @@ CONNECTED = "Connected to Claude"
 # of the panel (Claude Desktop, or ChatGPT through Codex), so the waiting and
 # not-connected lines name neither.
 CONNECTING = "Connecting…"
-CONNECTING_TODO = "Nothing to do: your assistant app checks in within 30 seconds."
+CONNECTING_TODO = "Waiting for an assistant connector signal. Opening the app alone does not verify CADWiz tools; check Setup if it reports an extension error."
 NOT_CONNECTED = "Not connected"
 # The one founder action that fixes a red light with the app already open is quitting it
 # fully: an app that was running when CADWiz was installed never read its new settings
 # (ORDER-2026-10-23-02). So the red line says that, not only "press Connect".
-NOT_CONNECTED_TODO = ("Open your assistant app on this PC (Claude Desktop, or Codex); this turns green by itself "
-                      "within 30 seconds. Still red with the app open? Quit the app fully -- right-click its icon by the clock, "
-                      "then Quit -- and open it again.")
+NOT_CONNECTED_TODO = ("Open your assistant app and use Connect for that assistant. If it reports an extension server error, "
+                      "check its extension logs in Settings. Quit the app fully and reopen it after a confirmed setup repair; "
+                      "repeated computer reboots do not diagnose a connector startup failure.")
 #: How long after FreeCAD opens the light waits (amber) for the first check-in.
 CONNECTING_GRACE_S = 45.0
 NO_BRIDGE = "Not connected — CADWiz's plug-in did not start; close and reopen FreeCAD"
@@ -188,7 +188,7 @@ EXAMPLE_SENTENCES = (
 
 
 # ---- plain values (tested without Qt) ---------------------------------------------------------
-def connection(bridge: Any, seconds_open: float | None = None) -> dict[str, str]:
+def connection(bridge: Any, seconds_open: float | None = None, *, app: str = 'auto') -> dict[str, str]:
     from integrations.cadwiz_plugin.runtime_control import access_error
     denied = access_error()
     if denied:
@@ -197,8 +197,22 @@ def connection(bridge: Any, seconds_open: float | None = None) -> dict[str, str]
     CONNECTING_GRACE_S with no check-in yet it is amber "Connecting", not red."""
     if bridge is None:
         return {"light": RED, "line": NO_BRIDGE, "todo": NO_BRIDGE_TODO}
-    if bridge.connected:
-        return {"light": GREEN, "line": CONNECTED, "todo": ""}
+    names = {'claude': 'Claude Desktop', 'chatgpt': 'OpenAI / Codex', 'codex_cli': 'Codex CLI'}
+    probe = getattr(bridge, 'connected_to', None)
+    live = [key for key in names if callable(probe) and probe(key)]
+    selected = [app] if app in names and app in live else live if app not in names else []
+    if selected:
+        return {"light": GREEN, "line": ', '.join(names[key] for key in selected) + ' connector detected',
+                "todo": 'Ask this assistant what is open in FreeCAD to verify model access. A connector signal alone does not prove its current chat can use CADWiz.'}
+    if app in names:
+        other = (' Detected: ' + ', '.join(names[key] for key in live) + '.') if live else ''
+        repair = (' If Claude reports an extension server error, open Settings > Desktop app > Extensions > CADWiz and check its logs.'
+                  if app == 'claude' else '')
+        return {'light': RED, 'line': names[app] + ' connector not detected',
+                'todo': (other + ' Use Connect for ' + names[app] + '.' + repair).strip()}
+    if getattr(bridge, 'connected', False):
+        return {'light': AMBER, 'line': 'Assistant identity not verified',
+                'todo': 'Restart FreeCAD and your assistant after updating CADWiz, then ask what is open in FreeCAD.'}
     if seconds_open is not None and seconds_open < CONNECTING_GRACE_S and not getattr(bridge, "last_hello", 0):
         return {"light": AMBER, "line": CONNECTING, "todo": CONNECTING_TODO}
     return {"light": RED, "line": NOT_CONNECTED, "todo": NOT_CONNECTED_TODO}
@@ -1138,7 +1152,8 @@ class _Panel:
     def light_now(self) -> dict[str, str]:
         """The light, with the Connect button's progress when it was pressed."""
         bridge = self.bridge()
-        light = connection(bridge, time.monotonic() - self.opened_at)
+        light = connection(bridge, time.monotonic() - self.opened_at,
+                           app=str(getattr(getattr(self, 'prefs', None), 'ai_app', 'auto')))
         connector = getattr(self, "connector", None)
         from integrations.cadwiz_plugin.runtime_control import access_error
         if access_error() and connector is not None:

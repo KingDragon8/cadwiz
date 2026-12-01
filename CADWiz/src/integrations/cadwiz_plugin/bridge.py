@@ -44,7 +44,7 @@ def bridge_file(pid: int | None = None) -> Path:
 def app_of(client: str) -> str:
     """Which AI app a hello came from: "chatgpt" for ChatGPT and its Codex app,
     else "claude" -- every client before ORDER-2026-10-19-02 was Claude Desktop."""
-    name = client.lower()
+    name = client.lower().replace('_', ' ').replace('-', ' ')
     if "codex cli" in name:
         return "codex_cli"
     return "chatgpt" if any(word in name for word in ("chatgpt", "codex")) else "claude"

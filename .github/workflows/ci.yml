@@ -157,7 +157,10 @@ jobs:
       - name: Build the committed customer installer
         run: python scripts/release/build_windows_installer.py --compiler "$env:CADWIZ_INNO_COMPILER" --output windows-release
       - name: Install, upgrade, uninstall and recover using native FreeCAD
-        run: python scripts/ci/windows_installer_acceptance.py --freecad-bin "$env:CADWIZ_TEST_FREECAD_BIN" --installer windows-release/CADWiz-Setup-0.9.10.exe --output windows-acceptance --autodetect
+        run: |
+          $installer = @(Get-ChildItem windows-release -Filter 'CADWiz-Setup-*.exe')
+          if ($installer.Count -ne 1) { throw 'Expected exactly one candidate installer' }
+          python scripts/ci/windows_installer_acceptance.py --freecad-bin "$env:CADWIZ_TEST_FREECAD_BIN" --installer $installer[0].FullName --output windows-acceptance --autodetect
       - name: Required native launcher MCP handshake, discovery and read-only call
         shell: pwsh
         run: |

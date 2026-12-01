@@ -22,7 +22,7 @@ def _record(version, kind="edit", diff="", note="", utc="2026-10-18T18:14:00Z", 
 
 
 def test_the_light_is_green_or_red_and_red_says_what_to_do() -> None:
-    assert slim_panel.connection(SimpleNamespace(connected=True)) == {"light": slim_panel.GREEN, "line": "Connected to Claude", "todo": ""}
+    assert slim_panel.connection(SimpleNamespace(connected=True))["light"] == slim_panel.AMBER
     off = slim_panel.connection(SimpleNamespace(connected=False))
     assert off["light"] == slim_panel.RED and off["todo"].startswith("Open your assistant app")
     none = slim_panel.connection(None)
@@ -33,7 +33,7 @@ def test_just_after_freecad_opens_the_light_is_amber_connecting_not_a_red_error(
     # ORDER-2026-10-20-01: red for the first half-minute read like something he had to fix.
     waiting = SimpleNamespace(connected=False, last_hello=0.0)
     early = slim_panel.connection(waiting, seconds_open=10)
-    assert early["light"] == slim_panel.AMBER and early["line"].startswith("Connecting") and "Nothing to do" in early["todo"]
+    assert early["light"] == slim_panel.AMBER and early["line"].startswith("Connecting") and "Opening the app alone does not verify" in early["todo"]
     late = slim_panel.connection(waiting, seconds_open=slim_panel.CONNECTING_GRACE_S + 1)
     # ORDER-2026-10-23-02: red with the app open is fixed by quitting the app fully; the line says so.
     assert late["light"] == slim_panel.RED and "Quit the app fully" in late["todo"]
