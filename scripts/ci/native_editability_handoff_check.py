@@ -59,6 +59,14 @@ assert checked['probes'][0]['changed_parts'] == ['Jackshaft', 'Motor'], checked
 assert all(p['verified_parameters'] == ['Params.Bore'] for p in checked['parts'] if p['category'] == 'native_history')
 assert checked['parts'][-1]['verification'] == 'NOT TESTED'
 assert hashlib.sha256(source.read_bytes()).hexdigest() == source_hash
+primitive = App.newDocument('PartWorkbenchHistory')
+box = primitive.addObject('Part::Box','Box');box.Length=10;box.Width=5;box.Height=3;primitive.recompute()
+primitive_before=snapshot(primitive)
+frozen=primitive.addObject('Part::Feature','Frozen');frozen.Shape=box.Shape.copy()
+frozen.addProperty('App::PropertyLink','BaseFeature');frozen.BaseFeature=box;primitive.recompute()
+assert failures(primitive_before,snapshot(primitive)), 'Standalone Part workbench history must not detach silently'
+App.closeDocument(primitive.Name)
+App.setActiveDocument(doc.Name)
 
 # Exercise the public session, real worker and export result, not just the helper.
 from integrations.cadwiz_plugin.session import PluginSession
@@ -97,6 +105,7 @@ assert hashlib.sha256(source.read_bytes()).hexdigest() == source_hash
 result = {'status':'PASS', 'freecad':App.Version()[:3], 'mixed_parts':True,
           'shared_unit_control_changes_both_parts_and_restores':True, 'source_unchanged':True,
           'detached_history_rejected':True, 'unchanged_geometry_not_verified':True,
+          'standalone_part_history_protected':True,
           'missing_requested_control_not_substituted':True, 'file_hash_bound':True,
           'real_session_worker_and_native_export_reports':True,
           'qualification':'Real native kernel on disposable files; not physical fit or full release certification.'}

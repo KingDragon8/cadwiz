@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from integrations.ai_master.editability_report import inspect_parts, parameter_preflight, plain_report, preserve_presentation
-from integrations.ai_master.native_preservation import failures, requires_e3
+from integrations.ai_master.native_preservation import failures, requires_e3, snapshot
 
 
 def fixture():
@@ -80,6 +80,18 @@ def test_history_guard_rejects_detachment_even_when_old_features_are_retained():
     messages=failures(before,after)
     assert any('no longer depends' in p for p in messages)
     assert any('dimension controls' in p for p in messages)
+
+
+def test_standalone_part_workbench_history_is_protected_too():
+    shape=NS(isNull=lambda:False)
+    box=NS(Name='Box',Label='Box',TypeId='Part::Box',Shape=shape,State=[],InList=[],OutList=[],
+           PropertiesList=['Length'],ExpressionEngine=[],Length=10)
+    doc=NS(Objects=[box]);before=snapshot(doc)
+    fixed=NS(Name='Frozen',Label='Frozen',TypeId='Part::Feature',Shape=shape,State=[],InList=[],OutList=[box],
+             PropertiesList=[],ExpressionEngine=[])
+    box.InList=[fixed];doc.Objects.append(fixed)
+    messages=failures(before,snapshot(doc))
+    assert any('no longer depends' in message for message in messages)
 
 
 def test_abandoned_constrained_sketch_does_not_invent_an_e3_baseline():

@@ -265,7 +265,9 @@ def plain_report(report):
         if part['errors']:
             lines.append('  Features requiring repair: ' + ', '.join(part['errors']))
         lines += [f'  {c["parameter"]}: open {c["object"]}; ' +
-                  (f'edit spreadsheet cell {c["key"]}' if c['kind'] == 'cell' else f'edit {c["kind"]} {c["key"]}') +
+                  (f'edit spreadsheet cell {c["key"]}' if c['kind'] == 'cell' else
+                   f'ask your assistant to edit this sketch dimension (zero-based constraint index {c["key"]})'
+                   if c['kind'] == 'constraint' else f'edit property {c["key"]}') +
                   f' (current: {c["current_value"]})' +
                   (' — tested change and restoration passed' if c['parameter'] in part['verified_parameters'] else ' — not verified')
                   for c in part['controls']]

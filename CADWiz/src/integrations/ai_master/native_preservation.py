@@ -29,7 +29,7 @@ def snapshot(document):
                         and str(o.TypeId) not in ('PartDesign::Body', 'PartDesign::Feature')}
     for obj in document.Objects:
         kind = str(obj.TypeId)
-        if kind.startswith('PartDesign::'):
+        if kind.startswith('PartDesign::') or (kind.startswith('Part::') and kind != 'Part::Feature'):
             features[obj.Name] = kind
         if kind.startswith('Sketcher::'):
             sketches[obj.Name] = {
@@ -39,14 +39,14 @@ def snapshot(document):
                 'functional': any(item.Name in driving_features for item in
                                   getattr(obj, 'InListRecursive', getattr(obj, 'InList', []))),
             }
-    from integrations.ai_master.editability_report import dependencies
+    from integrations.ai_master.editability_report import dependencies, components
     active = {o.Name: sorted(name for name in dependencies(o) if name in features or name in sketches)
-              for o in document.Objects if str(o.TypeId) == 'PartDesign::Body'}
+              for o in components(document)}
     from integrations.ai_master.parametric_checks import drivers
     controls = list(drivers(document))
     links = {o.Name: sorted(label for driver, _kind, _key, _value, label in controls
                            if driver.Name in dependencies(o))
-             for o in document.Objects if str(o.TypeId) == 'PartDesign::Body'}
+             for o in components(document)}
     return {'features': features, 'sketches': sketches, 'active_histories': active, 'control_links': links}
 
 
