@@ -214,6 +214,12 @@ class PanelHost:
                 available = self.window.screen().availableGeometry()
                 frame = self.window.frameGeometry()
                 if frame.height() > available.height():
+                    # macOS can retain an oversized native zoomed frame after
+                    # wrapped dock rows grow it. Leave zoom before requesting
+                    # normal geometry; resize alone is ignored in that state.
+                    if self.window.isMaximized() and not self.window.isFullScreen():
+                        self.window.showNormal()
+                        frame = self.window.frameGeometry()
                     decorations = max(0, frame.height() - self.window.height())
                     self.window.resize(self.window.width(), available.height() - decorations)
                     self.window.move(self.window.x(), available.y())
@@ -341,6 +347,9 @@ class PanelHost:
                 self.QtCore.QTimer.singleShot(delay, lambda: self._keep_height(height_before))
         self.panel.picture_signature = None
         self._save_timer.start()
+        # A zoomed window has no height_before restoration. Always run the
+        # bounded desktop guard after the expanded layout has settled.
+        self._viewport_guard.start()
 
     def _keep_height(self, height: int) -> None:
         """Opening CADWiz never leaves FreeCAD's window taller than it was."""

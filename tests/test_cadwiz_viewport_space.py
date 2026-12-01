@@ -40,3 +40,19 @@ def test_valid_manual_view_is_not_refitted_or_resized():
     host, minima, resized, scheduled, saved = make_host(800,600)
     assert not host.protect_viewport()
     assert not resized and not scheduled and not saved
+
+
+def test_oversized_macos_zoom_leaves_zoom_before_resizing():
+    host, _, _, _, _ = make_host(800,600)
+    calls = []
+    host.window.screen = lambda: SimpleNamespace(availableGeometry=lambda: SimpleNamespace(height=lambda: 684, y=lambda: 25))
+    host.window.frameGeometry = lambda: SimpleNamespace(height=lambda: 790)
+    host.window.height = lambda: 768
+    host.window.isMaximized = lambda: True
+    host.window.isFullScreen = lambda: False
+    host.window.showNormal = lambda: calls.append('normal')
+    host.window.resize = lambda width,height: calls.append(('resize',width,height))
+    host.window.x = lambda: 0
+    host.window.move = lambda x,y: calls.append(('move',x,y))
+    assert host.protect_viewport()
+    assert calls == ['normal', ('resize',1846,662), ('move',0,25)]

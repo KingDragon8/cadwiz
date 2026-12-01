@@ -11,6 +11,8 @@ including the native-model preservation and bounded-worker fixes in0.9.10.
   connected. Codex CLI identity separators are normalized.
 - Generic recovery advice no longer assumes a Windows tray or promises that
   opening an app connects it within30seconds.
+- The desktop guard leaves an oversized macOS zoomed window before resizing
+  and runs after panel expansion, keeping controls within the usable desktop.
 - Includes Show compatibility, native document protection, stdout/measurement
   corrections, Help & Support, Learn acknowledgement, communication-screen
   layout/scrollbars, build progress and installer/shortcut recovery from the
