@@ -127,8 +127,11 @@ def check(app, gui, folder, panel):
     panel.setup.handoff_dialog.close();gui.updateGui()
     assert hashes==[file_hash(a.FileName),file_hash(b.FileName)], 'Learning must preserve source models'
     screenshot=folder/'pointer-edit-verified.png'
+    from native_design_handoff_gui import check as check_button_handoff
+    handoff = check_button_handoff(app, gui, folder / 'button-handoff', panel)
     for document in list(app.listDocuments().values()):
         if document.FileName and Path(document.FileName).resolve().is_relative_to(folder.resolve()):app.closeDocument(document.Name)
     return {'status':'PASS','pointer_to_annular_floor':True,'highlight_geometry_resolved':True,
+            'button_handoff': handoff,
             'native_viewport':progress['native_viewport'],
             'measured_inner_radius_change_mm':-.8,'source_and_other_variant_unchanged':True,'same_gui_pid':before_pid,'screenshot':str(screenshot)}

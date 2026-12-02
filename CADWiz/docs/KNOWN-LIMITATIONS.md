@@ -1,26 +1,26 @@
-# CADWiz -- known limitations (v0.5.0-beta.2)
+# CADWiz 1.0 -- capabilities and limitations
 
-CADWiz is a beta. This is the honest list of what it does not do yet, or does
-only in part. The live list, with what is planned, is at
+This lists features that are unavailable or supported only in part in CADWiz
+1.0. The live issue list, with planned improvements, is at
 https://cadwiz.app/feedback/status.
 
 ## Where it runs
 
 - **Windows** is the most tested: CADWiz is used daily there with the latest FreeCAD 1.1 (1.1.4 today)
   and Claude Desktop.
-- **macOS and Linux**: the code is written to work, and the automatic checks load
-  it in FreeCAD on Linux without a window, but nobody has used it day to day on
-  either yet. Reports are very welcome.
+- **macOS and Linux** have native installation and connector routes for Linux x64,
+  Apple Silicon and Intel Macs. See the download page for environment-specific
+  validation and limitations; platform checks do not prove every OS version.
 - **FreeCAD 1.1 or newer** is needed; it is tested with the latest release (1.1.4
   today, and 1.1.3). Older versions are not supported.
 
 ## What you need
 
-- **One assistant app, your choice:** Claude Desktop (with a Claude subscription),
-  or the ChatGPT desktop app (signed in with a ChatGPT account). Choose
+- **One supported assistant, your choice:** Claude Desktop, Codex Desktop or
+  independent Codex CLI, using your own account. Choose
   at the top of the CADWiz panel. CADWiz itself makes no paid calls.
-- One package in FreeCAD's own Python: `mcp` version 1.27 (the installer adds it;
-  newer 2.x versions do not work yet).
+- The bundled helper includes its reviewed MCP dependencies. Ordinary connector
+  setup does not need package downloads into FreeCAD's Python.
 - **Optional:** Blender and PyMeshLab, for some mesh jobs (repairing a downloaded
   model, swapping a piece of a figurine). Without them those tools say so.
 
@@ -48,3 +48,17 @@ memory limits. Your file is backed up beside itself before the first change, eve
 change is a complete saved version you can go back to, and CADWiz never deletes
 your files. Nothing is sent anywhere unless you ask: the only network calls are
 listed in `config/egress_allowlist.toml`.
+
+## Design buttons and optional connections
+
+After showing concepts, the assistant uses wait_for_design_action within its
+active conversation. Selection returns a numbered choice; Make it 3D returns a
+separate build request. A closed, cancelled or disconnected conversation cannot
+receive unsolicited turns. Waits are bounded; connector receipt is not model
+execution or verified geometry. The normal protected build tools still apply.
+
+Optional API enrollment stores credentials securely and checks access. Direct
+API-driven CAD generation and automatic provider switching are not enabled.
+Windows publisher signing is not configured; SmartScreen can warn about the
+unsigned installer. Keep security protections enabled. An unknown-publisher
+warning does not establish safety.

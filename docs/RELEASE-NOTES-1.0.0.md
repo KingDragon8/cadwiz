@@ -15,12 +15,12 @@ Existing model history, sandbox protections, connection choices and recovery wor
 remain in place. CADWiz 1.0 is the addon version; it does not rename or replace FreeCAD.
 The supported FreeCAD minimum remains 1.1. Native release validation uses FreeCAD 1.1.4.
 
-The optional Free AIWiz trial remains limited as documented. An unsigned Windows
+Optional provider enrollment has the limits documented in the support guide. An unsigned Windows
 installer may show the operating system's unknown-publisher warning.
 
-## Final candidate additions (2026-12-01)
+## Included in 1.0 (2026-12-01)
 
-This candidate includes the complete 0.9.12 connection/installer/UI corrections
+This version includes the complete 0.9.12 connection/installer/UI corrections
 and the subsequent per-part editability and automatic restart recovery changes.
 Inspection identifies native, fixed, imported mesh and broken components separately.
 Native exports include file-hash-bound editing instructions and verification
@@ -34,13 +34,13 @@ Show Codex supports both surviving older sessions and the current frame API.
 The Help & Support page, project-specific designs and visible communication tools
 remain included. The website separately recognizes a verified returning sign-in.
 
-Scan remains excluded by owner direction. Concept selection and Make it 3D save
-screen state, but do not automatically start a new assistant turn; automatic host
-turn delivery is unfinished. Guided learning is included; a completed tutorial
+Scan remains excluded by owner direction. The assistant can wait for concept selection and Make it 3D within its active
+conversation using wait_for_design_action. The button event is project/round
+bound and claimed once, including across reopening. Selection alone never
+authorizes a build. Closed or cancelled chats cannot receive unsolicited turns. Guided learning is included; a completed tutorial
 video library is not bundled. No physical load or customer hardware certification
 is implied. Windows is unsigned.
 
-The owner authorized preparing and publishing 1.0 on 2026-12-01, superseding the
-previous version hold. Publication still requires the exact-artifact certification
-gate. Earlier beta test results are supporting history, not certification of these
-new versioned bytes. This candidate is not yet published or certified.
+Release qualification and publication evidence are maintained separately from
+these feature notes. The exact-artifact certification gate applies before any
+public promotion; feature descriptions do not certify a download.

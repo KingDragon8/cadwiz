@@ -52,7 +52,7 @@ TOOL_NAMES = ("inspect_document", "measure", "render", "build_model", "edit_obje
               # ORDER-2026-10-18-03: the settings he chose for how Claude works, and the problems list
               "user_preferences", "problems",
               # ORDER-2026-10-18-02: the concept stage and guided intent
-              "show_concepts", "concept_choice", "design_questions",
+              "show_concepts", "concept_choice", "claim_design_action", "design_questions",
               # ORDER-2026-10-18-02 B: mesh and Blender
               "import_mesh", "mesh_edit", "swap_part", "repair_mesh",
               # ORDER-2026-10-19-06: technical drawings (founder ruling 2026-10-19)
@@ -655,9 +655,11 @@ class PluginSession:
                 and file_hash(draft['path']) == draft['sha256'])
 
     def _build_model(self, code: str, document: str | None = None, note: str = "", new_document: str | None = None,
-                     intentional_curve_changes: list[str] | None = None) -> dict[str, Any]:
+                     intentional_curve_changes: list[str] | None = None, design_action_id: str | None = None) -> dict[str, Any]:
         if not code.strip():
             raise PlainError("There was no FreeCAD code to run.")
+        if design_action_id is not None:
+            self._consume_design_action(design_action_id)
         if new_document or (document is None and getattr(self.app, "ActiveDocument", None) is None):
             # Something new goes in its own document (in the project folder), never
             # into whatever the founder happens to have open.
@@ -1051,18 +1053,68 @@ class PluginSession:
         preference = preferences_store.load().licences
         refused = [c.title for c in made if c.kind == "found" and not allowed_by(preference, read_licence(c.licence))]
         pictures = [c.picture for c in made if Path(c.picture).suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp")]
-        return {"round": round_.number, "cards": [c.to_dict() for c in made], "on_his_screen": "Choosing a design",
+        from integrations.cadwiz_plugin.design_handoff import context
+        return {**context(self.screen, os.getpid()), "round": round_.number, "cards": [c.to_dict() for c in made], "on_his_screen": "Choosing a design",
                 "honest_line": HONEST_LINE,
                 **({"not_allowed_by_his_licence_setting": refused} if refused else {}),
                 "note_for_claude": "The user picks a card on their screen and may ask for changes (another round). Build nothing in 3D "
-                                   "until concept_choice shows make_3d_requested or the user says to make it 3D.",
+                                   "until a make_3d button action or explicit chat request arrives. Now call wait_for_design_action with project_id and round_token so button clicks return to this conversation without repeated user text.",
                 "images": pictures}
 
     def _concept_choice(self) -> dict[str, Any]:
+        from integrations.cadwiz_plugin.design_handoff import context
         history = self.screen.concepts
         if not history.rounds:
-            return {"rounds": 0, "note_for_claude": "No concepts have been shown yet (show_concepts)."}
-        return history.summary()
+            return {**context(self.screen, os.getpid()), "rounds": 0, "note_for_claude": "No concepts have been shown yet (show_concepts)."}
+        return {**context(self.screen, os.getpid()), **history.summary()}
+
+    def _claim_design_action(self, project_id: str, round_token: str, action_id: str) -> dict[str, Any]:
+        from integrations.cadwiz_plugin.design_handoff import context
+        screen = self.screen
+        if context(screen, os.getpid()) != {'project_id': project_id, 'round_token': round_token}:
+            return {'status': 'context_changed'}
+        history = screen.concepts
+        action = history.pending_action
+        if not action or action.get('id') != action_id:
+            return {'status': 'selection_changed'}
+        chosen = history.chosen()
+        if not chosen or (action.get('round'), action.get('card'), action.get('title')) != (chosen[0].number, chosen[0].picked, chosen[1].title):
+            return {'status': 'selection_changed'}
+        if action.get('kind') == 'make_3d' and not history.make_3d:
+            return {'status': 'selection_changed'}
+        if history.claimed_action == action_id:
+            return {'status': 'already_received'}
+        history.claimed_action = action_id
+        try:
+            screen.save_concepts(strict=True)
+        except Exception:
+            history.claimed_action = ''
+            raise
+        if action.get('kind') == 'make_3d':
+            if not hasattr(self, '_design_actions'):
+                self._design_actions = {}
+            self._design_actions[action_id] = screen
+        return {'status': 'received', 'action': dict(action), 'project_id': project_id, 'round_token': round_token,
+                'acknowledgement': 'connector_received', 'model_execution': 'not_started'}
+
+    def _consume_design_action(self, action_id: str) -> None:
+        screen = getattr(self, '_design_actions', {}).get(action_id)
+        if screen is None:
+            raise PlainError('That button request is no longer available. Inspect the current model before continuing; do not replay it.')
+        history = screen.concepts
+        action = history.pending_action
+        if not action or action.get('id') != action_id or action.get('kind') != 'make_3d' or history.claimed_action != action_id:
+            raise PlainError('The selected design changed after the request was received. Inspect the current selection before building.')
+        if history.started_action == action_id:
+            raise PlainError('That button request already entered the build tools. Inspect its result rather than repeating it.')
+        previous = history.started_action
+        history.started_action = action_id
+        try:
+            screen.save_concepts(strict=True)
+        except Exception:
+            history.started_action = previous
+            raise
+        self._design_actions.pop(action_id, None)
 
     def _design_questions(self, request: str = "") -> dict[str, Any]:
         from ai_freecad_core.cadwiz_screen.intent import plan_questions

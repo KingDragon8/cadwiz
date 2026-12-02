@@ -28,6 +28,7 @@ if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 INSTRUCTIONS = """CADWiz gives you hands and eyes in the user's FreeCAD on this computer. They are usually a maker with a 3D printer; talk plainly.
+- After show_concepts, call wait_for_design_action with the returned project_id and round_token instead of ending the conversation turn. A selection action is a numbered choice only: acknowledge its number and title, then wait again for Make it 3D or explicit chat instructions. A make_3d action is the user's build request; continue with document authority and build_model(design_action_id=action.id), then verify the result, without asking them to repeat it. A bounded timeout is not a build request. If the context changes, receipt is uncertain or the connection fails, inspect before proceeding; never replay a build. Connector receipt is not model execution or successful engineering.
 - For "what is open in FreeCAD?" or model-inspection requests, use CADWiz connection_status and inspect_document in the selected existing FreeCAD instance. Inspecting an open document does not require linking a project folder, filesystem connector, or CADWiz source repository to the chat. If FreeCAD has no documents, say that and offer to have the user open a model in FreeCAD or choose a new design. Request separate file/folder permission only when the requested task actually needs disk access outside the CADWiz tools; do not make it a prerequisite for open-model inspection. A connector heartbeat is not proof that document inspection succeeded: report the actual tool result and any access error.
 - At the start of a conversation call `user_preferences` and follow it: how much to explain, whether to ask before building, whether to ask before big changes, their printer and material, which licences are acceptable, inches or millimetres first.
 - If the user only says they want to make a model without naming an object, ask briefly: "What would you like to make? For example, a hook for your garage or an iPhone holder and charger." Use familiar, concrete examples; do not invent confusing product names or technical phrases. If they already named the object, proceed with that request instead of asking them to choose again. Continue the normal concept and design-question workflow before building.
@@ -325,9 +326,9 @@ def _post(route: str, payload: dict[str, Any], timeout: float = TIMEOUT_S) -> di
                 "operation_replayed": False}
 
 
-def call(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def call(tool: str, arguments: dict[str, Any], *, timeout: float = TIMEOUT_S) -> dict[str, Any]:
     return _post("call", {"tool": tool, "client": client_name(),
-                           "arguments": {k: v for k, v in arguments.items() if v is not None}})
+                           "arguments": {k: v for k, v in arguments.items() if v is not None}}, timeout=timeout)
 
 
 def _recovery_status() -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -363,7 +364,7 @@ def _heartbeat() -> None:
 
 
 #: Tools that run in this server process rather than in FreeCAD (ORDER-2026-10-21-01).
-SERVER_TOOLS = ("cadwiz_known_issues", "cadwiz_send_feedback", "connection_status", "diagnostic_status")
+SERVER_TOOLS = ("cadwiz_known_issues", "cadwiz_send_feedback", "connection_status", "diagnostic_status", "wait_for_design_action")
 
 
 def connection_report() -> dict[str, Any]:
@@ -460,9 +461,11 @@ def build_server() -> Any:
 
     @server.tool(structured_output=False)
     def build_model(code: str, document: str | None = None, note: str = "", new_document: str | None = None,
-                    intentional_curve_changes: list[str] | None = None) -> list[Any]:
+                    intentional_curve_changes: list[str] | None = None, design_action_id: str | None = None) -> list[Any]:
         """Run FreeCAD Python that creates or edits objects in `doc`: the open document, or -- for something NEW -- a fresh document named `new_document` (use this for a new part so it never lands inside the user's open model). Runs sandboxed (no network, files or programs) on a copy; the user's file is backed up first, the result becomes a new version and appears in their FreeCAD. On failure you get the exact error and line."""
         arguments = {"code": code, "document": document, "note": note, "new_document": new_document}
+        if design_action_id is not None:
+            arguments['design_action_id'] = design_action_id
         if intentional_curve_changes:
             arguments['intentional_curve_changes'] = intentional_curve_changes
         return reply(call("build_model", arguments))
@@ -537,6 +540,18 @@ def build_server() -> Any:
     def concept_choice() -> list[Any]:
         """Which concept card the user picked on their screen, every round so far, and whether they pressed Make it 3D (make_3d_requested). Do not build in 3D before that, unless they tell you to."""
         return reply(call("concept_choice", {}))
+
+    @server.tool(structured_output=False)
+    def wait_for_design_action(project_id: str, round_token: str, timeout_seconds: float = 90) -> list[Any]:
+        """After show_concepts, wait for the user's CADWiz button instead of ending the turn and asking them to repeat it in chat. Use the returned project_id/round_token. A selection returns its number/title; acknowledge it and wait again for Make it 3D or user instructions. Only kind=make_3d authorizes building. Bounded to 120 seconds; never replays a claimed action. No unsolicited AI requests or paid API calls."""
+        from integrations.cadwiz_plugin.design_handoff import wait_for_action
+        return reply(wait_for_action(lambda tool, args, seconds: call(tool, args, timeout=seconds),
+                                     project_id, round_token, timeout_seconds))
+
+    @server.tool(structured_output=False)
+    def claim_design_action(project_id: str, round_token: str, action_id: str) -> list[Any]:
+        """Atomically record receipt of one exact pending CADWiz action. Usually called by wait_for_design_action. Receipt is not build execution or geometric verification. Never retry a build because a receipt was lost."""
+        return reply(call('claim_design_action', {'project_id': project_id, 'round_token': round_token, 'action_id': action_id}))
 
     @server.tool(structured_output=False)
     def design_questions(request: str) -> list[Any]:

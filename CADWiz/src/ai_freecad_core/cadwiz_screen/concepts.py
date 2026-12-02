@@ -17,6 +17,7 @@ paid image generator.
 from __future__ import annotations
 
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -89,11 +90,17 @@ class ConceptHistory:
 
     rounds: list[ConceptRound] = field(default_factory=list)
     make_3d: dict[str, Any] | None = None       # {"round": n, "card": k, "utc": ...} once he presses Make it 3D
+    pending_action: dict[str, Any] | None = None
+    claimed_action: str = ""
+    started_action: str = ""
 
     def add_round(self, cards: list[ConceptCard], note: str = "") -> ConceptRound:
         round_ = ConceptRound(len(self.rounds) + 1, list(cards), note)
         self.rounds.append(round_)
         self.make_3d = None                    # a new round is a new choice
+        self.pending_action = None
+        self.claimed_action = ""
+        self.started_action = ""
         return round_
 
     @property
@@ -104,11 +111,17 @@ class ConceptHistory:
         round_ = self._round(round_number)
         if not 1 <= card <= len(round_.cards):
             raise ValueError(f"round {round_number} has cards 1 to {len(round_.cards)}")
+        if round_.picked == card and self.pending_action:
+            return round_
         for other in self.rounds:
             if other is not round_:
                 other.picked = None
         round_.picked, round_.picked_utc = card, _utc()
         self.make_3d = None
+        self.pending_action = {"id": uuid.uuid4().hex, "kind": "selection", "round": round_number,
+                               "card": card, "title": round_.cards[card - 1].title, "utc": _utc()}
+        self.claimed_action = ""
+        self.started_action = ""
         return round_
 
     def chosen(self) -> tuple[ConceptRound, ConceptCard] | None:
@@ -122,7 +135,12 @@ class ConceptHistory:
         if chosen is None:
             raise ValueError("pick a design first, then Make it 3D")
         round_, card = chosen
+        if self.make_3d and self.pending_action and self.pending_action.get('kind') == 'make_3d':
+            return dict(self.make_3d)  # A double click must not enqueue two builds.
         self.make_3d = {"round": round_.number, "card": round_.picked, "title": card.title, "utc": _utc()}
+        self.pending_action = {**self.make_3d, "id": uuid.uuid4().hex, "kind": "make_3d"}
+        self.claimed_action = ""
+        self.started_action = ""
         return dict(self.make_3d)
 
     def _round(self, number: int) -> ConceptRound:
@@ -137,12 +155,16 @@ class ConceptHistory:
             "current_round": self.current.to_dict() if self.current else None,
             "picked": ({"round": chosen[0].number, "card": chosen[0].picked, "title": chosen[1].title} if chosen else None),
             "make_3d_requested": dict(self.make_3d) if self.make_3d else None,
+            "pending_action": dict(self.pending_action) if self.pending_action else None,
+            "claimed_action": self.claimed_action,
+            "started_action": self.started_action,
             "history": [{"round": r.number, "note": r.note, "titles": [c.title for c in r.cards], "picked": r.picked} for r in self.rounds],
             "rule": "Do not build anything in 3D until make_3d_requested is set or the user tells you to make it 3D.",
         }
 
     def to_dict(self) -> dict[str, Any]:
-        return {"rounds": [r.to_dict() for r in self.rounds], "make_3d": self.make_3d}
+        return {"rounds": [r.to_dict() for r in self.rounds], "make_3d": self.make_3d,
+                "pending_action": self.pending_action, "claimed_action": self.claimed_action, "started_action": self.started_action}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> "ConceptHistory":
@@ -153,4 +175,9 @@ class ConceptHistory:
                                   item.get("picked"), str(item.get("picked_utc") or ""))
             history.rounds.append(round_)
         history.make_3d = (data or {}).get("make_3d")
+        action = (data or {}).get('pending_action')
+        if isinstance(action, dict) and action.get('kind') in {'selection', 'make_3d'} and isinstance(action.get('id'), str):
+            history.pending_action = action
+            history.claimed_action = str((data or {}).get('claimed_action') or '')
+            history.started_action = str((data or {}).get('started_action') or '')
         return history

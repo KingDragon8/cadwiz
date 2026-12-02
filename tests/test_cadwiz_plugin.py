@@ -127,7 +127,7 @@ def test_the_tool_set_is_the_founders_list() -> None:
                                # ORDER-2026-10-18-01: the screen he and Claude share
                                "shown_to_claude", "mark_for_user", "get_selection",
                                # ORDER-2026-10-18-02 / -03: preferences, problems, concepts, guided intent, mesh and Blender
-                               "user_preferences", "problems", "show_concepts", "concept_choice", "design_questions",
+                               "user_preferences", "problems", "show_concepts", "concept_choice", "claim_design_action", "design_questions",
                                "import_mesh", "mesh_edit", "swap_part", "repair_mesh",
                                # ORDER-2026-10-19-06: technical drawings, founder ruling 2026-10-19
                                "drawing", "model_health", "construction_visibility"}

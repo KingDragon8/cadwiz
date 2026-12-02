@@ -1313,10 +1313,16 @@ class ConceptsView:
         2026-10-19: "I don't see the three options")."""
         rounds = self.history().rounds
         newest = (len(rounds), rounds[-1].utc, tuple(c.title for c in rounds[-1].cards)) if rounds else (0, "", ())
+        action = getattr(self.history(), 'pending_action', None)
+        receipt = (action.get('id') if action else None, getattr(self.history(), 'claimed_action', ''))
         if newest == self.seen_rounds:
+            if receipt != getattr(self, 'seen_receipt', None):
+                self.seen_receipt = receipt
+                self.render()
             return False
         fresh = self.seen_rounds != -1 and bool(rounds)
         self.seen_rounds = newest
+        self.seen_receipt = receipt
         self.showing = len(rounds)
         self.render()
         return fresh
@@ -1377,9 +1383,15 @@ class ConceptsView:
         chosen = history.chosen()
         self.make_3d.setEnabled(chosen is not None)
         if history.make_3d:
-            self.status.setText(f"You asked for “{history.make_3d['title']}” in 3D. Tell your assistant “make it 3D” if you have not yet.")
+            received = history.pending_action and history.claimed_action == history.pending_action.get('id')
+            self.status.setText(f"3D request: “{history.make_3d['title']}”. " +
+                                ("Received by your assistant connector; model work has not been verified yet." if received else
+                                 "Saved locally, waiting for your assistant. Keep its design conversation open."))
         elif chosen is not None:
-            self.status.setText(f"Picked: “{chosen[1].title}” (round {chosen[0].number}). Ask your assistant for changes, or press Make it 3D.")
+            received = history.pending_action and history.claimed_action == history.pending_action.get('id')
+            self.status.setText(f"Picked option {chosen[0].picked}: “{chosen[1].title}” (round {chosen[0].number}). " +
+                                ("Your assistant connector received this choice. " if received else "Choice saved; waiting for your assistant. ") +
+                                "Press Make it 3D when ready to build.")
         else:
             self.status.setText("Pick the design you like, or tell your assistant what to change.")
 
@@ -1404,7 +1416,7 @@ class ConceptsView:
         if getattr(self.panel, 'build_progress', None) is not None:
             self.panel.show_screen(0)
             self.panel.build_progress.request()
-        self.panel.flash(f"Now tell your assistant “make it 3D” in its app ({asked['title']}).", self.panel.FOUNDER_BLUE, seconds=5.0)
+        self.panel.flash(f"3D request saved: {asked['title']}. Waiting for your assistant.", self.panel.FOUNDER_BLUE, seconds=5.0)
 
 
 def _picture(QtCore: Any, QtGui: Any, path: str, width: int) -> Any:

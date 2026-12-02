@@ -199,12 +199,24 @@ class ScreenState:
         return self.folder / f"frame-{self.frames + 1:03d}-{kind}.png"
 
     # ---- the concept stage ---------------------------------------------------------
-    def save_concepts(self) -> None:
+    def save_concepts(self, *, strict: bool = False) -> None:
+        temporary = self.concepts_file.with_name('history-' + uuid.uuid4().hex + '.tmp')
         try:
             self.concepts_file.parent.mkdir(parents=True, exist_ok=True)
-            self.concepts_file.write_text(json.dumps(self.concepts.to_dict(), indent=1), encoding="utf-8")
+            with temporary.open('w', encoding='utf-8') as handle:
+                handle.write(json.dumps(self.concepts.to_dict(), indent=1))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.concepts_file)
         except OSError:
-            pass
+            if strict:
+                raise
+        finally:
+            if temporary.exists():
+                try:
+                    temporary.unlink()
+                except OSError:
+                    pass
 
     def new_design(self) -> None:
         """Start a fresh concept history; the old one stays on disk under a dated name."""

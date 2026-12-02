@@ -1,6 +1,6 @@
 {
- "python_files": 191,
- "licence_headers_added": 168,
+ "python_files": 192,
+ "licence_headers_added": 169,
  "data_files": 17,
  "files": [
   "CADWiz/src/ai_freecad_core/__init__.py",
@@ -105,6 +105,7 @@
   "CADWiz/src/integrations/cadwiz_plugin/bridge.py",
   "CADWiz/src/integrations/cadwiz_plugin/connect_claude.py",
   "CADWiz/src/integrations/cadwiz_plugin/connection_control.py",
+  "CADWiz/src/integrations/cadwiz_plugin/design_handoff.py",
   "CADWiz/src/integrations/cadwiz_plugin/drawing_job.py",
   "CADWiz/src/integrations/cadwiz_plugin/drawing_screen.py",
   "CADWiz/src/integrations/cadwiz_plugin/drawings.py",

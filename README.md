@@ -49,12 +49,13 @@ Open **Setup → CADWiz Doctor** for read-only checks, or run
 Use **Copy instructions for my assistant** for version-matched help.
 See [the support guide](CADWiz/docs/CADWIZ-SUPPORT.md) and [0.8.8 changes](docs/RELEASE-NOTES-0.8.8.md).
 
-## Free AIWiz beta trial
+## Optional AI provider connections
 
 Open **Free AIWiz** for provider guides, account setup and connection status.
-Secure API-key enrollment is currently Windows-only. Automatic AI generation
-and provider switching are not enabled; existing assistant connections remain
-available. See the [release notes](docs/RELEASE-NOTES-0.8.8.md).
+Secure API-key enrollment uses Windows Credential Manager, macOS Keychain or
+Linux Secret Service. Automatic API generation and provider switching are not
+enabled; existing assistant connections remain available. See the
+[1.0 release notes](docs/RELEASE-NOTES-1.0.0.md).
 
 ## Status
 
