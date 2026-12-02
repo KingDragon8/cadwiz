@@ -21,6 +21,7 @@ def check(app, gui, folder, panel):
     from native_fixtures import plate
     root = Path(__file__).resolve().parents[2]
     doc = plate('ButtonHandoffFixture')
+    document_name = doc.Name  # Worker acceptance reloads the native Document object.
     doc.saveAs(str(folder / 'ButtonHandoffFixture.FCStd'))
     app.setActiveDocument(doc.Name)
     session = panel.session()
@@ -42,7 +43,7 @@ def check(app, gui, folder, panel):
     client_python = os.environ['CADWIZ_HANDOFF_CLIENT_PYTHON']
     log = (folder / 'protocol-client.log').open('w', encoding='utf-8')
     child = subprocess.Popen([client_python, str(root / 'scripts/ci/native_design_handoff_client.py'),
-                              '--root', str(root), '--output', str(folder), '--python', native, '--document', doc.Name],
+                              '--root', str(root), '--output', str(folder), '--python', native, '--document', document_name],
                              stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ))
     selected = False
     requested = False
@@ -74,7 +75,7 @@ def check(app, gui, folder, panel):
         assert child.poll() is not None, 'Native GUI handoff deadline exceeded'
         result = json.loads((folder / 'client-result.json').read_text())
         assert child.returncode == 0 and result['status'] == 'PASS', result
-        actual = app.getDocument(doc.Name)
+        actual = app.getDocument(document_name)
         assert abs(actual.Body.Shape.BoundBox.XLength - 45) < .001
         assert actual.Body.Shape.isValid() and os.getpid() == before_pid
         result.update(actual_qt_button_selection=selected, actual_qt_build_button=requested,
