@@ -32,18 +32,22 @@ def waiter(session):
 
 def test_selection_reaches_active_mcp_tool_then_build_button_without_repeated_chat(session, monkeypatch):
     snap, invoke = waiter(session)
-    monkeypatch.setattr(server, 'call', lambda tool, args, **kwargs: invoke(tool, args, 5))
+    picked = False
+    def gui_call(tool, args, **kwargs):
+        nonlocal picked
+        result = invoke(tool, args, 5)
+        if tool == 'concept_choice' and not picked:
+            # Native Qt serializes clicks and bridge calls on its GUI thread.
+            # Place the click between reads, rather than racing a session reload
+            # against a Timer mutating that same in-memory fixture.
+            session.screen.concepts.pick(1, 2)
+            session.screen.save_concepts()
+            picked = True
+        return result
+    monkeypatch.setattr(server, 'call', gui_call)
     host = server.build_server()
-    def pick():
-        session.screen.concepts.pick(1, 2)
-        session.screen.save_concepts()
-    timer = threading.Timer(.1, pick)
-    timer.start()
-    try:
-        result = asyncio.run(host.call_tool('wait_for_design_action', {
-            'project_id': snap['project_id'], 'round_token': snap['round_token'], 'timeout_seconds': 2}))
-    finally:
-        timer.join()
+    result = asyncio.run(host.call_tool('wait_for_design_action', {
+        'project_id': snap['project_id'], 'round_token': snap['round_token'], 'timeout_seconds': 2}))
     result = json.loads(result[0].text)
     assert result['status'] == 'received'
     assert result['action']['kind'] == 'selection' and result['action']['card'] == 2
