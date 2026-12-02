@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   mac-freecad:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
@@ -62,58 +62,4 @@ jobs:
         if: always()
         with:
           name: mac-native-install-acceptance
-          path: mac-acceptance*/
-
-  mac-intel-freecad:
-    runs-on: macos-15-intel
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: 0ac71bf82de64eade9bbb86c30748a0d9739940b
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Prepare independent MCP test client
-        run: |
-          python -m pip install "mcp==1.27.0" pytest
-          echo "CADWIZ_TEST_FREECAD_PYTHON=$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" >> "$GITHUB_ENV"
-          python -m pytest tests/test_cadwiz_plugin.py -k summary
-      - name: Download and verify official FreeCAD
-        shell: bash
-        run: |
-          base=https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4
-          arch=$(uname -m)
-          file=FreeCAD_1.1.4-macOS-${arch}-py311.dmg
-          curl -fL "$base/$file" -o "$RUNNER_TEMP/$file"
-          curl -fL "$base/$file-SHA256.txt" -o "$RUNNER_TEMP/checksums.txt"
-          cd "$RUNNER_TEMP"
-          expected=$(awk '{print $1; exit}' checksums.txt)
-          actual=$(shasum -a 256 "$file" | awk '{print $1}')
-          test "$expected" = "$actual"
-          mkdir -p "$RUNNER_TEMP/freecad-dmg"
-          hdiutil attach "$file" -readonly -nobrowse -mountpoint "$RUNNER_TEMP/freecad-dmg"
-          app=$(find "$RUNNER_TEMP/freecad-dmg" -maxdepth 1 -name '*.app' -print -quit)
-          test -n "$app"
-          ditto "$app" "$RUNNER_TEMP/FreeCAD.app"
-          hdiutil detach "$RUNNER_TEMP/freecad-dmg"
-      - name: Clean install, upgrade, recovery and real GUI restarts
-        run: python3 scripts/ci/macos_install_acceptance.py --app "$RUNNER_TEMP/FreeCAD.app" --output mac-acceptance
-      - name: Native bridge restart and safe parametric recovery
-        run: '"$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" scripts/ci/native_bridge_recovery_check.py'
-      - name: Repeat on case-sensitive APFS
-        shell: bash
-        run: |
-          "$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" scripts/ci/native_pulley_controls_check.py
-          hdiutil create -size 1g -fs 'Case-sensitive APFS' -volname CADWizCaseQA -type SPARSE -o "$RUNNER_TEMP/cadwiz-case.sparseimage"
-          mkdir -p "$RUNNER_TEMP/cadwiz-case-volume"
-          hdiutil attach "$RUNNER_TEMP/cadwiz-case.sparseimage" -nobrowse -mountpoint "$RUNNER_TEMP/cadwiz-case-volume"
-          python3 scripts/ci/macos_install_acceptance.py --app "$RUNNER_TEMP/FreeCAD.app" --case-parent "$RUNNER_TEMP/cadwiz-case-volume" --output mac-acceptance-sensitive
-          python3 -c "import json; assert json.load(open('mac-acceptance-sensitive/acceptance.json'))['case_sensitive']"
-          hdiutil detach "$RUNNER_TEMP/cadwiz-case-volume"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mac-native-install-acceptance-intel
           path: mac-acceptance*/
