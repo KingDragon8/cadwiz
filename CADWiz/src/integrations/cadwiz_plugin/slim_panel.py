@@ -176,7 +176,7 @@ HEADER_WIZ_PX = 44
 # these buttons). View and marking buttons are sized to their own words instead.
 SNUG_PAD = 9
 WORDMARK_PX = 26
-FOLDS = {"problems": "Problems and fixes", "versions": "Time machine"}
+FOLDS = {"problems": "Problems and fixes", "versions": "Model History"}
 
 EXAMPLE_SENTENCES = (
     "Show me three ideas for a phone stand before you build anything.",
@@ -1069,7 +1069,7 @@ class _Panel:
 
     def _build_versions(self, parent: Any) -> Any:
         QtCore, QtWidgets = self.QtCore, self.QtWidgets
-        box, column = self._section(parent, "Time machine — every stop is a complete saved copy", "CADWiz_Version_Strip")
+        box, column = self._section(parent, "Model History — every stop is a complete saved copy", "CADWiz_Version_Strip")
         self.timeline = _make_timeline(QtCore, self.QtGui, QtWidgets)(box, self.select_stop)
         self.timeline.setObjectName("CADWiz_Time_Slider")
         column.addWidget(self.timeline)

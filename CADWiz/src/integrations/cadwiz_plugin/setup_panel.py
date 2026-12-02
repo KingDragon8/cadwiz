@@ -28,7 +28,7 @@ def connect(panel) -> None:
             bundle = Path(info["addon"]) / "Resources/CADWiz.mcpb"
             if not bundle.is_file():
                 raise ValueError("CW-SETUP-BUNDLE: The Claude extension is missing. Reinstall CADWiz through Addon Manager.")
-            answer = qt.QMessageBox.question(panel.content, "Add to Claude", "Claude will show its extension installation screen. Press Install there. If an old CADWiz connector is present, CADWiz will save a backup and remove only that old entry to prevent duplicate connections. Undo is available. Other connectors and models are kept. Continue?", qt.QMessageBox.Yes | qt.QMessageBox.No)
+            answer = qt.QMessageBox.question(panel.content, "Add to Claude", "Claude will show its extension installation screen. Press Install there. Claude may ask permission for each CADWiz tool. Choose Always allow for a tool you trust, or Allow once for a single use. If an old CADWiz connector is present, CADWiz will save a backup and remove only that old entry to prevent duplicate connections. Undo is available. Other connectors and models are kept. Continue?", qt.QMessageBox.Yes | qt.QMessageBox.No)
             if answer != qt.QMessageBox.Yes:
                 return
             migrated = setup.migrate_legacy_claude()

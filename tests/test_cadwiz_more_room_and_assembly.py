@@ -38,7 +38,7 @@ def test_a_part_centred_on_the_big_one_goes_up_and_one_part_has_nothing_to_split
 def test_the_folded_headings_say_what_is_inside() -> None:
     assert slim_panel.fold_words("problems", 0, 3) == "Problems and fixes — none found"
     assert slim_panel.fold_words("problems", 2, 3) == "Problems and fixes — 2 to look at"
-    assert slim_panel.fold_words("versions", 0, 0) == "Time machine — no saved versions yet"
+    assert slim_panel.fold_words("versions", 0, 0) == "Model History — no saved versions yet"
     assert "version 3" in slim_panel.fold_words("versions", 0, 3)
 
 

@@ -382,3 +382,23 @@ def test_geometry_render_remains_available_and_never_captures_wrong_document(ses
     assert result["document"] == session.doc.Name
     if mode == "wrong_document":
         assert not captures
+
+def test_summary_skips_geometry_and_reports_interrupted_edit(session, monkeypatch):
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(session, "_edit_object", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        session.call("edit_object", {"script": "example"})
+    monkeypatch.setattr(session, "_executor", lambda *a: pytest.fail("geometry executor used"))
+    result = session.call("inspect_document", {"summary_only": True})
+    assert result["document"] == "Cone"
+    assert result["last_edit"]["status"] == "started; completion unconfirmed"
+    assert "objects" not in result
+
+def test_summary_returns_completion_for_working_document(session):
+    edited = session.call("edit_object", {"script": "resize"})
+    assert edited["ok"]
+    result = session.call("inspect_document", {"summary_only": True})
+    assert result["last_edit"] == edited["edit_receipt"]
+    assert result["last_edit"]["status"] == "completed"
+    assert result["last_edit"]["version"] == 2

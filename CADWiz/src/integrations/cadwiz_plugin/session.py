@@ -31,6 +31,8 @@ import platform
 import shutil
 import tempfile
 import time
+import hashlib
+import uuid
 import traceback
 from importlib import import_module
 from pathlib import Path
@@ -126,6 +128,7 @@ class PluginSession:
     # ---- the one entry point ----------------------------------------------------------
     def call(self, tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         args = dict(arguments or {})
+        receipt_path = None
         mutating = False
         started = time.monotonic()
         entry: dict[str, Any] = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "tool": tool,
@@ -147,6 +150,11 @@ class PluginSession:
                 if args.get('new_document') or (tool == 'save_document' and args.get('path') and Path(args['path']).resolve() != Path(self.document_authority.target_path).resolve()):
                     raise ControlError('TARGET UNRESOLVED', 'The working target is already protected. Retry on document=' + self.document_authority.target_path + ' and omit new_document. Use the Working file button only to authorize a different target.')
                 self.document_authority.check(self.app, self._document(args.get('document')))
+            if tool in ("edit_object", "build_model") and not args.get("new_document") and self.document_authority is not None:
+                receipt_path = self._receipt_path(self._document(args.get("document")))
+                receipt = {"id": uuid.uuid4().hex, "tool": tool, "started_utc": entry["utc"],
+                           "status": "started; completion unconfirmed"}
+                self._write_receipt(receipt_path, receipt)
             result = getattr(self, "_" + tool)(**args)
             result = {"ok": True, **result} if "ok" not in result else result
             if mutating:
@@ -182,6 +190,12 @@ class PluginSession:
             result.setdefault('verification_status', 'PARTIALLY VERIFIED' if result.get('ok') else 'VERIFICATION FAILED')
             self.state['verification_status'] = result['verification_status']
             result['engineering_verified'] = result['verification_status'] == 'VERIFIED SUCCESS'
+        if receipt_path is not None:
+            receipt.update(status="completed" if result.get("ok") else "reported error",
+                           seconds=round(time.monotonic() - started, 2),
+                           version=result.get("version"), verification=result.get("verification_status"))
+            self._write_receipt(receipt_path, receipt)
+            result["edit_receipt"] = receipt
         entry.update(ok=bool(result.get("ok")), seconds=round(time.monotonic() - started, 2),
                      **({"detail": result.get("detail_for_claude", "")} if not result.get("ok") else {}))
         with contextlib.suppress(OSError):
@@ -562,13 +576,31 @@ class PluginSession:
             self.state["picture"] = picture
 
     # ---- the tools -------------------------------------------------------------------
-    def _inspect_document(self, document: str | None = None) -> dict[str, Any]:
+    def _receipt_path(self, target: Any) -> Path:
+        file = getattr(target, "FileName", "")
+        identity = os.path.normcase(os.path.realpath(file)) if file else f"{os.getpid()}:{target.Name}"
+        digest = hashlib.sha256(identity.encode()).hexdigest()
+        return self.log_path.parent / "edit-receipts" / (digest + ".json")
+
+    def _write_receipt(self, path: Path, receipt: dict[str, Any]) -> None:
+        with contextlib.suppress(OSError):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix("." + receipt["id"] + ".tmp")
+            tmp.write_text(json.dumps(receipt), encoding="utf-8")
+            tmp.replace(path)
+
+    def _inspect_document(self, document: str | None = None, summary_only: bool = False) -> dict[str, Any]:
         documents = dict(self.app.listDocuments() or {})
         open_list = [{"name": d.Label, "file": str(getattr(d, "FileName", "") or "(not saved yet)"), "objects": len(getattr(d, "Objects", []) or [])}
                      for d in documents.values()]
         if not documents:
             return {"open_documents": [], "summary": "Nothing is open in FreeCAD yet."}
         target = self._document(document)
+        if summary_only:
+            receipt = None
+            with contextlib.suppress(OSError, ValueError):
+                receipt = json.loads(self._receipt_path(target).read_text(encoding="utf-8"))
+            return {"open_documents": open_list, "document": target.Label, "last_edit": receipt}
         tree = [_describe_object(o) for o in getattr(target, "Objects", []) or []]
         executor = self._executor(target)
         if getattr(executor, "adopted_at_version", 0) != executor.store.latest():

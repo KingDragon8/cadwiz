@@ -59,12 +59,12 @@ enabled; existing assistant connections remain available. See the
 
 ## Status
 
-**CADWiz 1.0.** Adds visible assistant and email help while preserving the existing
+**CADWiz 1.1.** Adds quick document identification, saved edit status and clearer Claude permission guidance. Includes the existing
 modeling, connection, installer and recovery workflows. See [1.0 changes](docs/RELEASE-NOTES-1.0.0.md).
 
 - **Works:** seeing and measuring your model; building and editing parts as
   editable FreeCAD models; pictures to choose from before anything is built;
-  marks on the model; the time machine of versions; print checks for your
+  marks on the model; Model History for saved versions; print checks for your
   printer; STL / 3MF / STEP export; technical drawing sheets; bringing in and
   repairing meshes.
 - **Not yet:** FEM, CAM, architecture, surfaces and assemblies (planned for
