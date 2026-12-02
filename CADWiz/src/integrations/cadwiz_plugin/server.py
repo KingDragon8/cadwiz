@@ -542,11 +542,19 @@ def build_server() -> Any:
         return reply(call("concept_choice", {}))
 
     @server.tool(structured_output=False)
-    def wait_for_design_action(project_id: str, round_token: str, timeout_seconds: float = 90) -> list[Any]:
+    async def wait_for_design_action(project_id: str, round_token: str, timeout_seconds: float = 90) -> list[Any]:
         """After show_concepts, wait for the user's CADWiz button instead of ending the turn and asking them to repeat it in chat. Use the returned project_id/round_token. A selection returns its number/title; acknowledge it and wait again for Make it 3D or user instructions. Only kind=make_3d authorizes building. Bounded to 120 seconds; never replays a claimed action. No unsolicited AI requests or paid API calls."""
         from integrations.cadwiz_plugin.design_handoff import wait_for_action
-        return reply(wait_for_action(lambda tool, args, seconds: call(tool, args, timeout=seconds),
-                                     project_id, round_token, timeout_seconds))
+        import asyncio
+        stopped = threading.Event()
+        try:
+            result = await asyncio.to_thread(wait_for_action,
+                lambda tool, args, seconds: call(tool, args, timeout=seconds),
+                project_id, round_token, timeout_seconds, cancelled=stopped.is_set)
+            return reply(result)
+        except asyncio.CancelledError:
+            stopped.set()  # Stop the bounded worker too; cancelled waits must not claim later clicks.
+            raise
 
     @server.tool(structured_output=False)
     def claim_design_action(project_id: str, round_token: str, action_id: str) -> list[Any]:

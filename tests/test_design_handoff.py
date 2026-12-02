@@ -179,3 +179,44 @@ def test_failed_build_token_save_cannot_consume_or_start_the_request(session, mo
     with pytest.raises(OSError):
         session._consume_design_action(ident)
     assert not session.screen.concepts.started_action
+
+
+def test_cancelled_request_cannot_claim_an_action_after_its_snapshot(session):
+    session.screen.concepts.pick(1, 1)
+    snap, invoke = waiter(session)
+    stopped = threading.Event()
+    calls = []
+    def cancel_after_read(tool, args, seconds):
+        calls.append(tool)
+        result = invoke(tool, args, seconds)
+        stopped.set()
+        return result
+    result = wait_for_action(cancel_after_read, snap['project_id'], snap['round_token'], 1, cancelled=stopped.is_set)
+    assert result['status'] == 'cancelled' and calls == ['concept_choice']
+    assert not session.screen.concepts.claimed_action
+
+
+def test_mcp_cancellation_stops_background_polling(session, monkeypatch):
+    snap, invoke = waiter(session)
+    calls = []
+    def observed(tool, args, **kwargs):
+        calls.append(tool)
+        return invoke(tool, args, 5)
+    monkeypatch.setattr(server, 'call', observed)
+    host = server.build_server()
+    async def run():
+        pending = asyncio.create_task(host.call_tool('wait_for_design_action', {
+            'project_id': snap['project_id'], 'round_token': snap['round_token'], 'timeout_seconds': 30}))
+        for _ in range(100):
+            if calls:
+                break
+            await asyncio.sleep(.01)
+        assert calls, 'Exercise cancellation after polling actually started'
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        await asyncio.sleep(.7)
+        count = len(calls)
+        await asyncio.sleep(.7)
+        assert count == len(calls) and 'claim_design_action' not in calls
+    asyncio.run(run())

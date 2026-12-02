@@ -75,27 +75,26 @@ Full list: [known limitations](CADWiz/docs/KNOWN-LIMITATIONS.md).
 ## What you need
 
 - **FreeCAD 1.1 or newer**, the latest release is best (1.1.4 today): [freecad.org/downloads](https://www.freecad.org/downloads.php)
-- **One assistant app, your choice:**
-  - **Claude Desktop** ([claude.ai/download](https://claude.ai/download)), with a Claude subscription, **or**
-  - **the ChatGPT desktop app** ([chatgpt.com/download](https://chatgpt.com/download)),
-    signed in with your ChatGPT account.
+- **One supported assistant:** Claude Desktop, Codex Desktop or independent
+  Codex CLI, signed in to your own account. Account access and service limits
+  are controlled by that assistant provider; CADWiz makes no paid model calls.
 - **Windows 10 or 11** is the most tested. **Macintosh (macOS) and Linux** are also supported.
 
 ## Install
 
 **Windows · Macintosh (macOS) · Linux.** Choose your system on the download page.
 Linux uses a local MCP client such as Codex CLI; the Windows/Mac desktop assistant
-apps are not Linux prerequisites. In CADWiz choose ChatGPT, then **Connect ChatGPT /
-Codex**, review the settings preview and start a new Codex CLI session. Use
+apps are not Linux prerequisites. In **AI Wiz Setup**, choose **Codex CLI**,
+use **Connect**, and start a new CLI session after reviewing the settings. Use
 **Manual connection** for another compatible client. The bundled helper supports
 Linux x64 with FreeCAD Python 3.11.
 
 
 1. Follow the illustrated guide at [cadwiz.app/download](https://cadwiz.app/download).
 2. On Windows, download and open **CADWiz Setup.exe**, confirm the detected FreeCAD, then click **Install CADWiz**. On macOS/Linux, extract the complete ZIP and use the workbench-only installer described below.
-3. Choose **Add to Claude** or **Connect ChatGPT / Codex** in CADWiz; ask your desktop assistant what's open in FreeCAD.
+3. Choose your assistant in **AI Wiz Setup**, connect it, and ask it what is open in FreeCAD.
 
-### 0.9.2 Mac installation and recovery
+### Mac installation and recovery
 
 Save work and quit FreeCAD. Extract the complete ZIP in Downloads, then run
 `Install-CADWiz.command` (or `bash scripts/install_macos.sh` from the extracted
@@ -115,7 +114,7 @@ FreeCAD 1.1.4. Windows installer lifecycle and Linux native checks passed.
 Neil's physical Mac and individual assistant account enrollment remain unverified.
 Automatic provider switching is not enabled; API enrollment is separate from CAD execution.
 
-Windows is checked in isolation. Mac helper bundles are included but real-device installation is unverified. Offline helpers target FreeCAD Python 3.11. No paid service is called by installation tests.
+Offline helpers target FreeCAD Python 3.11. Hosted native Mac checks and the individual customer's account setup are different checks; neither should be inferred from an installed folder. Installation tests do not call paid model services.
 
 <details><summary>Advanced: install by hand (legacy fallback)</summary>
 
