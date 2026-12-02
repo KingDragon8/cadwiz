@@ -12,6 +12,13 @@ import subprocess
 import time
 
 
+def client_environment(environ):
+    """Keep fixture routing but do not inherit FreeCAD's Python/loader identity."""
+    excluded = {'PYTHONHOME', 'PYTHONPATH', 'PYTHONUSERBASE', '__PYVENV_LAUNCHER__'}
+    return {key: value for key, value in environ.items()
+            if key not in excluded and not key.startswith('DYLD_')}
+
+
 def check(app, gui, folder, panel):
     folder = Path(folder).resolve()
     profile = Path(os.environ['FREECAD_USER_HOME']).resolve()
@@ -42,9 +49,9 @@ def check(app, gui, folder, panel):
     (setup / 'runtime.json').write_text(json.dumps({'version': '1.0.0', 'python': native, 'addon': str(root / 'CADWiz')}))
     client_python = os.environ['CADWIZ_HANDOFF_CLIENT_PYTHON']
     log = (folder / 'protocol-client.log').open('w', encoding='utf-8')
-    child = subprocess.Popen([client_python, str(root / 'scripts/ci/native_design_handoff_client.py'),
+    child = subprocess.Popen([client_python, '-I', str(root / 'scripts/ci/native_design_handoff_client.py'),
                               '--root', str(root), '--output', str(folder), '--python', native, '--document', document_name],
-                             stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ))
+                             stdout=log, stderr=subprocess.STDOUT, env=client_environment(os.environ))
     selected = False
     requested = False
     deadline = time.monotonic() + 200
@@ -73,6 +80,7 @@ def check(app, gui, folder, panel):
                 requested = True
             time.sleep(.03)
         assert child.poll() is not None, 'Native GUI handoff deadline exceeded'
+        assert child.returncode == 0, (child.returncode, (folder / 'protocol-client.log').read_text()[-6000:])
         result = json.loads((folder / 'client-result.json').read_text())
         assert child.returncode == 0 and result['status'] == 'PASS', result
         actual = app.getDocument(document_name)
