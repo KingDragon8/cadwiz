@@ -6,9 +6,7 @@ CADWiz talks to Claude Desktop through a local connection protected by a secret
 token. If you find a way around any of that, or anything else that could harm a
 user, **please report it privately first**.
 
-- **Email:** security@cadwiz.app *(address to be confirmed before the public
-  release)*.
-- **Or** file a **private** Bug at [cadwiz.app/feedback](https://cadwiz.app/feedback)
+- File a **private** Bug at [cadwiz.app/feedback](https://cadwiz.app/feedback)
   (Bug posts are private by default and only the maintainer can read them).
 
 Please include what you did, what happened, and the CADWiz and FreeCAD versions.
@@ -18,4 +16,5 @@ is released. You'll get a reply, and credit in the release notes if you'd like i
 
 ## Supported versions
 
-Only the newest release gets security fixes during the beta.
+CADWiz 1.0 is the current supported release. Install the newest available
+maintenance release to receive security fixes.

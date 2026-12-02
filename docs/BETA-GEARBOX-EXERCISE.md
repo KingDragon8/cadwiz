@@ -1,4 +1,4 @@
-# Reproducible beta exercise
+# CADWiz 1.0 gearbox exercise
 
 After connecting your assistant to CADWiz, paste:
 
@@ -20,7 +20,7 @@ After connecting your assistant to CADWiz, paste:
 > If compatible mechanical animation is available, show counter-rotation at 3:1
 > without altering saved manufacturing positions. Report unsupported capabilities
 > and physical tests still needed. Preserve other open documents and save as
-> Beta_Herringbone_Gearbox. Finish by showing the actual native viewport.
+> Herringbone_Gearbox_Exercise. Finish by showing the actual native viewport.
 
 This is an exercise specification, not a bundled CAD model or a promise that a
 particular assistant will produce a qualified assembly in one attempt. The
