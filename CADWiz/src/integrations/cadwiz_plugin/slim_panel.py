@@ -106,6 +106,7 @@ VIEWS = (("center", "Center"),)
 #: the tooltip). Change the words or the tooltip here and nothing else needs to change.
 BUTTONS: dict[str, tuple[str, str, str]] = {
     "pop_out": ("Pop out", "CADWiz_Pop_Out", "Open CADWiz in its own window, for a second screen. Dock back returns it here."),
+    "hide_panel": ("Hide CADWiz panel", "CADWiz_Hide_Panel", "Show it again from View > Panels or the CADWiz toolbar"),
     "collapse": ("Collapse", "CADWiz_Collapse", "Shrink CADWiz to a thin strip (the Wiz, the light and Show)"),
     "cut_away": ("Cut-away", "CADWiz_View_Cut_Away",
                  "See inside: the half nearest you is cut away in the picture (the model is not changed)"),
@@ -803,6 +804,9 @@ class _Panel:
         self.collapse_button = _button(QtWidgets, "collapse", bar)
         self.collapse_button.clicked.connect(lambda: self.host.collapse())
         row.addWidget(self.collapse_button)
+        hide_button = _button(QtWidgets, "hide_panel", bar)
+        hide_button.clicked.connect(self.dock.close)
+        row.addWidget(hide_button)
         return bar
 
     # ---- the Visual Communications Screen ---------------------------------------------------
