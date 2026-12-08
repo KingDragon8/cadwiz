@@ -152,6 +152,8 @@ class PanelHost:
     def restore(self) -> None:
         if not getattr(self, 'active', True):
             return False
+        if self.dock.isHidden():
+            return
         if self.settings.get("floating"):
             self.pop_out()
         elif self.width_before:
@@ -283,6 +285,8 @@ class PanelHost:
         """Explicit recovery affects CADWiz only; other docks and documents stay intact."""
         if not getattr(self, 'active', True):
             return False
+        if self.dock.isHidden():
+            self.bring_back()
         self.settings["floating"] = False
         self.settings["collapsed"] = False
         if self.collapsed:
@@ -361,6 +365,8 @@ class PanelHost:
         """Editing a sketch: CADWiz steps aside to its strip, and comes back after."""
         if not getattr(self, 'active', True):
             return False
+        if self.dock.isHidden():
+            return
         from integrations.cadwiz_plugin.view_link import sketch_in_edit
 
         gui = None
@@ -382,7 +388,7 @@ class PanelHost:
             return existing
         toolbar = self.QtWidgets.QToolBar("CADWiz", window)
         toolbar.setObjectName(TOOLBAR_NAME)
-        action = toolbar.addAction("CADWiz")
+        action = toolbar.addAction("Show CADWiz panel")
         action.setObjectName("CADWiz_Panel_Toggle")
         action.setToolTip("Bring back the CADWiz screen")
         with contextlib.suppress(Exception):
@@ -398,7 +404,8 @@ class PanelHost:
         return toolbar
 
     def bring_back(self) -> None:
-        self.dock.show()
+        if self.dock.isHidden():
+            self.dock.toggleViewAction().trigger()
         if self.collapsed:
             self.expand()
         self.dock.raise_()

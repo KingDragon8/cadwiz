@@ -65,6 +65,29 @@ def stop_bridge() -> None:
             stop()
 
 
+def _panel_preferences() -> Any:
+    return import_module("FreeCAD").ParamGet("User parameter:BaseApp/Preferences/CADWiz/Panel")
+
+
+def _new_panel_dock(qt_widgets: Any, window: Any) -> Any:
+    preferences = _panel_preferences()
+
+    class PanelDock(qt_widgets.QDockWidget):
+        def closeEvent(self, event: Any) -> None:
+            super().closeEvent(event)
+            if event.isAccepted():
+                preferences.SetBool("HiddenByUser", True)
+
+    dock = PanelDock("CADWiz", window)
+    dock.setObjectName(DOCK_OBJECT_NAME)
+    action = dock.toggleViewAction()
+    action.setText("Show CADWiz panel")
+    action.triggered.connect(lambda visible: preferences.SetBool("HiddenByUser", not visible))
+    if preferences.GetBool("HiddenByUser", False):
+        dock.hide()
+    return dock
+
+
 def ensure_dock() -> Any:
     """The CADWiz panel, docked on the right of FreeCAD's main window (built once)."""
     global _dock
@@ -80,8 +103,7 @@ def ensure_dock() -> Any:
         return existing
     from integrations.cadwiz_plugin import slim_panel  # noqa: PLC0415
 
-    dock = qt_widgets.QDockWidget("CADWiz", window)
-    dock.setObjectName(DOCK_OBJECT_NAME)
+    dock = _new_panel_dock(qt_widgets, window)
     slim_panel.build(dock, qt_core, qt_widgets, plugin_bridge)
     area = getattr(qt_core.Qt, "RightDockWidgetArea", None)
     if area is None:
@@ -97,7 +119,7 @@ def show_panel() -> Any:
         return show_disabled_panel()
     try:
         dock = ensure_dock()
-        dock.show()
+        dock.setVisible(not _panel_preferences().GetBool("HiddenByUser", False))
         return dock
     except Exception as error:  # noqa: BLE001 - FreeCAD must still start; the CADWiz workbench brings it back
         print(f"CADWiz: the panel could not be shown: {type(error).__name__}: {error}")
@@ -113,8 +135,7 @@ def show_disabled_panel() -> Any:
     window = gui.getMainWindow()
     dock = _dock or window.findChild(qt.QDockWidget, DOCK_OBJECT_NAME)
     if dock is None:
-        dock = qt.QDockWidget('CADWiz', window)
-        dock.setObjectName(DOCK_OBJECT_NAME)
+        dock = _new_panel_dock(qt, window)
         area = getattr(core.Qt, 'RightDockWidgetArea', None)
         if area is None:
             area = core.Qt.DockWidgetArea.RightDockWidgetArea
@@ -157,7 +178,7 @@ def show_disabled_panel() -> Any:
     if old is not None:
         old.deleteLater()
     _dock = dock
-    dock.show()
+    dock.setVisible(not _panel_preferences().GetBool("HiddenByUser", False))
     return dock
 
 
