@@ -25,6 +25,23 @@ try:
     driver = {"safari": webdriver.Safari, "firefox": webdriver.Firefox, "chrome": webdriver.Chrome}[browser]()
     result["browser_version"] = driver.capabilities["browserVersion"]
     driver.set_page_load_timeout(25)
+    if browser == "safari":
+        # Check transport separately from the Safari download-folder permission dialog.
+        from urllib.parse import urlsplit
+        endpoint = os.environ["CANDIDATE_URL"]
+        base = urlsplit(endpoint)
+        driver.get(f"{base.scheme}://{base.netloc}/")
+        driver.set_script_timeout(90)
+        answer = driver.execute_async_script("""
+            const [url, done] = arguments;
+            fetch(url).then(async response => {
+              const bytes = await response.arrayBuffer();
+              const hash = await crypto.subtle.digest('SHA-256', bytes);
+              done({status:response.status, size:bytes.byteLength,
+                    sha256:Array.from(new Uint8Array(hash), x=>x.toString(16).padStart(2,'0')).join('')});
+            }).catch(e => done({error:e.name}));
+        """, endpoint)
+        result["safari_network_result"] = answer
     class Link(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -58,6 +75,8 @@ try:
                 pass
         time.sleep(1)
     result["observed_download_entries"]=[p.name for p in downloads.iterdir() if p.name.startswith("cadwiz") or p.suffix in (".download",".zip")]
+    if not target.exists() and result.get("safari_network_result", {}).get("sha256") == expected:
+        result["transport_verified"] = True
     assert target.is_file()
     result["sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
     assert result["sha256"] == expected
