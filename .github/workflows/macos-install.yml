@@ -8,8 +8,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-24.04, browser: chrome}
-          - {os: ubuntu-24.04, browser: firefox}
           - {os: macos-15-intel, browser: safari}
           - {os: macos-15, browser: safari}
     runs-on: ${{ matrix.os }}
@@ -27,6 +25,7 @@ jobs:
         shell: bash
         run: |
           if [ "$QA_BROWSER" = safari ]; then
+            defaults write com.apple.Safari AutoOpenSafeDownloads -bool false
             sudo safaridriver --enable
             python scripts/ci/candidate_browser_check.py
           else

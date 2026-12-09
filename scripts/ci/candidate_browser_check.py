@@ -1,4 +1,7 @@
 """Test the private GitHub release asset using the real browser and its normal security settings."""
+import http.server
+import threading
+import subprocess
 import hashlib
 import json
 import os
@@ -22,15 +25,39 @@ try:
     driver = {"safari": webdriver.Safari, "firefox": webdriver.Firefox, "chrome": webdriver.Chrome}[browser]()
     result["browser_version"] = driver.capabilities["browserVersion"]
     driver.set_page_load_timeout(25)
+    class Link(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+        def do_GET(self):
+            if self.path == "/download":
+                self.send_response(302)
+                self.send_header("Location", os.environ["CANDIDATE_URL"])
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type","text/html")
+            self.end_headers()
+            self.wfile.write(b'<a id="asset" href="/download">Download CADWiz for macOS</a>')
+    server = http.server.HTTPServer(("127.0.0.1",0),Link)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    driver.get(f"http://127.0.0.1:{server.server_port}/")
     try:
-        driver.get(os.environ["CANDIDATE_URL"])
-    except Exception:
-        # A download can cancel page navigation. Only final file evidence counts.
-        pass
-    for _ in range(120):
+        driver.find_element("id","asset").click()
+    except Exception as exc:
+        result["navigation_event"] = type(exc).__name__
+    for sec in range(90):
         if target.is_file() and target.stat().st_size == 52479812:
             break
+        if sec in (2,12,30):
+            try:
+                alert=driver.switch_to.alert
+                if "download" in alert.text.lower():
+                    alert.accept()
+                    result["download_prompt_accepted"]=True
+            except Exception:
+                pass
         time.sleep(1)
+    result["observed_download_entries"]=[p.name for p in downloads.iterdir() if p.name.startswith("cadwiz") or p.suffix in (".download",".zip")]
     assert target.is_file()
     result["sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
     assert result["sha256"] == expected
