@@ -54,6 +54,43 @@ def hashes(root: Path) -> dict[str, str]:
             for p in root.rglob('*') if p.is_file() and '__pycache__' not in p.parts}
 
 
+def acquire_install_lock(user_data: Path):
+    """Serialize installs, including older installers which only check the marker."""
+    marker = user_data / ".cadwiz-install.lock"
+    guard = user_data / ".cadwiz-install.guard"
+    identity = user_data / ".cadwiz-install.identity"
+    if any(path.is_symlink() for path in (marker, guard, identity)):
+        raise ValueError("Linked installer lock files require manual review.")
+    stream = guard.open("a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        identity.touch(exist_ok=True)
+        try:
+            os.link(identity, marker)
+        except FileExistsError:
+            # Only a marker from this protocol can be reclaimed. An older
+            # installer may still own an unmarked lock.
+            if not marker.samefile(identity):
+                raise
+        return stream
+    except BaseException:
+        stream.close()
+        raise
+
+
+def release_install_lock(user_data: Path, stream) -> None:
+    try:
+        (user_data / ".cadwiz-install.lock").unlink()
+    finally:
+        stream.close()
+
+
 def install(source: Path, user_data: Path) -> dict:
     source = source.resolve(strict=True)
     user_data = user_data.expanduser().absolute()
@@ -65,10 +102,7 @@ def install(source: Path, user_data: Path) -> dict:
     if mod.is_symlink():
         raise ValueError('A linked Mod directory requires manual review; no files changed.')
     mod.mkdir(exist_ok=True)
-    lock = user_data / '.cadwiz-install.lock'
-    # An exclusive lock also protects against two installers swapping folders.
-    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    os.close(fd)
+    lock = acquire_install_lock(user_data)
     transaction = None
     moved = []
     target = mod / 'CADWiz'
@@ -120,7 +154,7 @@ def install(source: Path, user_data: Path) -> dict:
             saved.rename(old)
         raise
     finally:
-        lock.unlink()
+        release_install_lock(user_data, lock)
 
 
 def rollback(manifest_path: Path) -> dict:
@@ -148,9 +182,7 @@ def rollback(manifest_path: Path) -> dict:
         occupied = old.exists() and not old.samefile(target)
         if occupied or hashes(saved) != record['hashes']:
             raise ValueError('A backup or destination changed; all files preserved.')
-    lock = user_data / '.cadwiz-install.lock'
-    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    os.close(fd)
+    lock = acquire_install_lock(user_data)
     restored = []
     new = transaction / 'rolled-back-install'
     try:
@@ -169,7 +201,7 @@ def rollback(manifest_path: Path) -> dict:
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding='utf-8')
         return {'rolled_back': True, 'startup_verified': False, 'preserved_new_install': str(new)}
     finally:
-        lock.unlink()
+        release_install_lock(user_data, lock)
 
 
 def main() -> int:

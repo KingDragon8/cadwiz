@@ -155,3 +155,23 @@ def test_valid_repository_layout_is_not_misdiagnosed(source, tmp_path):
     result = inspect(tmp_path)
     assert result['installations'][0]['method'] == 'repository-layout'
     assert not any('Nested' in x for x in result['installations'][0]['problems'])
+
+def test_interrupted_installer_marker_is_reclaimed_only_after_owner_exits(tmp_path):
+    import subprocess
+    import sys
+    script = ("import importlib.util,sys;from pathlib import Path;"
+              "spec=importlib.util.spec_from_file_location('ins',sys.argv[1]);"
+              "m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);"
+              "guard=m.acquire_install_lock(Path(sys.argv[2]));print('locked',flush=True);sys.stdin.read()")
+    proc = subprocess.Popen([sys.executable, '-c', script, ins.__file__, str(tmp_path)],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert proc.stdout.readline().strip() == 'locked'
+        with pytest.raises(OSError):
+            ins.acquire_install_lock(tmp_path)
+    finally:
+        proc.kill()
+        proc.wait(timeout=10)
+    lock = ins.acquire_install_lock(tmp_path)
+    ins.release_install_lock(tmp_path, lock)
+    assert not (tmp_path/'.cadwiz-install.lock').exists()
