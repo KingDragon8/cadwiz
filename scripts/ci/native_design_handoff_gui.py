@@ -46,7 +46,7 @@ def check(app, gui, folder, panel):
     native = os.environ['CADWIZ_TEST_FREECAD_PYTHON']
     setup = Path(os.environ['CADWIZ_SETUP_DIR'])
     setup.mkdir(parents=True, exist_ok=True)
-    (setup / 'runtime.json').write_text(json.dumps({'version': '1.1.0', 'python': native, 'addon': str(root / 'CADWiz')}))
+    (setup / 'runtime.json').write_text(json.dumps({'version': '1.1.2', 'python': native, 'addon': str(root / 'CADWiz')}))
     client_python = os.environ['CADWIZ_HANDOFF_CLIENT_PYTHON']
     log = (folder / 'protocol-client.log').open('w', encoding='utf-8')
     child = subprocess.Popen([client_python, '-I', str(root / 'scripts/ci/native_design_handoff_client.py'),

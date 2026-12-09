@@ -97,7 +97,7 @@ def inspect(user_data: Path | None = None, *, include_paths: bool = False, runti
             "installations": installs, "loadable_backups": loadable_backups,
             "issues": issues, "missing_dependencies": missing,
             "startup_verified": False, "ai_connection_verified": False,
-            "next_action": "In the existing FreeCAD window, verify CADWiz opens and the connection works. No files were changed."}
+            "next_action": "Open your model in FreeCAD. Local editing and saved versions work offline. A cloud assistant such as Claude needs internet access. This local check does not test that connection."}
     manifests = list((user_data / 'CADWiz-backups').glob('*/rollback.json')) if user_data else []
     result['rollback_records'] = len(manifests)
     result['runtime'] = runtime or {'workbench_registered': 'NOT VERIFIED', 'panel_open': 'NOT VERIFIED',

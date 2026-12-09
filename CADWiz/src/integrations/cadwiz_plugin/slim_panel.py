@@ -203,7 +203,7 @@ def connection(bridge: Any, seconds_open: float | None = None, *, app: str = 'au
     selected = [app] if app in names and app in live else live if app not in names else []
     if selected:
         return {"light": GREEN, "line": ', '.join(names[key] for key in selected) + ' connector detected',
-                "todo": 'Ask this assistant what is open in FreeCAD to verify model access. A connector signal alone does not prove its current chat can use CADWiz.'}
+                "todo": 'Ask this assistant what is open in FreeCAD to verify model access. Cloud assistants need internet access. When offline, you can keep editing and saving locally in FreeCAD.'}
     if app in names:
         other = (' Detected: ' + ', '.join(names[key] for key in live) + '.') if live else ''
         repair = (' If Claude reports an extension server error, open Settings > Desktop app > Extensions > CADWiz and check its logs.'

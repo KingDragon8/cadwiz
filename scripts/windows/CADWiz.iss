@@ -1,12 +1,12 @@
 ; SPDX-License-Identifier: LGPL-2.1-or-later
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.1.2"
 #endif
 #ifndef SourceRoot
   #define SourceRoot "..\.."
 #endif
 #ifndef OutputPath
-  #define OutputPath "..\..\..\..\outputs\CADWiz-1.1.0"
+  #define OutputPath "..\..\..\..\outputs\CADWiz-1.1.2"
 #endif
 [Setup]
 AppId=CADWiz

@@ -42,6 +42,12 @@ just how you talk to it. CADWiz makes no paid calls of its own.
 
 ---
 
+## Working offline and finding saved versions
+
+After installation, you can open and edit a local model in FreeCAD without internet access. CADWiz Doctor runs locally. Claude Desktop needs internet access to answer new cloud AI requests even when its local CADWiz connector is detected. Reconnect before asking Claude to continue. Check the current model before repeating an interrupted edit.
+
+Automatic editing checkpoints for an existing model go in `CADWiz History/<model filename>/` alongside the original. Explicitly saving a milestone with the CADWiz versions tool creates a numbered copy beside the main model. Earlier adjacent versions remain restorable where they were saved. FreeCAD's own document-save backups have separate settings.
+
 ## Offline help and installation checks
 
 Open **Setup → CADWiz Doctor** for read-only checks, or run

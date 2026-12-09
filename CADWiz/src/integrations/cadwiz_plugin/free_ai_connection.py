@@ -100,7 +100,7 @@ def check_provider_key(provider: str, secret: str, *, consent: bool = False, ope
     secret = validate_key(secret)
     request = Request(guide.models_url,
                       headers={guide.auth_header: guide.auth_prefix + secret, "Accept": "application/json",
-                               "User-Agent": "CADWiz/1.1.0"}, method="GET")
+                               "User-Agent": "CADWiz/1.1.2"}, method="GET")
     client = opener if opener is not None else build_opener(_NoRedirect())
     try:
         with client.open(request, timeout=15) as response:
@@ -113,7 +113,7 @@ def check_provider_key(provider: str, secret: str, *, consent: bool = False, ope
                     429: "The provider is rate-limiting this account. Wait and try again; no automatic retry was made."}
         raise ConnectionFailure(messages.get(error.code, "The provider could not verify this connection. No fallback or paid request was made.")) from None
     except (URLError, TimeoutError, OSError):
-        raise ConnectionFailure("The provider could not be reached. Check your connection and try again.") from None
+        raise ConnectionFailure("The online provider could not be reached. FreeCAD and locally saved models remain available offline. Reconnect to the internet before retrying this provider check.") from None
     try:
         parsed = json.loads(data)
         count = None
