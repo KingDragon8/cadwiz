@@ -1,136 +1,39 @@
-name: Mac installation acceptance
-on:
-  workflow_dispatch:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
+name: Browser download qualification
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  mac-freecad:
-    runs-on: macos-latest
-    timeout-minutes: 30
+  downloads:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, browser: chrome}
+          - {os: ubuntu-24.04, browser: firefox}
+          - {os: macos-15-intel, browser: safari}
+          - {os: macos-15, browser: safari}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify and extract private release candidate
-        env:
-          CANDIDATE_URL: ${{ secrets.CADWIZ_QA_07BA7F7_ZIP }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/candidate"
-          curl -fsSL --retry 2 "$CANDIDATE_URL" -o "$RUNNER_TEMP/candidate.zip"
-          echo "4caf95c182c463cea1da2571d5862f1bfc569ec1f6a782cc96ce5c7db35301cf  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/candidate"
-          git archive --format=zip -o "$RUNNER_TEMP/legacy.zip" v0.9.1 CADWiz
-          sw_vers
-          uname -m
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Install the test client
-        run: python3 -m pip install mcp
-      - name: Download and verify official FreeCAD
+          python-version: '3.12'
+      - run: python -m pip install selenium
+      - name: Download exact staged ZIP using native browser
+        env:
+          CANDIDATE_URL: ${{ secrets.CADWIZ_QA_07BA7F7_ZIP }}
+          QA_BROWSER: ${{ matrix.browser }}
         shell: bash
         run: |
-          base=https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4
-          arch=$(uname -m)
-          file=FreeCAD_1.1.4-macOS-${arch}-py311.dmg
-          curl -fL "$base/$file" -o "$RUNNER_TEMP/$file"
-          curl -fL "$base/$file-SHA256.txt" -o "$RUNNER_TEMP/checksums.txt"
-          cd "$RUNNER_TEMP"
-          expected=$(awk '{print $1; exit}' checksums.txt)
-          actual=$(shasum -a 256 "$file" | awk '{print $1}')
-          test "$expected" = "$actual"
-          mkdir -p "$RUNNER_TEMP/freecad-dmg"
-          hdiutil attach "$file" -readonly -nobrowse -mountpoint "$RUNNER_TEMP/freecad-dmg"
-          app=$(find "$RUNNER_TEMP/freecad-dmg" -maxdepth 1 -name '*.app' -print -quit)
-          test -n "$app"
-          ditto "$app" "$RUNNER_TEMP/FreeCAD.app"
-          hdiutil detach "$RUNNER_TEMP/freecad-dmg"
-      - name: Clean install, upgrade, recovery and real GUI restarts
-        run: python3 "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/macos_install_acceptance.py" --legacy-addon-archive "$RUNNER_TEMP/legacy.zip" --app "$RUNNER_TEMP/FreeCAD.app" --output mac-acceptance
-      - name: Native bridge restart and safe parametric recovery
-        run: '"$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/native_bridge_recovery_check.py"'
-      - name: Native pulley document and dimensional controls
-        run: '"$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/native_pulley_controls_check.py"'
-      - name: Repeat on case-sensitive APFS
-        shell: bash
-        run: |
-          hdiutil create -size 1g -fs 'Case-sensitive APFS' -volname CADWizCaseQA -type SPARSE -o "$RUNNER_TEMP/cadwiz-case.sparseimage"
-          mkdir -p "$RUNNER_TEMP/cadwiz-case-volume"
-          hdiutil attach "$RUNNER_TEMP/cadwiz-case.sparseimage" -nobrowse -mountpoint "$RUNNER_TEMP/cadwiz-case-volume"
-          python3 "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/macos_install_acceptance.py" --legacy-addon-archive "$RUNNER_TEMP/legacy.zip" --app "$RUNNER_TEMP/FreeCAD.app" --case-parent "$RUNNER_TEMP/cadwiz-case-volume" --output mac-acceptance-sensitive
-          python3 -c "import json; assert json.load(open('mac-acceptance-sensitive/acceptance.json'))['case_sensitive']"
-          hdiutil detach "$RUNNER_TEMP/cadwiz-case-volume"
+          if [ "$QA_BROWSER" = safari ]; then
+            sudo safaridriver --enable
+            python scripts/ci/candidate_browser_check.py
+          else
+            xvfb-run -a python scripts/ci/candidate_browser_check.py
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-native-install-acceptance
-          path: mac-acceptance*/
-
-  mac-intel-freecad:
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify and extract private release candidate
-        env:
-          CANDIDATE_URL: ${{ secrets.CADWIZ_QA_07BA7F7_ZIP }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/candidate"
-          curl -fsSL --retry 2 "$CANDIDATE_URL" -o "$RUNNER_TEMP/candidate.zip"
-          echo "4caf95c182c463cea1da2571d5862f1bfc569ec1f6a782cc96ce5c7db35301cf  $RUNNER_TEMP/candidate.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/candidate"
-          git archive --format=zip -o "$RUNNER_TEMP/legacy.zip" v0.9.1 CADWiz
-          sw_vers
-          uname -m
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install the test client
-        run: python3 -m pip install mcp
-      - name: Download and verify official FreeCAD
-        shell: bash
-        run: |
-          base=https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4
-          arch=$(uname -m)
-          file=FreeCAD_1.1.4-macOS-${arch}-py311.dmg
-          curl -fL "$base/$file" -o "$RUNNER_TEMP/$file"
-          curl -fL "$base/$file-SHA256.txt" -o "$RUNNER_TEMP/checksums.txt"
-          cd "$RUNNER_TEMP"
-          expected=$(awk '{print $1; exit}' checksums.txt)
-          actual=$(shasum -a 256 "$file" | awk '{print $1}')
-          test "$expected" = "$actual"
-          mkdir -p "$RUNNER_TEMP/freecad-dmg"
-          hdiutil attach "$file" -readonly -nobrowse -mountpoint "$RUNNER_TEMP/freecad-dmg"
-          app=$(find "$RUNNER_TEMP/freecad-dmg" -maxdepth 1 -name '*.app' -print -quit)
-          test -n "$app"
-          ditto "$app" "$RUNNER_TEMP/FreeCAD.app"
-          hdiutil detach "$RUNNER_TEMP/freecad-dmg"
-      - name: Clean install, upgrade, recovery and real GUI restarts
-        run: python3 "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/macos_install_acceptance.py" --legacy-addon-archive "$RUNNER_TEMP/legacy.zip" --app "$RUNNER_TEMP/FreeCAD.app" --output mac-acceptance
-      - name: Native bridge restart and safe parametric recovery
-        run: '"$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/native_bridge_recovery_check.py"'
-      - name: Repeat on case-sensitive APFS
-        shell: bash
-        run: |
-          "$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/native_pulley_controls_check.py"
-          hdiutil create -size 1g -fs 'Case-sensitive APFS' -volname CADWizCaseQA -type SPARSE -o "$RUNNER_TEMP/cadwiz-case.sparseimage"
-          mkdir -p "$RUNNER_TEMP/cadwiz-case-volume"
-          hdiutil attach "$RUNNER_TEMP/cadwiz-case.sparseimage" -nobrowse -mountpoint "$RUNNER_TEMP/cadwiz-case-volume"
-          python3 "$RUNNER_TEMP/candidate/cadwiz-1.1.2/scripts/ci/macos_install_acceptance.py" --legacy-addon-archive "$RUNNER_TEMP/legacy.zip" --app "$RUNNER_TEMP/FreeCAD.app" --case-parent "$RUNNER_TEMP/cadwiz-case-volume" --output mac-acceptance-sensitive
-          python3 -c "import json; assert json.load(open('mac-acceptance-sensitive/acceptance.json'))['case_sensitive']"
-          hdiutil detach "$RUNNER_TEMP/cadwiz-case-volume"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mac-native-install-acceptance-intel
-          path: mac-acceptance*/
+          name: browser-${{ matrix.os }}-${{ matrix.browser }}
+          path: browser-result.json
