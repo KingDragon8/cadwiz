@@ -1,26 +1,47 @@
-name: Mac first-run network diagnosis
-on:
-  push:
-    branches: ["codex/pre-release-connection-hardening"]
-    paths: ["scripts/ci/mac_network_probe.py", "scripts/ci/network_audit/**", ".github/workflows/mac-network-diagnostic.yml"]
+name: Hosted certification capability probe
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  diagnose:
-    runs-on: macos-15
-    timeout-minutes: 25
+  linux-vm:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.11"}
-      # Full FreeCAD-runtime and GUI baseline is retained in run45894559112.
-      # This follow-up isolates the host Python that runs the SDK tests.
-      - name: Capture permission state after each host Python network phase
-        run: python scripts/ci/mac_network_probe.py --host-python --production-first --output "$RUNNER_TEMP/mac-network-probe"
+      - name: Test actual KVM availability for disposable desktop OS tests
+        run: |
+          sudo python3 - <<'PY'
+          import os, fcntl, json, platform
+          r={'os':platform.platform(),'kvm_device':os.path.exists('/dev/kvm')}
+          if r['kvm_device']:
+              with open('/dev/kvm','rb') as f:
+                  r['kvm_api']=fcntl.ioctl(f.fileno(),0xAE00,0)
+                  vm=fcntl.ioctl(f.fileno(),0xAE01,0)
+                  os.close(vm)
+                  r['create_virtual_machine']=True
+          print(json.dumps(r))
+          open('kvm-capability.json','w').write(json.dumps(r,indent=2))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-first-run-network-evidence
-          path: |
-            ${{ runner.temp }}/mac-network-probe/
+          name: hosted-kvm-capability
+          path: kvm-capability.json
+  mac-reboot:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare post-boot witness and reboot only this disposable runner
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const cp = require('child_process');
+            const r = cp.spawnSync('python', ['scripts/ci/hosted_reboot_probe.py'], {env: process.env, stdio:'inherit'});
+            if (r.status !== 0) throw new Error('Reboot probe did not return normally; inspect retained preflight and post-boot artifacts.');
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hosted-reboot-preflight
+          path: /Users/runner/cadwiz-reboot-probe-${{ github.run_id }}/output/
