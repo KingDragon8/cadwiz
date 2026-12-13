@@ -25,6 +25,21 @@ def boot():
     return subprocess.check_output(['/usr/sbin/sysctl', '-n', 'kern.boottime'], text=True).strip()
 
 
+def upload(qa, before, name):
+    env = dict(os.environ)
+    # These names mirror @actions/core and the action.yml defaults. Hyphens
+    # remain hyphens; a standalone invocation does not get runner defaults.
+    env.update({'INPUT_NAME': name, 'INPUT_PATH': str(qa/'output'),
+        'INPUT_RETENTION-DAYS': '7', 'INPUT_IF-NO-FILES-FOUND': 'error',
+        'INPUT_COMPRESSION-LEVEL': '6', 'INPUT_OVERWRITE': 'false',
+        'INPUT_INCLUDE-HIDDEN-FILES': 'false'})
+    result = subprocess.run([before['node'], str(qa/'upload-action/dist/upload/index.js')],
+                            env=env, capture_output=True, text=True, timeout=180)
+    (qa/('private-upload-'+name+'.log')).write_text(result.stdout+result.stderr)
+    if result.returncode:
+        raise RuntimeError('Scoped artifact witness upload failed; no credentials are printed')
+
+
 if a.after_reboot:
     before = json.loads((qa/'before.json').read_text())
     after = boot()
@@ -37,13 +52,8 @@ if a.after_reboot:
               'sentinel_preserved': hashlib.sha256((qa/'sentinel').read_bytes()).hexdigest() == before['sentinel_sha256']}
     assert record['sentinel_preserved']
     (out/'after-reboot.json').write_text(json.dumps(record, indent=2))
-    env = dict(os.environ, INPUT_NAME='hosted-reboot-proof-'+platform.machine(),
-               INPUT_PATH=str(out), INPUT_RETENTION_DAYS='7', INPUT_IF_NO_FILES_FOUND='error')
-    # The action's scoped runtime token stays outside the uploaded output folder.
-    result = subprocess.run([before['node'], str(qa/'upload-action/dist/upload/index.js')],
-                            env=env, capture_output=True, text=True, timeout=180)
-    (qa/'private-upload.log').write_text(result.stdout+result.stderr)
-    raise SystemExit(result.returncode)
+    upload(qa, before, 'hosted-reboot-proof-'+platform.machine())
+    raise SystemExit(0)
 
 run_id = os.environ['GITHUB_RUN_ID']
 assert run_id.isdigit()
@@ -53,7 +63,8 @@ out = qa/'output'; out.mkdir()
 required = ['ACTIONS_RUNTIME_TOKEN', 'ACTIONS_RESULTS_URL']
 assert all(os.environ.get(k) for k in required), 'Scoped action artifact credentials required before reboot'
 keys = required+['ACTIONS_RUNTIME_URL', 'GITHUB_RUN_ID', 'GITHUB_RUN_NUMBER', 'GITHUB_RUN_ATTEMPT',
-    'GITHUB_REPOSITORY', 'GITHUB_WORKSPACE', 'GITHUB_JOB', 'GITHUB_ACTIONS', 'CI', 'RUNNER_TEMP', 'PATH']
+    'GITHUB_REPOSITORY', 'GITHUB_WORKSPACE', 'GITHUB_JOB', 'GITHUB_ACTIONS', 'CI', 'RUNNER_TEMP', 'PATH',
+    'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy']
 private = qa/'private-environment.json'
 private.write_text(json.dumps({k: os.environ[k] for k in keys if k in os.environ}))
 private.chmod(0o600)
@@ -68,11 +79,15 @@ assert before['node']
 (qa/'before.json').write_text(json.dumps(before))
 (out/'before-reboot.json').write_text(json.dumps({'status': 'READY', 'before_boot': before['boot'],
     'scope': 'Intentional disposable hosted-Mac OS reboot; original worker disconnect is expected'}, indent=2))
+upload(qa, before, 'hosted-reboot-upload-selftest')
+# Prove the complete artifact-upload path before testing OS continuity.
+callback_python = Path('/usr/bin/python3')
+subprocess.run([str(callback_python), '-c', 'import json, plistlib, pwd'], check=True)
 label = 'com.cadwiz.qa-reboot.'+run_id
 plist = qa/'daemon.plist'
 plist.write_bytes(plistlib.dumps({'Label': label, 'RunAtLoad': True,
     'UserName': pwd.getpwuid(os.getuid()).pw_name,
-    'ProgramArguments': [sys.executable, str(qa/'probe.py'), '--after-reboot', str(qa)],
+    'ProgramArguments': [str(callback_python), str(qa/'probe.py'), '--after-reboot', str(qa)],
     'WorkingDirectory': str(qa), 'StandardOutPath': str(qa/'private-daemon.log'),
     'StandardErrorPath': str(qa/'private-daemon.log')}))
 installed = Path('/Library/LaunchDaemons')/(label+'.plist')
