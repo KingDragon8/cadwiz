@@ -32,6 +32,9 @@ def check(app, gui, folder, panel):
     hashes=[file_hash(a.FileName),file_hash(b.FileName)]
     app.setActiveDocument(b.Name)
     assert panel is not None, 'The actual CADWiz panel must be present'
+    from native_workspace_gui_check import check as check_workspace
+    workspace = check_workspace(app, gui, panel)
+    stage('native-sketch-workspace-verified', workspace_preferences=workspace)
     panel.host.collapse();gui.updateGui()
     assert panel.strip.isVisible() and not panel.full_scroll.isVisible()
     panel.host.expand();gui.updateGui()
@@ -132,6 +135,7 @@ def check(app, gui, folder, panel):
     for document in list(app.listDocuments().values()):
         if document.FileName and Path(document.FileName).resolve().is_relative_to(folder.resolve()):app.closeDocument(document.Name)
     return {'status':'PASS','pointer_to_annular_floor':True,'highlight_geometry_resolved':True,
+            'workspace_preferences': workspace,
             'button_handoff': handoff,
             'native_viewport':progress['native_viewport'],
             'measured_inner_radius_change_mm':-.8,'source_and_other_variant_unchanged':True,'same_gui_pid':before_pid,'screenshot':str(screenshot)}
