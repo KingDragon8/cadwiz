@@ -112,6 +112,7 @@ jobs:
           python -m pytest tests/test_part_editability.py --junitxml="$RUNNER_TEMP/part-editability.xml"
           "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/native_editability_handoff_check.py
           "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/native_pulley_controls_check.py
+          "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/workspace_preferences_qt.py
       - name: Native document bridge and restart recovery
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"

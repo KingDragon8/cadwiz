@@ -114,6 +114,8 @@ jobs:
         run: squashfs-root/usr/bin/freecadcmd scripts/ci/native_session_check.py
       - name: Native pulley document and dimensional controls
         run: squashfs-root/usr/bin/python scripts/ci/native_pulley_controls_check.py
+      - name: Native Qt workspace preference regressions
+        run: squashfs-root/usr/bin/python scripts/ci/workspace_preferences_qt.py
       - name: Native bridge restart and safe parametric recovery
         run: squashfs-root/usr/bin/freecadcmd scripts/ci/native_bridge_recovery_check.py
 
@@ -181,6 +183,8 @@ jobs:
         run: |
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_pulley_controls_check.py
           if ($LASTEXITCODE -ne 0) { throw 'Native pulley controls failed' }
+          & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/workspace_preferences_qt.py
+          if ($LASTEXITCODE -ne 0) { throw 'Workspace preference regressions failed' }
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_parametric_check.py
           if ($LASTEXITCODE -ne 0) { throw 'Native parametric check failed' }
           & "$env:CADWIZ_TEST_FREECAD_BIN\python.exe" scripts/ci/native_session_check.py
