@@ -58,25 +58,11 @@ def safari_permission_watch():
 
 
 try:
-    meta = json.loads(subprocess.check_output(['gh', 'release', 'view', 'candidate-1.1.3-4781465',
-        '--repo', 'KingDragon8/cadwiz', '--json', 'isDraft,assets']))
-    assert meta['isDraft'], 'Certification must not publish the candidate'
-    asset = next(a for a in meta['assets'] if a['name'] == filename)
-    assert asset['digest'] == 'sha256:' + expected
-
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, *args, **kwargs):
-            return None
-
-    request = urllib.request.Request(asset['apiUrl'], headers={
-        'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
-        'Accept': 'application/octet-stream', 'X-GitHub-Api-Version': '2022-11-28'})
-    try:
-        urllib.request.build_opener(NoRedirect).open(request, timeout=30)
-        raise AssertionError('Expected private asset redirect')
-    except urllib.error.HTTPError as exc:
-        assert exc.code in (301, 302, 307)
-        signed_url = exc.headers['Location']
+    # A read-only GITHUB_TOKEN cannot read a draft release. The owner-side
+    # stager supplies only a short-lived asset URL, never an account token.
+    signed_url = os.environ['CANDIDATE_URL']
+    assert signed_url.startswith('https://release-assets.githubusercontent.com/')
+    asset = {'size': 52483198}
 
     class Link(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):

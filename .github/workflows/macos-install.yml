@@ -22,7 +22,7 @@ jobs:
       - run: python -m pip install 'selenium>=4,<5'
       - name: Native browser download of exact private candidate
         env:
-          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_ZIP_20261213214527 }}
           QA_BROWSER: ${{ matrix.browser }}
         shell: bash
         run: |
