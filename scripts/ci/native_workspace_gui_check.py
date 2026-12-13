@@ -9,6 +9,7 @@ def check(app, gui, panel):
     previous = app.ActiveDocument.Name if app.ActiveDocument else None
     workbench = gui.activeWorkbench().name()
     hidden, collapsed = host.dock.isHidden(), host.collapsed
+    dock_area = gui.getMainWindow().dockWidgetArea(host.dock)
     doc = app.newDocument('CADWizWorkspaceRegression')
     name = doc.Name
     sketch = doc.addObject('Sketcher::SketchObject', 'WorkspaceSketch')
@@ -44,14 +45,21 @@ def check(app, gui, panel):
         host.bring_back()
         settle()
         assert not host.dock.isHidden() and not host.collapsed, 'Explicit reopen failed'
+        window = gui.getMainWindow()
+        window.addDockWidget(panel.QtCore.Qt.LeftDockWidgetArea, host.dock)
+        host.pop_out()
+        host.dock_back()
+        settle()
+        assert window.dockWidgetArea(host.dock) == panel.QtCore.Qt.LeftDockWidgetArea, 'Dock back lost the chosen side'
         assert os.getpid() == pid, 'GUI process changed'
         return {'status': 'PASS', 'real_sketch_entry_exit': True,
                 'hidden_preserved': True, 'collapsed_preserved': True,
-                'explicit_reopen': True, 'gui_pid': pid}
+                'explicit_reopen': True, 'dock_back_preserves_side': True, 'gui_pid': pid}
     finally:
         gui.getDocument(name).resetEdit()
         app.closeDocument(name)
         gui.activateWorkbench(workbench)
+        gui.getMainWindow().addDockWidget(dock_area, host.dock)
         if previous and app.getDocument(previous):
             app.setActiveDocument(previous)
         if collapsed:

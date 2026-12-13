@@ -175,6 +175,14 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(restored.width_before, width)
         self.assertTrue(restored.collapsed)
 
+    def test_pop_out_and_dock_back_preserve_the_chosen_side(self):
+        host = self.host()
+        self.window.addDockWidget(QtCore.Qt.LeftDockWidgetArea, host.dock)
+        # No debounce wait: a quick pop-out must capture the current dock area.
+        host.pop_out()
+        host.dock_back()
+        self.assertEqual(self.window.dockWidgetArea(host.dock), QtCore.Qt.LeftDockWidgetArea)
+
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--restore-settings':
         case = WorkspaceTests()

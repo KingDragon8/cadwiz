@@ -226,6 +226,11 @@ class PanelHost:
     def pop_out(self) -> None:
         if self.collapsed:
             self.expand()
+        if not self.dock.isFloating():
+            area = self.window.dockWidgetArea(self.dock)
+            area_value = int(getattr(area, "value", area))
+            if area_value in (1, 2, 4, 8):
+                self.settings["dock_area"] = area_value
         self.dock.setFloating(True)
         screens = [(s.name(), _rect(s.availableGeometry())) for s in self.QtGui.QGuiApplication.screens()]
         primary = _rect(self.QtGui.QGuiApplication.primaryScreen().availableGeometry())
@@ -239,7 +244,10 @@ class PanelHost:
 
     def dock_back(self) -> None:
         self.dock.setFloating(False)
-        self.window.addDockWidget(self.QtCore.Qt.RightDockWidgetArea, self.dock)
+        area = self.settings.get("dock_area", 2)
+        if area not in (1, 2, 4, 8):
+            area = 2
+        self.window.addDockWidget(self.QtCore.Qt.DockWidgetArea(area), self.dock)
         self.panel.pop_button.setText("Pop out")
         if self.width_before and not self.collapsed:
             self._resize_docked(self.width_before)
