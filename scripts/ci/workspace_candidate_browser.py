@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import socketserver
 import threading
 import time
 import urllib.error
@@ -75,10 +76,19 @@ try:
                 self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers()
                 self.wfile.write(b'<a id="download" href="/download">Download private CADWiz test candidate</a>')
 
-    server = http.server.HTTPServer(('127.0.0.1', 0), Link)
+    class LoopbackHTTPServer(http.server.HTTPServer):
+        def server_bind(self):
+            # HTTPServer's default reverse DNS lookup is unnecessary for this
+            # local redirect fixture. Never discover the runner's LAN identity.
+            socketserver.TCPServer.server_bind(self)
+            self.server_name = '127.0.0.1'
+            self.server_port = self.server_address[1]
+
+    server = LoopbackHTTPServer(('127.0.0.1', 0), Link)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     if browser == 'chrome':
         options = webdriver.ChromeOptions()
+        options.ignore_local_proxy_environment_variables()
         options.add_experimental_option('excludeSwitches', [
             'disable-background-networking', 'disable-client-side-phishing-detection',
             'safebrowsing-disable-auto-update'])
@@ -88,13 +98,16 @@ try:
         report['safe_browsing_requested'] = True
     elif browser == 'firefox':
         options = webdriver.FirefoxOptions()
+        options.ignore_local_proxy_environment_variables()
         for pref in ['browser.safebrowsing.downloads.enabled', 'browser.safebrowsing.malware.enabled',
                      'browser.safebrowsing.phishing.enabled']:
             options.set_preference(pref, True)
         driver = webdriver.Firefox(options=options)
         report['safe_browsing_requested'] = True
     elif browser == 'safari':
-        driver = webdriver.Safari()
+        options = webdriver.SafariOptions()
+        options.ignore_local_proxy_environment_variables()
+        driver = webdriver.Safari(options=options)
         threading.Thread(target=safari_permission_watch, daemon=True).start()
     else:
         raise ValueError('Unsupported browser')

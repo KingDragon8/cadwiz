@@ -21,11 +21,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install 'selenium>=4,<5' 'mcp==1.27.0'
+      - run: python -m pip install 'selenium==4.55.0' 'mcp==1.27.0'
       - name: Download final candidate with normal native browser security
         env:
           CANDIDATE_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_FINAL_20261213221236 }}
           QA_BROWSER: ${{ matrix.browser }}
+          CADWIZ_NETWORK_AUDIT_DIR: ${{ runner.temp }}/browser-network-audit
+          PYTHONPATH: ${{ github.workspace }}/scripts/ci/network_audit
         shell: bash
         run: |
           if [ "$QA_BROWSER" = safari ]; then
@@ -35,6 +37,14 @@ jobs:
           else
             xvfb-run -a python scripts/ci/workspace_candidate_browser.py
           fi
+      - name: Audit browser-only desktop before CADWiz starts
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          swiftc scripts/ci/mac_permission_audit.swift -o "$RUNNER_TEMP/mac-permission-audit"
+          python scripts/ci/verify_mac_permission_audit.py --tool "$RUNNER_TEMP/mac-permission-audit"
+          screencapture -x browser-evidence/pre-freecad-desktop.png
+          "$RUNNER_TEMP/mac-permission-audit" browser-evidence/pre-freecad-desktop.png > browser-evidence/pre-freecad-permission-audit.json
       - name: Bind native Mac tests to Safari's actual downloaded file
         if: runner.os == 'macOS'
         shell: bash
@@ -60,14 +70,13 @@ jobs:
           test -n "$app"
           ditto "$app" "$RUNNER_TEMP/FreeCAD.app"
           hdiutil detach "$RUNNER_TEMP/freecad-dmg"
+          echo "CADWIZ_TEST_FREECAD_PYTHON=$RUNNER_TEMP/FreeCAD.app/Contents/Resources/bin/python" >> "$GITHUB_ENV"
       - name: Native installation, real Sketcher and dock-back regression
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          swiftc scripts/ci/mac_permission_audit.swift -o "$RUNNER_TEMP/mac-permission-audit"
-          python scripts/ci/verify_mac_permission_audit.py --tool "$RUNNER_TEMP/mac-permission-audit"
           git archive --format=zip --output="$RUNNER_TEMP/cadwiz-legacy-091.zip" 613ea564cfff70b382a549de4ebc734571c356c5 CADWiz
-          python "$CADWIZ_PACKAGE_ROOT/scripts/ci/macos_install_acceptance.py" --app "$RUNNER_TEMP/FreeCAD.app" --output mac-acceptance --legacy-addon-archive "$RUNNER_TEMP/cadwiz-legacy-091.zip" --permission-audit-tool "$RUNNER_TEMP/mac-permission-audit"
+          python "$CADWIZ_PACKAGE_ROOT/scripts/ci/macos_install_acceptance.py" --app "$RUNNER_TEMP/FreeCAD.app" --output mac-acceptance --legacy-addon-archive "$RUNNER_TEMP/cadwiz-legacy-091.zip" --permission-audit-tool "$RUNNER_TEMP/mac-permission-audit" --network-audit
       - name: Workspace preferences across three actual FreeCAD sessions
         if: runner.os == 'macOS'
         run: python scripts/ci/workspace_session_restart.py --app "$RUNNER_TEMP/FreeCAD.app" --package "$CADWIZ_PACKAGE_ROOT" --output workspace-session
@@ -78,5 +87,6 @@ jobs:
           path: |
             frozen-candidate-input.json
             browser-evidence/
+            ${{ runner.temp }}/browser-network-audit/
             mac-acceptance/
             workspace-session/
