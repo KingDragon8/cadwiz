@@ -68,9 +68,9 @@ keys = required+['ACTIONS_RUNTIME_URL', 'GITHUB_RUN_ID', 'GITHUB_RUN_NUMBER', 'G
 private = qa/'private-environment.json'
 private.write_text(json.dumps({k: os.environ[k] for k in keys if k in os.environ}))
 private.chmod(0o600)
-upload = Path(os.environ['RUNNER_WORKSPACE']).parent/'_actions/actions/upload-artifact/v4'
-assert (upload/'dist/upload/index.js').is_file()
-shutil.copytree(upload, qa/'upload-action')
+upload_action = Path(os.environ['RUNNER_WORKSPACE']).parent/'_actions/actions/upload-artifact/v4'
+assert (upload_action/'dist/upload/index.js').is_file()
+shutil.copytree(upload_action, qa/'upload-action')
 shutil.copy2(__file__, qa/'probe.py')
 (qa/'sentinel').write_bytes(os.urandom(256))
 before = {'boot': boot(), 'node': shutil.which('node'),
