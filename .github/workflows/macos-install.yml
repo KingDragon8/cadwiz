@@ -1,33 +1,49 @@
-name: Frozen workspace session restart
+name: Final frozen workspace qualification
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  restart:
+  qualify:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        include:
+          - {runner: macos-15, browser: safari}
+          - {runner: macos-15-intel, browser: safari}
+          - {runner: ubuntu-24.04, browser: chrome}
+          - {runner: ubuntu-24.04, browser: firefox}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Download exact frozen candidate
+      - run: python -m pip install 'selenium>=4,<5' 'mcp==1.27.0'
+      - name: Download final candidate with normal native browser security
         env:
-          CANDIDATE_ZIP_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_NATIVEZIP_20261213215233 }}
+          CANDIDATE_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_FINAL_20261213221236 }}
+          QA_BROWSER: ${{ matrix.browser }}
+        shell: bash
         run: |
-          python scripts/ci/download_frozen_workspace_candidate.py
-          python - <<'PY'
-          from pathlib import Path
-          import os, zipfile
-          folder=Path(os.environ['RUNNER_TEMP'])
-          with zipfile.ZipFile(folder/'distribution/cadwiz-1.1.3.zip') as z:
-              z.extractall(folder/'Extracted')
-          PY
+          if [ "$QA_BROWSER" = safari ]; then
+            defaults write com.apple.Safari AutoOpenSafeDownloads -bool false
+            sudo safaridriver --enable
+            python scripts/ci/workspace_candidate_browser.py
+          else
+            xvfb-run -a python scripts/ci/workspace_candidate_browser.py
+          fi
+      - name: Bind native Mac tests to Safari's actual downloaded file
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          BROWSER_DOWNLOADED_ZIP="$HOME/Downloads/cadwiz-1.1.3.zip" python scripts/ci/download_frozen_workspace_candidate.py
+          ditto -x -k "$HOME/Downloads/cadwiz-1.1.3.zip" "$RUNNER_TEMP/Extracted"
+          echo "CADWIZ_PACKAGE_ROOT=$RUNNER_TEMP/Extracted/cadwiz-1.1.3" >> "$GITHUB_ENV"
       - name: Download and verify official FreeCAD
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           file=FreeCAD_1.1.4-macOS-$(uname -m)-py311.dmg
@@ -44,12 +60,23 @@ jobs:
           test -n "$app"
           ditto "$app" "$RUNNER_TEMP/FreeCAD.app"
           hdiutil detach "$RUNNER_TEMP/freecad-dmg"
-      - name: Preserve workspace through three real FreeCAD sessions
-        run: python scripts/ci/workspace_session_restart.py --app "$RUNNER_TEMP/FreeCAD.app" --package "$RUNNER_TEMP/Extracted/cadwiz-1.1.3" --output workspace-session
+      - name: Native installation, real Sketcher and dock-back regression
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          swiftc scripts/ci/mac_permission_audit.swift -o "$RUNNER_TEMP/mac-permission-audit"
+          python scripts/ci/verify_mac_permission_audit.py --tool "$RUNNER_TEMP/mac-permission-audit"
+          git archive --format=zip --output="$RUNNER_TEMP/cadwiz-legacy-091.zip" 613ea564cfff70b382a549de4ebc734571c356c5 CADWiz
+          python "$CADWIZ_PACKAGE_ROOT/scripts/ci/macos_install_acceptance.py" --app "$RUNNER_TEMP/FreeCAD.app" --output mac-acceptance --legacy-addon-archive "$RUNNER_TEMP/cadwiz-legacy-091.zip" --permission-audit-tool "$RUNNER_TEMP/mac-permission-audit"
+      - name: Workspace preferences across three actual FreeCAD sessions
+        if: runner.os == 'macOS'
+        run: python scripts/ci/workspace_session_restart.py --app "$RUNNER_TEMP/FreeCAD.app" --package "$CADWIZ_PACKAGE_ROOT" --output workspace-session
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: workspace-session-${{ matrix.runner }}
+          name: final-workspace-${{ matrix.runner }}-${{ matrix.browser }}
           path: |
             frozen-candidate-input.json
+            browser-evidence/
+            mac-acceptance/
             workspace-session/

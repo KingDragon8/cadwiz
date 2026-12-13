@@ -38,7 +38,7 @@ jobs:
           python scripts/ci/verify_mac_permission_audit.py --tool "$RUNNER_TEMP/mac-permission-audit"
       - name: Download and extract the frozen certification candidate
         env:
-          CANDIDATE_ZIP_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_NATIVEZIP_20261213215233 }}
+          CANDIDATE_ZIP_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_FINAL_20261213221236 }}
         run: |
           python scripts/ci/download_frozen_workspace_candidate.py
           python - <<'PY'
