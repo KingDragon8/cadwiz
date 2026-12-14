@@ -24,13 +24,13 @@ else:
         while chunk := response.read(1024 * 1024):
             output.write(chunk)
 digest = hashlib.sha256(path.read_bytes()).hexdigest()
-assert digest == '12d8145c8d4522ac16b1705982d7951d9a6831bdc962e3aa8fcb241450e99d83'
+assert digest == '592f3352a261fc92a2c6bb8c31d69795340333dd4853cd2b71f3fae84998355b'
 with zipfile.ZipFile(path) as package:
     assert package.testzip() is None
-    assert package.comment.decode() == '1781690ba2e72722d05cd32406f68db7f6fc5f54'
+    assert package.comment.decode() == 'ec72112dcdc2703c29ec76693e0393518ce12c2f'
     assert all(n.startswith('cadwiz-1.1.3/') and '..' not in Path(n).parts for n in package.namelist())
 record = {'sha256': digest, 'bytes': path.stat().st_size,
-          'source_commit': '1781690ba2e72722d05cd32406f68db7f6fc5f54',
+          'source_commit': 'ec72112dcdc2703c29ec76693e0393518ce12c2f',
           'route': 'private GitHub draft asset', 'exact_frozen_archive': True}
 Path('frozen-candidate-input.json').write_text(json.dumps(record, indent=2))
 print(json.dumps(record))

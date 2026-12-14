@@ -21,13 +21,13 @@ from selenium import webdriver
 assert os.environ.get('CI') == 'true', 'Disposable CI browser profile only'
 browser = os.environ['QA_BROWSER']
 filename = 'cadwiz-1.1.3.zip'
-expected = '12d8145c8d4522ac16b1705982d7951d9a6831bdc962e3aa8fcb241450e99d83'
+expected = '592f3352a261fc92a2c6bb8c31d69795340333dd4853cd2b71f3fae84998355b'
 out = Path('browser-evidence'); out.mkdir(exist_ok=True)
 download_dir = Path.home() / 'Downloads'; download_dir.mkdir(exist_ok=True)
 target = download_dir / filename
 assert not target.exists(), 'Never overwrite an existing download'
 report = {'browser': browser, 'os': platform.platform(), 'architecture': platform.machine(),
-          'source_commit': '1781690ba2e72722d05cd32406f68db7f6fc5f54',
+          'source_commit': 'ec72112dcdc2703c29ec76693e0393518ce12c2f',
           'expected_sha256': expected, 'route': 'authenticated private GitHub candidate asset',
           'status': 'FAIL', 'security_controls_disabled': False}
 driver = None
@@ -63,7 +63,7 @@ try:
     # stager supplies only a short-lived asset URL, never an account token.
     signed_url = os.environ['CANDIDATE_URL']
     assert signed_url.startswith('https://release-assets.githubusercontent.com/')
-    asset = {'size': 52483517}
+    asset = {'size': 52488572}
 
     class Link(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):

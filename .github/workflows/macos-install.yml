@@ -24,7 +24,7 @@ jobs:
       - run: python -m pip install 'selenium==4.55.0' 'mcp==1.27.0'
       - name: Download final candidate with normal native browser security
         env:
-          CANDIDATE_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_FINAL_20261213221236 }}
+          CANDIDATE_URL: ${{ secrets.CADWIZ_QA_WORKSPACE113_COMBINED_20261214230830 }}
           QA_BROWSER: ${{ matrix.browser }}
           CADWIZ_NETWORK_AUDIT_DIR: ${{ runner.temp }}/browser-network-audit
           PYTHONPATH: ${{ github.workspace }}/scripts/ci/network_audit
