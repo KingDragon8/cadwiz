@@ -45,8 +45,8 @@ def test_openai_app_lookup_targets_codex_identity(monkeypatch):
     assert connect_claude.APPS['chatgpt']['start'] == 'Codex'
 
 
-def test_linux_does_not_offer_a_nonexistent_claude_desktop_install():
-    assert desktop_route('claude', 'linux')[2] is False
+def test_linux_offers_claude_desktop_beta_and_keeps_independent_cli_route():
+    assert desktop_route('claude', 'linux')[2] is True
     assert desktop_route('chatgpt', 'linux') == ('Codex CLI', 'https://developers.openai.com/codex/cli/', True)
     for platform in ('win32', 'darwin'):
         assert desktop_route('claude', platform)[2] is True

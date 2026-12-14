@@ -92,6 +92,7 @@ jobs:
           "$CADWIZ_TEST_FREECAD_PYTHON" CADWiz/src/integrations/cadwiz_plugin/offline_launcher.py --check
           python -m pytest tests/test_dual_desktop_launcher.py --junitxml="$RUNNER_TEMP/native-launcher-mcp.xml"
           python -m pytest tests/test_extension_stream_transport.py --junitxml="$RUNNER_TEMP/embedded-stream-transport.xml"
+          python -m pytest tests/test_extension_platform_paths.py --junitxml="$RUNNER_TEMP/extension-platform-paths.xml"
           python -m pytest tests/test_design_handoff.py tests/test_native_gui_client_env.py --junitxml="$RUNNER_TEMP/design-button-handoff.xml"
           python -c "import xml.etree.ElementTree as E; c=list(E.parse('$RUNNER_TEMP/design-button-handoff.xml').iter('testcase')); assert len(c)>=17 and all(not list(x) for x in c), 'Design button handoff checks cannot fail or skip'"
           python -c "import xml.etree.ElementTree as E; r=E.parse('$RUNNER_TEMP/native-launcher-mcp.xml'); cases=list(r.iter('testcase')); assert len(cases)==3 and all(not list(c) for c in cases), 'Required launcher tests cannot fail or skip'"
@@ -141,6 +142,7 @@ jobs:
             ${{ runner.temp }}/part-editability.xml
             ${{ runner.temp }}/native-launcher-mcp.xml
             ${{ runner.temp }}/embedded-stream-transport.xml
+            ${{ runner.temp }}/extension-platform-paths.xml
             ${{ runner.temp }}/native-connection-policy.xml
             ${{ runner.temp }}/distribution/SHA256SUMS.txt
             ${{ runner.temp }}/mac-acceptance/

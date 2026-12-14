@@ -164,7 +164,8 @@ def test_interrupted_installer_marker_is_reclaimed_only_after_owner_exits(tmp_pa
               "m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);"
               "guard=m.acquire_install_lock(Path(sys.argv[2]));print('locked',flush=True);sys.stdin.read()")
     proc = subprocess.Popen([sys.executable, '-c', script, ins.__file__, str(tmp_path)],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
     try:
         assert proc.stdout.readline().strip() == 'locked'
         with pytest.raises(OSError):

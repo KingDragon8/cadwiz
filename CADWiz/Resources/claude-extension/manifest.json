@@ -8,7 +8,7 @@
   "homepage": "https://cadwiz.app",
   "support": "https://cadwiz.app/feedback",
   "license": "LGPL-2.1-or-later",
-  "compatibility": {"platforms": ["win32", "darwin"], "runtimes": {"node": ">=18"}},
+  "compatibility": {"platforms": ["win32", "darwin", "linux"], "runtimes": {"node": ">=18"}},
   "server": {
     "type": "node",
     "entry_point": "launcher.cjs",

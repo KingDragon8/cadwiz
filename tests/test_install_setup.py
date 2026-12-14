@@ -77,7 +77,7 @@ def test_quoted_table_and_missing_runtime(area):
     setup.connect(area)
     assert tomllib.loads(p.read_text())["mcp_servers"]["cadwiz"] == setup.server_values(area)
     Path(area["python"]).unlink()
-    with pytest.raises(ValueError, match="Open FreeCAD"): setup.runtime()
+    with pytest.raises(ValueError, match="CW-SETUP-RUNTIME"): setup.runtime()
 
 
 def test_claude_migration_and_undo_preserve_unrelated_settings(area, tmp_path):

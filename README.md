@@ -152,6 +152,11 @@ assistant app's settings, and keeps your models and their versions.
 installation, copy the ZIP's `CADWiz` folder into FreeCAD's user `Mod` folder,
 restart FreeCAD, then use **Connect ChatGPT / Codex**. The legacy shell installer
 configures Claude Desktop and is intended for macOS; it is not needed on Linux.
+For the combined 1.1.3 candidate, Linux Claude setup uses AI Wiz Setup and the
+bundled extension with the official Claude Desktop Linux beta on a supported
+distribution. A browser login alone is not a local connection. Flatpak and
+old-CPU compatibility require separate verification; see
+[Linux qualification](docs/LINUX-CLAUDE-QUALIFICATION.md).
 
 **FreeCAD Addon Manager:** once CADWiz is listed, open **Tools > Addon manager**,
 search for **CADWiz**, press **Install**, and restart FreeCAD. Then run the

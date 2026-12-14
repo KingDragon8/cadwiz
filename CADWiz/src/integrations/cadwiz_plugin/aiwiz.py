@@ -13,7 +13,7 @@ from .install_setup import atomic_write
 def desktop_route(app, platform=None):
     platform = platform or sys.platform
     if app == 'claude':
-        return ('Claude Desktop', 'https://claude.ai/download', platform != 'linux')
+        return ('Claude Desktop', 'https://claude.ai/download', True)
     if app == 'codex_cli' or platform == 'linux':
         return ('Codex CLI', 'https://developers.openai.com/codex/cli/', True)
     return ('Codex', 'https://developers.openai.com/codex/app/', True)
@@ -150,13 +150,6 @@ class AIWizPage:
             if route == 'codex_cli':
                 self.check_cli()
             name, _url, supported = desktop_route(route)
-            if not supported:
-                self.detail_title.setText('Claude Desktop is not a Linux route')
-                self.detail_text.setText('Choose OpenAI / Codex to set up the supported local Codex CLI route on Linux. '
-                                         'A Claude website account alone does not connect to this computer.')
-                self.download.hide()
-                self.connect.hide()
-                return
             self.detail_title.setText('Let’s set up ' + name)
             self.detail_text.setText('1. If needed, get ' + name + ' from the official page below.\n'
                                      '2. Open it and sign in to your own account.\n'
@@ -165,7 +158,10 @@ class AIWizPage:
                                      'The connection status updates only after the assistant checks in. '
                                      'No AI account is assigned by CADWiz.' +
                                      (' ChatGPT and Codex are different apps; this route configures Codex.'
-                                      if route == 'chatgpt' else ''))
+                                      if route == 'chatgpt' else '') +
+                                     (' On Linux, use the official Claude Desktop Linux beta on its supported distribution. '
+                                      'A website login alone is not a local connection. Sandboxed FreeCAD builds require separate verification.'
+                                      if route == 'claude' and sys.platform.startswith('linux') else ''))
             if route == 'codex_cli':
                 self.detail_text.setText('1. Install Codex CLI using the official instructions below.\n'
                     '2. In your terminal, run codex login and approve sign-in yourself.\n'
