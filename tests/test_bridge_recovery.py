@@ -186,3 +186,23 @@ def test_corrupt_selection_never_becomes_implicit_edit_consent(tmp_path,value):
         assert not server.call('edit_object',{})['ok']
         assert not calls
     finally:b.stop()
+
+
+def test_restart_into_different_installation_requires_explicit_connect(tmp_path, monkeypatch):
+    old=Bridge(lambda *_: {'ok':True}, info_path=tmp_path/'bridges/old.json',
+               installation_id='apt').start()
+    old.documents=[{'name':'Part','file':'/test/project.FCStd','active':True}]
+    old.select_current()
+    old.stop()
+    calls=[]
+    other=Bridge(lambda tool,args: calls.append(tool) or {'ok':True},
+                 info_path=tmp_path/'bridges/other.json', installation_id='appimage').start()
+    other.documents=old.documents
+    monkeypatch.setattr(server,'_process_exited',lambda _:True)
+    try:
+        assert not server.call('inspect_document',{})['ok']
+        assert not server.call('edit_object',{})['ok']
+        assert not calls
+        other.select_current()
+        assert server.call('inspect_document',{})['ok']
+    finally:other.stop()

@@ -284,7 +284,7 @@ def main() -> int:
         if args.user_data and args.user_data.resolve() != data.resolve():
             raise ValueError('Requested user directory differs from the selected FreeCAD runtime.')
         if sys.platform != 'win32':
-            running = subprocess.run(['pgrep', '-ix', 'freecad'], capture_output=True)
+            running = subprocess.run(['pgrep', '-ix', 'freecad(-bin|-gui|cmd)?|freecad[.]AppImage'], capture_output=True)
             if running.returncode == 0:
                 raise ValueError('Save your work and quit FreeCAD completely before installation or rollback.')
             if running.returncode != 1:

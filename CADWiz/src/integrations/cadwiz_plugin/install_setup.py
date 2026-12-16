@@ -16,7 +16,7 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "1.1.4"
+VERSION = "1.1.5"
 
 
 def data_dir() -> Path:
@@ -52,13 +52,80 @@ def atomic_write(path: Path, text: str) -> None:
         Path(name).unlink(missing_ok=True)
 
 
-def record_runtime(addon: Path, python: Path, freecad_version: str) -> dict:
+def installation_context(freecad) -> dict:
+    image = os.environ.get("APPIMAGE")
+    route = ("flatpak" if os.environ.get("FLATPAK_ID") or Path("/.flatpak-info").exists()
+             else "appimage" if image else "native")
+    return {"route": route,
+            "installation": str(Path(image or freecad.getHomePath()).resolve()),
+            "profile": str(Path(freecad.getUserAppDataDir()).resolve()),
+            "addon": str(Path(__file__).resolve().parents[3])}
+
+
+def runtime_identity(info: dict) -> str:
+    # AppImage mount paths change on every launch; the actual image and profile
+    # identify the installation, not the temporary mount or the helper Python.
+    fields = [info.get("route", "native"), info.get("installation") or info.get("python", ""),
+              info.get("profile", ""), info["addon"]]
+    return hashlib.sha256(json.dumps(fields).encode()).hexdigest()[:24]
+
+
+def _same_installation(old: dict, new: dict) -> bool:
+    if "installation_id" in old:
+        return old["installation_id"] == new["installation_id"]
+    # Legacy runtime.json: upgrade only the previously selected paths.
+    return old.get("addon") == new["addon"] and old.get("python") == new["python"]
+
+
+def _save_runtime_unlocked(info: dict, *, explicit: bool) -> bool:
+    root = data_dir()
+    selected = root / "runtime.json"
+    atomic_write(root / "runtimes" / (info["installation_id"] + ".json"),
+                 json.dumps(info, indent=2))
+    if selected.exists() and not explicit:
+        old = json.loads(selected.read_text(encoding="utf-8"))
+        if not _same_installation(old, info):
+            return False
+    atomic_write(selected, json.dumps(info, indent=2))
+    return True
+
+
+def _save_runtime(info: dict, *, explicit: bool) -> bool:
+    from .offline_launcher import helper_lock
+    root = data_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    with helper_lock(root / "runtime.lock"):
+        return _save_runtime_unlocked(info, explicit=explicit)
+
+
+def record_runtime(addon: Path, python: Path, freecad_version: str, *,
+                   profile: Path | None = None, route: str = "native",
+                   installation: Path | None = None, select: bool = True) -> dict:
     addon, python = addon.resolve(), python.resolve()
     if not python.is_file() or not (addon / "src/integrations/cadwiz_plugin/server.py").is_file():
         raise ValueError("CW-SETUP-RUNTIME: FreeCAD's Python or CADWiz connector was not found. Open FreeCAD again.")
-    info = {"version": VERSION, "python": str(python), "addon": str(addon), "freecad_version": freecad_version}
-    atomic_write(data_dir() / "runtime.json", json.dumps(info, indent=2))
+    if tuple(map(int, freecad_version.split(".")[:2])) < (1, 1):
+        raise ValueError("CW-SETUP-FREECAD: FreeCAD 1.1 or newer is required.")
+    info = {"version": VERSION, "python": str(python), "addon": str(addon),
+            "freecad_version": freecad_version, "route": route,
+            "installation": str(installation.resolve()) if installation else str(python),
+            "profile": str(profile.resolve()) if profile else ""}
+    info["installation_id"] = runtime_identity(info)
+    _save_runtime(info, explicit=select)
     return info
+
+
+def is_selected(info: dict) -> bool:
+    try:
+        return _same_installation(json.loads((data_dir() / "runtime.json").read_text()), info)
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def select_runtime(info: dict) -> None:
+    if not Path(info["python"]).is_file() or not Path(info["addon"]).is_dir():
+        raise ValueError("CW-SETUP-RUNTIME: The verified runtime is no longer available.")
+    _save_runtime(info, explicit=True)
 
 
 def runtime() -> dict:
@@ -156,6 +223,27 @@ def connect(info: dict, path: Path | None = None) -> Path:
     return target
 
 
+def connect_selected(info: dict) -> Path:
+    """Serialize explicit selection and Codex config changes against startup repair."""
+    from .offline_launcher import helper_lock
+    root = data_dir()
+    selected = root / "runtime.json"
+    if not Path(info["python"]).is_file() or not Path(info["addon"]).is_dir():
+        raise ValueError("CW-SETUP-RUNTIME: The verified runtime is no longer available.")
+    root.mkdir(parents=True, exist_ok=True)
+    with helper_lock(root / "runtime.lock"):
+        before = selected.read_text(encoding="utf-8") if selected.exists() else None
+        _save_runtime_unlocked(info, explicit=True)
+        try:
+            return connect(info)
+        except Exception:
+            if before is None:
+                selected.unlink(missing_ok=True)
+            else:
+                atomic_write(selected, before)
+            raise
+
+
 def disconnect() -> None:
     receipt_path = data_dir() / "codex-undo.json"
     receipt = json.loads(receipt_path.read_text())
@@ -194,6 +282,17 @@ def check(info: dict) -> dict:
 
 
 def repair_owned(info: dict, pause=time.sleep) -> dict:
+    if "installation_id" not in info:
+        return _repair_owned(info, pause)
+    from .offline_launcher import helper_lock
+    with helper_lock(data_dir() / "runtime.lock"):
+        if not is_selected(info):
+            return {"code": "CW-SETUP-OTHER-INSTALL", "message":
+                    "Another FreeCAD installation is selected for AI. To switch, use Connect in this FreeCAD window."}
+        return _repair_owned(info, pause)
+
+
+def _repair_owned(info: dict, pause=time.sleep) -> dict:
     """Repair only an entry this setup previously owned, after two observations.
 
     A missing heartbeat never triggers a write. A changed third-party entry is

@@ -23,7 +23,7 @@ else:
     from installation import candidate_kind, linked, versioned_identity, workbench_roots
 
 
-def inspect(user_data: Path | None = None, *, include_paths: bool = False, runtime: dict | None = None) -> dict[str, Any]:
+def inspect(user_data: Path | None = None, *, include_paths: bool = False, runtime: dict | None = None, inventory: bool = True) -> dict[str, Any]:
     roots = [user_data / "Mod"] if user_data else candidate_mod_dirs()
     installs = []
     issues = []
@@ -118,13 +118,31 @@ def inspect(user_data: Path | None = None, *, include_paths: bool = False, runti
     result['rollback_records'] = len(manifests)
     result['runtime'] = runtime or {'workbench_registered': 'NOT VERIFIED', 'panel_open': 'NOT VERIFIED',
                                    'freecad_version': 'NOT VERIFIED', 'assistant_connected': 'NOT VERIFIED'}
+    if inventory and sys.platform.startswith("linux"):
+        if __package__:
+            from .linux_discovery import discover
+            from . import install_setup
+        else:
+            from linux_discovery import discover
+            import install_setup
+        result["freecad_candidates"] = discover(include_paths=include_paths)
+        selected = None
+        try:
+            selected = install_setup.runtime()
+        except ValueError:
+            pass
+        if selected:
+            result["selected_connection"] = (selected if include_paths else
+                {key: selected.get(key) for key in ("route", "freecad_version", "version")})
+        else:
+            result["selected_connection"] = "No usable selected runtime"
     if include_paths and user_data:
         result['checked_user_data'] = str(user_data)
     return result
 
 
 def reconciliation_warning(user_data: Path) -> str:
-    result = inspect(user_data)
+    result = inspect(user_data, inventory=False)
     if (len(result["installations"]) > 1 or result["loadable_backups"]
             or any(item["problems"] for item in result["installations"])
             or any("manual review" in issue for issue in result["issues"])):
@@ -144,6 +162,9 @@ def candidate_mod_dirs() -> list[Path]:
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share")) / "FreeCAD"
     candidates = [base / "Mod", *sorted(base.glob("v*/Mod"))]
+    if sys.platform.startswith("linux"):
+        flatpak = home / ".var/app/org.freecad.FreeCAD/data/FreeCAD"
+        candidates += [flatpak / "Mod", *sorted(flatpak.glob("v*/Mod"))]
     if sys.platform == "darwin":
         candidates.append(home / "Library/Preferences/FreeCAD/Mod")
     return list(dict.fromkeys(candidates))

@@ -52,7 +52,9 @@ def app_of(client: str) -> str:
 
 class Bridge:
     def __init__(self, call: Callable[[str, dict], dict], *, run_on_gui: Callable[[Callable[[], None]], None] | None = None,
-                 port: int = 0, info_path: Path | None = None) -> None:
+                 port: int = 0, info_path: Path | None = None, installation_id: str = "", route: str = "") -> None:
+        self.installation_id = installation_id
+        self.route = route
         self._call = call
         self._jobs: "queue.Queue[tuple[str, dict, dict, threading.Event]]" = queue.Queue()
         self._run_on_gui = run_on_gui
@@ -107,6 +109,8 @@ class Bridge:
                              "started_utc": bridge.identity["started_utc"],
                              "instance_id": bridge.identity["instance_id"],
                              "documents": bridge.documents}
+                    if bridge.installation_id:
+                        reply["installation_id"] = bridge.installation_id
                 else:
                     tool = str(body.get("tool", ""))
                     reply = bridge.submit(tool, dict(body.get("arguments") or {}))
@@ -131,6 +135,8 @@ class Bridge:
         self.identity = {"port": self.port, "token": self.token, "pid": os.getpid(),
                          "instance_id": secrets.token_hex(16),
                          "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        if self.installation_id:
+            self.identity.update(installation_id=self.installation_id, route=self.route)
         from integrations.cadwiz_plugin.install_setup import atomic_write
         atomic_write(self.info_path, json.dumps(self.identity))
         if os.name != 'nt':
@@ -145,6 +151,8 @@ class Bridge:
         if provider:
             self.documents = provider()
         identity = {key: self.identity[key] for key in ("pid", "started_utc", "instance_id")}
+        if self.installation_id:
+            identity["installation_id"] = self.installation_id
         active = next((d for d in self.documents if d.get("active")), None)
         if active:
             identity["document"] = active
@@ -283,7 +291,10 @@ def start_in_freecad() -> Bridge | None:
             raise ControlError('CANCELLED', denied['say_to_founder'] + ' The active worker was stopped; no edit was replayed.')
 
     session = PluginSession(app=FreeCAD, gui=FreeCADGui, pump=pump)
-    bridge = Bridge(session.call, run_on_gui=lambda fn: fn())
+    from integrations.cadwiz_plugin.install_setup import installation_context, runtime_identity
+    context = installation_context(FreeCAD)
+    bridge = Bridge(session.call, run_on_gui=lambda fn: fn(),
+                    installation_id=runtime_identity(context), route=context["route"])
     def documents():
         active = FreeCAD.ActiveDocument
         return [{"name": d.Name, "file": str(d.FileName or ""),

@@ -3,46 +3,84 @@
 from __future__ import annotations
 import threading
 import os
+import sys
+import shutil
 import subprocess
 from pathlib import Path
 from . import install_setup
 
 status = {"code": "CW-SETUP-CHECKING", "message": "Checking the local connection setup…"}
 installation_warning = ""
+current_runtime = None
+
+
+def runtime_candidates(home: Path, route: str) -> list[Path]:
+    if route == "appimage":
+        # The connector is independent of FreeCAD. Never save a temporary
+        # AppImage mount as an assistant executable.
+        paths = [Path("/usr/bin/python3.11"), Path("/usr/local/bin/python3.11")]
+        found = shutil.which("python3.11")
+        if found:
+            paths.append(Path(found))
+        return list(dict.fromkeys(p.resolve() for p in paths
+                                  if not str(p.resolve()).startswith("/tmp/.mount_")))
+    paths = [home / "bin/python.exe", home / "bin/python", home / "Resources/bin/python",
+             home / "Contents/Resources/bin/python", home / "bin/python3"]
+    if sys.platform.startswith("linux"):
+        paths += [Path("/usr/bin/python3.11"), Path("/usr/bin/python3")]
+    return list(dict.fromkeys(p.resolve() for p in paths))
 
 
 def start(freecad) -> None:
     version = ".".join(str(x) for x in freecad.Version()[:3])
     home = Path(freecad.getHomePath())
-    candidates = [home / "bin/python.exe", home / "bin/python", home / "Resources/bin/python",
-                  home / "Contents/Resources/bin/python"]
-    python = next((p for p in candidates if p.is_file()), None)
     addon = Path(__file__).resolve().parents[3]
     user_data = Path(freecad.getUserAppDataDir())
+    context = install_setup.installation_context(freecad)
+    route = context["route"]
 
     def worker():
-        global status, installation_warning
-        # Read-only, even if no assistant is installed; never move a live add-on.
+        global status, installation_warning, current_runtime
+        current_runtime = None
         try:
             from .doctor import reconciliation_warning
             installation_warning = reconciliation_warning(user_data)
         except Exception:
             installation_warning = "Installation check unavailable; use Check Installation."
         try:
-            if python is None:
-                raise ValueError("CW-SETUP-PYTHON: FreeCAD's Python was not found. Use the advanced installer.")
-            info = install_setup.record_runtime(addon, python, version)
-            status = install_setup.repair_owned(info)
-            # Startup diagnosis must not move another install without a repair
-            # action. Doctor exposes duplicate candidates while preserving them.
-            # Hash validation/extraction can take longer than the fast settings check.
-            # It is wholly offline and never blocks FreeCAD's window.
+            if tuple(map(int, version.split(".")[:2])) < (1, 1):
+                raise ValueError("CW-SETUP-FREECAD: FreeCAD 1.1 or newer is required.")
+            if route == "flatpak":
+                raise ValueError("CW-SETUP-FLATPAK: Flatpak AI transport is not yet qualified. "
+                                 "Use a supported host FreeCAD installation. No sandbox permissions were changed.")
+            # Do not publish an unverified interpreter or change assistant settings
+            # until the offline dependency check succeeds.
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            checked = subprocess.run([str(python), str(addon / "src/integrations/cadwiz_plugin/offline_launcher.py"), "--check"],
-                                     capture_output=True, text=True, timeout=60,
-                                     creationflags=flags, env=dict(os.environ))
-            if checked.returncode:
-                raise ValueError(checked.stderr.strip() or "CW-SETUP-HELPER: The offline helper could not start. Reinstall CADWiz.")
+            launcher = addon / "src/integrations/cadwiz_plugin/offline_launcher.py"
+            env = dict(os.environ)
+            if route == "appimage":
+                for key in ("APPIMAGE", "APPDIR", "PYTHONHOME", "PYTHONPATH", "LD_LIBRARY_PATH"):
+                    env.pop(key, None)
+            errors = []
+            for python in runtime_candidates(home, route):
+                if not python.is_file():
+                    continue
+                try:
+                    checked = subprocess.run([str(python), str(launcher), "--check"],
+                                             capture_output=True, text=True, timeout=60,
+                                             creationflags=flags, env=env)
+                    if checked.returncode == 0:
+                        break
+                    errors.append(checked.stderr.strip())
+                except (OSError, subprocess.TimeoutExpired) as error:
+                    errors.append(str(error))
+            else:
+                raise ValueError("CW-SETUP-PYTHON: No verified host-compatible offline helper. "
+                                 + next((e for e in errors if e), "Use the advanced installer."))
+            info = install_setup.record_runtime(addon, python, version, profile=user_data,
+                route=route, installation=Path(context["installation"]), select=False)
+            current_runtime = info
+            status = install_setup.repair_owned(info)
         except Exception as error:
             status = {"code": "CW-SETUP-CHECK", "message": str(error)}
     threading.Thread(target=worker, name="cadwiz-local-check", daemon=True).start()

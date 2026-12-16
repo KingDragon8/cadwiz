@@ -1217,6 +1217,11 @@ class SetupPage:
         for item in result["installations"]:
             lines.append(f"{item['directory']} — {item['version']} — {item['method']}")
             lines.extend(item["problems"])
+        if "freecad_candidates" in result:
+            lines.append("FreeCAD installation candidates (not compatibility verified):")
+            lines.append(json.dumps(result["freecad_candidates"], indent=2))
+            lines.append("Selected AI runtime:")
+            lines.append(json.dumps(result["selected_connection"], indent=2))
         lines.append(f"Rollback records: {result['rollback_records']}")
         lines.append(result["next_action"])
         self.report_result.setText("\n".join(lines))
