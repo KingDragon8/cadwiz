@@ -7,7 +7,7 @@ touched / his files are read-only to the master" with:
 
     The master may edit the founder's open document and files, but never without
     first saving the prior state as a version. Before the first change in a
-    session a full backup is written BESIDE the file (CoolOff_AI1.v1.FCStd) and
+    session a full backup is written in the per-model CADWiz History folder and
     recorded as version 1; every later change is a new version, restorable by
     voice or tap. A founder file is never deleted.
 
@@ -68,7 +68,7 @@ def same_file(first: str | Path, second: str | Path) -> bool:
 @dataclass(slots=True)
 class AdoptedVersion:
     version: int
-    file: str                      # the version file beside the founder's file
+    file: str                      # the path to the complete saved copy
     sha256: str
     diff: str
     note: str = ""
@@ -85,7 +85,7 @@ class AdoptedVersion:
 
 class AdoptedStore:
     """Versions of one adopted file. Records live in the project; the version
-    FILES live beside the founder's file, so he finds them where his work is."""
+    files are grouped by model; explicitly saved milestones live beside the model."""
 
     def __init__(self, record_folder: str | Path, founder_file: str | Path, *, read_only: bool = False) -> None:
         self.folder = Path(record_folder)
@@ -126,7 +126,8 @@ class AdoptedStore:
     def _check_record_owner(self, record: dict[str, Any]) -> None:
         saved = str(record.get("file") or "")
         match = _VERSION_RE.search(Path(saved).name)
-        if not match or not same_file(saved, version_path(self.founder_file, int(match.group(1)))):
+        legacy = version_path(self.founder_file, int(match.group(1))) if match else None
+        if legacy is None or not (same_file(saved, legacy) or same_file(saved, self._checkpoint_folder() / legacy.name)):
             raise PermissionError("Version history contains another file's versions; nothing was changed.")
 
     # ---- records ----------------------------------------------------------
@@ -164,16 +165,23 @@ class AdoptedStore:
         self._record_path(record.version).write_text(json.dumps(asdict(record), indent=2, default=str), encoding="utf-8")
         return record
 
-    def next_version_file(self) -> Path:
+    def _checkpoint_folder(self) -> Path:
+        return self.founder_file.parent / "CADWiz History" / self.founder_file.name
+
+    def next_version_file(self, *, milestone: bool = False) -> Path:
         """The file the next version will be written to. Never an existing file."""
         if self.read_only:
             raise PermissionError("This version-history view is read-only.")
         n = self.latest() + 1
-        candidate = version_path(self.founder_file, n)
-        while candidate.exists():                 # a version file from an earlier history: never overwritten
+        folder = self._checkpoint_folder()
+        if not milestone:
+            folder.mkdir(parents=True, exist_ok=True)
+        while True:
+            main = version_path(self.founder_file, n)
+            checkpoint = folder / main.name
+            if not main.exists() and not checkpoint.exists():
+                return main if milestone else checkpoint
             n += 1
-            candidate = version_path(self.founder_file, n)
-        return candidate
 
     # ---- the rule: back up before the first change ------------------------
     @property
@@ -181,11 +189,11 @@ class AdoptedStore:
         return self._session_backed_up
 
     def backup(self, snapshot_to: Any, *, note: str = "", measurements: dict[str, Any] | None = None, render: str = "",
-               broken: list[str] | None = None) -> AdoptedVersion:
+               broken: list[str] | None = None, milestone: bool = False) -> AdoptedVersion:
         """Save the prior state as a version. `snapshot_to(dest_path)` writes the
         current state of the open document (in memory, unsaved changes included)
         to `dest_path`; for a file nobody has open it is a plain copy."""
-        target = self.next_version_file()
+        target = self.next_version_file(milestone=milestone)
         snapshot_to(str(target))
         if not target.exists():
             raise RuntimeError(f"the backup was not written: {target}")

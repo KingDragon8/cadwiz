@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import stat
@@ -115,10 +116,15 @@ def owned_addon(path, installation_id=None):
     if installation_id is not None:
         return False
     # Recognize the actual legacy public add-on without executing its startup.
-    for candidate in (path, path / 'CADWiz'):
+    for candidate in (path, path / 'CADWiz',
+                      *(child / 'CADWiz' for child in path.iterdir()
+                        if child.is_dir() and not linked(child))):
         init = candidate / 'InitGui.py'
-        if (not linked(candidate) and init.is_file() and
+        if (not linked(candidate) and init.is_file() and not linked(init) and
                 (candidate / 'src/integrations/cadwiz_plugin/addon.py').is_file() and
+                not any(linked(candidate / part) for part in
+                        ('src', 'src/integrations', 'src/integrations/cadwiz_plugin',
+                         'src/integrations/cadwiz_plugin/addon.py')) and
                 'integrations.cadwiz_plugin.addon' in init.read_text(encoding='utf8', errors='replace')):
             return True
     return False
@@ -220,10 +226,25 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
         raise SetupError('Package, data and destination folders must be separate. Nothing installed.')
     if target.exists() and not owned_addon(target):
         raise SetupError('A different or unrecognized CADWiz folder exists. It was preserved. Use Addon Manager or get help.')
-    if mod.exists():
-        for other in mod.iterdir():
-            if other != target and owned_addon(other):
-                raise SetupError('Another CADWiz installation exists under ' + other.name + '. It was preserved; resolve the duplicate before installing.')
+    def duplicates():
+        result = {}
+        if mod.exists():
+            for other in mod.iterdir():
+                if other == target or (not linked(other) and other.exists() and target.exists() and other.samefile(target)):
+                    continue
+                name = other.name.casefold()
+                recognized = name == 'cadwiz' or re.fullmatch(
+                    r'cadwiz-(?:release-)?\d+\.\d+\.\d+(?:[-.][a-z0-9]+)*', name)
+                if recognized:
+                    if not owned_addon(other):
+                        raise SetupError('An unverified CADWiz folder was preserved: ' + other.name)
+                    result[other] = source_hashes(other)
+                elif owned_addon(other):
+                    raise SetupError('Another CADWiz installation exists under ' + other.name +
+                                     '. It was preserved; resolve the duplicate before installing.')
+        return result
+
+    duplicate_hashes = duplicates()
     record_path = data / 'install.json'
     try:
         old = json.loads(record_path.read_text(encoding='utf-8-sig')) if record_path.is_file() else {}
@@ -284,6 +305,7 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
     transaction = backup_root / installation_id
     transaction.mkdir()
     changed_files = []; earlier = None; installed = False; undo_commit = None
+    moved_duplicates = []
     try:
         shutil.copytree(source, addon_stage, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.pyo'))
         if source_hashes(addon_stage) != original:
@@ -295,6 +317,20 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
         if running():
             raise SetupError('FreeCAD opened during setup. Close it and retry; the prior installation was preserved.')
         mod.mkdir(parents=True, exist_ok=True)
+        if duplicates() != duplicate_hashes:
+            raise SetupError('CADWiz duplicate folders changed during setup; nothing replaced.')
+        duplicate_records = []
+        for index, (old, digest) in enumerate(duplicate_hashes.items()):
+            saved = transaction / ('duplicate-' + str(index))
+            duplicate_records.append({'original': str(old), 'backup': str(saved), 'hashes': digest})
+        if duplicate_records:
+            write_json(transaction / 'duplicates.json', duplicate_records)
+        for record in duplicate_records:
+            old, saved = Path(record['original']), Path(record['backup'])
+            old.rename(saved)
+            moved_duplicates.append((old, saved))
+            if source_hashes(saved) != record['hashes']:
+                raise SetupError('Duplicate backup verification failed.')
         if target.exists():
             if not owned_addon(target):
                 raise SetupError('The destination changed during setup. Nothing replaced.')
@@ -324,6 +360,7 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
                    'addon': str(target), 'mod_dir': str(mod), 'python': sys.executable,
                    'freecad_version': info['version'], 'source_hashes': original,
                    'backup': str(earlier) if earlier else None,
+                   'duplicate_recovery_manifest': str(transaction / 'duplicates.json') if duplicate_records else None,
                    'recovery_backup': str(transaction) if recovered else None,
                    'recovered_setup_files': [str(path) for path in recovered],
                    'managed_files': {str(data / name): sha(data / name) for name, src in manager},
@@ -350,6 +387,9 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
             target.rename(transaction / 'failed-new-addon')
         if earlier and earlier.exists() and not target.exists():
             earlier.rename(target)
+        for old, saved in reversed(moved_duplicates):
+            if not old.exists():
+                saved.rename(old)
         if commit_error is not None:
             raise SetupError('Installation files were rolled back, but the Windows Apps entry needs support. '
                              'Recovery copies were kept.') from error

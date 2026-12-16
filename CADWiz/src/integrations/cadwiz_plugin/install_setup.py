@@ -16,7 +16,7 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.1.4"
 
 
 def data_dir() -> Path:
@@ -26,7 +26,9 @@ def data_dir() -> Path:
         return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "CADWiz"
     if sys.platform == "darwin":
         return Path.home() / "Library/Application Support/CADWiz"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "CADWiz"
+    xdg = os.environ.get("XDG_DATA_HOME", "")
+    base = Path(xdg) if xdg and Path(xdg).is_absolute() else Path.home() / ".local/share"
+    return base / "CADWiz"
 
 
 def config_path() -> Path:
@@ -66,7 +68,9 @@ def runtime() -> dict:
             raise ValueError()
         return info
     except (OSError, ValueError, KeyError):
-        raise ValueError("CW-SETUP-RUNTIME: Open FreeCAD once, then try connecting again.") from None
+        raise ValueError("CW-SETUP-RUNTIME: CADWiz has no usable FreeCAD connection runtime in this user's data folder. "
+                         "Keep FreeCAD open and check CADWiz AI Wiz Setup diagnostics. "
+                         "A sandboxed FreeCAD installation may need a host-accessible runtime.") from None
 
 
 def server_values(info: dict) -> dict:
@@ -262,6 +266,10 @@ def undo_duplicates() -> None:
 def claude_config_paths() -> list[Path]:
     if sys.platform == "darwin":
         return [Path.home() / "Library/Application Support/Claude/claude_desktop_config.json"]
+    if sys.platform.startswith("linux"):
+        xdg = os.environ.get("XDG_CONFIG_HOME", "")
+        base = Path(xdg) if xdg and Path(xdg).is_absolute() else Path.home() / ".config"
+        return [base / "Claude/claude_desktop_config.json"]
     roaming = Path(os.environ.get("APPDATA", Path.home() / "AppData/Roaming"))
     local = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
     paths = [roaming / "Claude/claude_desktop_config.json"]

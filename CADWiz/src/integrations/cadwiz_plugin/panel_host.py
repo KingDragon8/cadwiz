@@ -1,26 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Copyright (C) 2026 Steve Gregerson / WizLabs
-"""Where the CADWiz panel lives in FreeCAD's window (ORDER-2026-10-18-01).
+"""CADWiz owns only its dock; explicit user workspace choices take precedence.
 
-Founder ruling 2026-10-18: CADWiz must not disappear when he switches workbench.
-The panel is a FreeCAD-wide dock, like the Report view: created when FreeCAD
-starts (`ai_freecad_workbench.bootstrap`), docked on the right, and never hidden
-by a workbench switch. This module keeps it that way and adds:
-
-  * collapse to a slim strip (the Wiz, the connection light, Show Claude), and
-    open again with one click;
-  * the Sketcher's edit mode collapses it automatically; leaving the sketch
-    restores it (unless he opened it himself in between);
-  * a CADWiz button on its own toolbar, in every workbench, to bring it back;
-    FreeCAD's View > Panels lists it too (FreeCAD lists every dock it holds);
-  * Pop out / Dock back for a second monitor: the window remembers which
-    monitor and what size, and comes back onto the main screen if that monitor
-    is not there;
-  * its size and position, remembered between sessions (panel.json beside the
-    plug-in's other files);
-  * FreeCAD's Tasks panel moved to the left, as a tab beside Model, so CADWiz
-    is the only thing on the right (ORDER-2026-10-19-01). Done once; if he
-    drags Tasks back himself, CADWiz leaves it where he put it.
+Visibility, collapse, dock area, width and floating geometry survive sessions.
+Sketch and workbench transitions never reopen or rearrange the user's workspace.
 """
 from __future__ import annotations
 
@@ -92,12 +75,13 @@ class PanelHost:
         self._save_timer.setSingleShot(True)
         self._save_timer.setInterval(600)
         self._save_timer.timeout.connect(self.remember)
+        dock.dockLocationChanged.connect(lambda _area: self._save_timer.start())
         self._filter = self._make_filter()
         dock.installEventFilter(self._filter)
         self._sketch = self.QtCore.QTimer(panel.content)
         self._sketch.setInterval(500)
         self._sketch.timeout.connect(self._watch_sketcher)
-        self._sketch.start()
+        # Kept for lifecycle compatibility; sketch transitions no longer own layout.
         self._viewport_guard = self.QtCore.QTimer(self.dock)
         self._viewport_guard.setSingleShot(True)
         self._viewport_guard.setInterval(150)
@@ -108,60 +92,40 @@ class PanelHost:
         with contextlib.suppress(Exception):
             self.window.workbenchActivated.connect(self._workbench_changed)
         self.QtCore.QTimer.singleShot(0, self.restore)
-        self.QtCore.QTimer.singleShot(TASKS_MOVE_DELAY_MS, self.move_tasks_left)
+        app = self.QtWidgets.QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self.remember)
 
     # ---- Tasks beside Model, CADWiz alone on the right ----------------------------------------
     def move_tasks_left(self) -> bool:
-        """Put FreeCAD's Tasks panel on the left as a tab beside Model, at every start.
-
-        It used to be done once and then left alone; by 2026-10-20 Tasks had ended
-        up squeezed into a strip under the property view, and the founder had asked
-        "several times" for it beside Model (ORDER-2026-10-20-01). Now: whenever
-        Tasks is not already a tab beside Model, it is put there. Returns True when
-        Tasks is on the left afterwards."""
-        if not getattr(self, 'active', True):
-            return False
-        window, Qt = self.window, self.QtCore.Qt
-        if window is None:
-            return False
-        QDockWidget = self.QtWidgets.QDockWidget
-        tasks = _find_dock(window, QDockWidget, TASKS_DOCK)
-        if tasks is None:
-            return False
-        model = _find_dock(window, QDockWidget, MODEL_DOCK)
-        with contextlib.suppress(Exception):
-            if model is not None and tasks in window.tabifiedDockWidgets(model):
-                return True                          # already a tab beside Model: nothing to do
-        try:
-            if tasks.isFloating():
-                tasks.setFloating(False)
-            if window.dockWidgetArea(tasks) != Qt.LeftDockWidgetArea:
-                window.addDockWidget(Qt.LeftDockWidgetArea, tasks)
-            if model is not None and model is not tasks and window.dockWidgetArea(model) == Qt.LeftDockWidgetArea:
-                window.tabifyDockWidget(model, tasks)
-                model.raise_()                       # Model in front; a task (a sketch) brings Tasks forward itself
-        except Exception:  # noqa: BLE001 - FreeCAD's own layout is never worth a crash
-            return False
-        moved = window.dockWidgetArea(tasks) == Qt.LeftDockWidgetArea
-        if moved:
-            self.settings[TASKS_MOVED_KEY] = True
-            self._save_timer.start()
-        return moved
+        """Compatibility entry point: native dock placement belongs to FreeCAD."""
+        return False
 
     # ---- remembered size and place -----------------------------------------------------------
     def restore(self) -> None:
         if not getattr(self, 'active', True):
             return False
+        area = self.settings.get("dock_area")
+        if area in (1, 2, 4, 8):
+            self.window.addDockWidget(self.QtCore.Qt.DockWidgetArea(area), self.dock)
         if self.settings.get("floating"):
             self.pop_out()
         elif self.width_before:
             self._resize_docked(self.width_before)
         if self.settings.get("collapsed"):
-            self.collapse()
+            self.collapse(remember_width=False)
+        self.dock.setVisible(bool(self.settings.get("visible", True)))
         self._viewport_guard.start()
 
     def remember(self) -> None:
         dock = self.dock
+        # isVisible is false for inactive tabs and minimized/hidden parents too.
+        # isHidden tracks the dock's own explicit hide/close choice.
+        self.settings["visible"] = not dock.isHidden()
+        area = self.window.dockWidgetArea(dock)
+        area_value = int(getattr(area, "value", area))
+        if area_value in (1, 2, 4, 8):
+            self.settings["dock_area"] = area_value
         self.settings["floating"] = bool(dock.isFloating())
         self.settings["collapsed"] = bool(self.collapsed and not self.auto_collapsed)
         if dock.isFloating() and not self.collapsed:
@@ -182,6 +146,8 @@ class PanelHost:
 
         class Filter(QtCore.QObject):  # type: ignore[misc]
             def eventFilter(self, _obj: Any, event: Any) -> bool:  # noqa: N802
+                if _obj is host.dock and event.type() in (QtCore.QEvent.Show, QtCore.QEvent.Hide, QtCore.QEvent.Close):
+                    host._save_timer.start()
                 if event.type() in (QtCore.QEvent.Move, QtCore.QEvent.Resize):
                     host._save_timer.start()
                     if event.type() == QtCore.QEvent.Resize and hasattr(host, "_viewport_guard"):
@@ -260,6 +226,11 @@ class PanelHost:
     def pop_out(self) -> None:
         if self.collapsed:
             self.expand()
+        if not self.dock.isFloating():
+            area = self.window.dockWidgetArea(self.dock)
+            area_value = int(getattr(area, "value", area))
+            if area_value in (1, 2, 4, 8):
+                self.settings["dock_area"] = area_value
         self.dock.setFloating(True)
         screens = [(s.name(), _rect(s.availableGeometry())) for s in self.QtGui.QGuiApplication.screens()]
         primary = _rect(self.QtGui.QGuiApplication.primaryScreen().availableGeometry())
@@ -273,7 +244,10 @@ class PanelHost:
 
     def dock_back(self) -> None:
         self.dock.setFloating(False)
-        self.window.addDockWidget(self.QtCore.Qt.RightDockWidgetArea, self.dock)
+        area = self.settings.get("dock_area", 2)
+        if area not in (1, 2, 4, 8):
+            area = 2
+        self.window.addDockWidget(self.QtCore.Qt.DockWidgetArea(area), self.dock)
         self.panel.pop_button.setText("Pop out")
         if self.width_before and not self.collapsed:
             self._resize_docked(self.width_before)
@@ -305,11 +279,12 @@ class PanelHost:
             self._viewport_guard.start()
 
     # ---- collapse to the strip ---------------------------------------------------------------
-    def collapse(self, auto: bool = False) -> None:
+    def collapse(self, auto: bool = False, remember_width: bool = True) -> None:
         if self.collapsed:
             return
-        if not self.dock.isFloating() and self.dock.width() > STRIP_WIDTH + 20:
+        if remember_width and not self.dock.isFloating() and self.dock.width() > STRIP_WIDTH + 20:
             self.width_before = int(self.dock.width())
+            self.settings["docked_width"] = self.width_before
         self.collapsed, self.auto_collapsed = True, auto
         getattr(self.panel, "full_scroll", self.panel.full).setMinimumWidth(0)
         self.panel.show_collapsed(True)
@@ -358,19 +333,8 @@ class PanelHost:
                 self.window.resize(self.window.width(), height)
 
     def _watch_sketcher(self) -> None:
-        """Editing a sketch: CADWiz steps aside to its strip, and comes back after."""
-        if not getattr(self, 'active', True):
-            return False
-        from integrations.cadwiz_plugin.view_link import sketch_in_edit
-
-        gui = None
-        with contextlib.suppress(Exception):
-            gui = import_module("FreeCADGui")
-        editing = bool(gui is not None and sketch_in_edit(gui))
-        if editing and not self.collapsed:
-            self.collapse(auto=True)
-        elif not editing and self.collapsed and self.auto_collapsed:
-            self.expand()
+        """Sketch mode never changes an explicit visibility/collapse choice."""
+        return
 
     # ---- the toolbar button, in every workbench ---------------------------------------------------
     def _ensure_toolbar(self) -> Any:
@@ -404,12 +368,8 @@ class PanelHost:
         self.dock.raise_()
 
     def _workbench_changed(self, _name: Any = None) -> None:
-        """A workbench switch never hides CADWiz or its button."""
-        if not getattr(self, 'active', True):
-            return False
-        with contextlib.suppress(Exception):
-            if self.toolbar is not None and not self.toolbar.isVisible():
-                self.toolbar.show()
+        """FreeCAD owns workbench toolbar visibility and layout."""
+        return
 
 
 def _find_dock(window: Any, cls: Any, name: str) -> Any:

@@ -765,8 +765,8 @@ class PluginSession:
                     "note_for_claude": "Every version is a complete saved copy. A version with 'broken' objects can still be restored; "
                                        "restoring adds a new version and never deletes a newer one."}
         if action == "save":
-            executor._ensure_backup() if not store.backed_up_this_session else store.backup(
-                lambda dest: self._snapshot(target.Name, self._file_of(target), dest), note=note or "saved on request")
+            store.backup(lambda dest: self._snapshot(target.Name, self._file_of(target), dest),
+                         note=note or "saved on request", milestone=True)
             current = store.current()
             return {"version": current.version if current else 0, "file": current.file if current else ""}
         if action == "restore":

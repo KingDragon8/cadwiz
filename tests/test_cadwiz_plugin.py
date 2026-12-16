@@ -28,7 +28,7 @@ class _Store:
         self.versions = []
         self.backed_up_this_session = False
 
-    def backup(self, snapshot, note=""):
+    def backup(self, snapshot, note="", *, milestone=False):
         self.backed_up_this_session = True
         self.versions.append(SimpleNamespace(version=len(self.versions) + 1, kind="backup", diff="backup", file="v.FCStd", utc="", sha256="a", measurements={}))
         return self.versions[-1]

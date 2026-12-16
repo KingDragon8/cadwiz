@@ -8,6 +8,7 @@ from pathlib import Path
 from . import install_setup
 
 status = {"code": "CW-SETUP-CHECKING", "message": "Checking the local connection setup…"}
+installation_warning = ""
 
 
 def start(freecad) -> None:
@@ -17,9 +18,16 @@ def start(freecad) -> None:
                   home / "Contents/Resources/bin/python"]
     python = next((p for p in candidates if p.is_file()), None)
     addon = Path(__file__).resolve().parents[3]
+    user_data = Path(freecad.getUserAppDataDir())
 
     def worker():
-        global status
+        global status, installation_warning
+        # Read-only, even if no assistant is installed; never move a live add-on.
+        try:
+            from .doctor import reconciliation_warning
+            installation_warning = reconciliation_warning(user_data)
+        except Exception:
+            installation_warning = "Installation check unavailable; use Check Installation."
         try:
             if python is None:
                 raise ValueError("CW-SETUP-PYTHON: FreeCAD's Python was not found. Use the advanced installer.")

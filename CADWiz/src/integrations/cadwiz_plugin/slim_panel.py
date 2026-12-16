@@ -203,7 +203,7 @@ def connection(bridge: Any, seconds_open: float | None = None, *, app: str = 'au
     selected = [app] if app in names and app in live else live if app not in names else []
     if selected:
         return {"light": GREEN, "line": ', '.join(names[key] for key in selected) + ' connector detected',
-                "todo": 'Ask this assistant what is open in FreeCAD to verify model access. A connector signal alone does not prove its current chat can use CADWiz.'}
+                "todo": 'Ask this assistant what is open in FreeCAD to verify model access. Cloud assistants need internet access. When offline, you can keep editing and saving locally in FreeCAD.'}
     if app in names:
         other = (' Detected: ' + ', '.join(names[key] for key in live) + '.') if live else ''
         repair = (' If Claude reports an extension server error, open Settings > Desktop app > Extensions > CADWiz and check its logs.'
@@ -1178,7 +1178,8 @@ class _Panel:
             selected = str(getattr(self.prefs, "ai_app", "auto"))
             self.connect_button.setText("Add to Claude" if selected == "claude" else "Connect ChatGPT / Codex" if selected == "chatgpt" else "Connect assistant")
             from integrations.cadwiz_plugin import setup_startup, install_setup
-            self.setup_status_label.setText(setup_startup.status["message"])
+            self.setup_status_label.setText("\n".join(filter(None, (setup_startup.status["message"],
+                setup_startup.installation_warning))))
             self.undo_connection_button.setVisible(any((install_setup.data_dir() / n).exists() for n in ("codex-undo.json", "duplicate-undo.json", "claude-undo.json")))
             self.setup.manual_connection_button.setVisible(selected != "claude")
         return light

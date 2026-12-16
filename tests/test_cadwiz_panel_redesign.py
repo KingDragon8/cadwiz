@@ -167,19 +167,13 @@ def _host_with(window: _FakeWindow, settings: dict) -> panel_host.PanelHost:
     return host
 
 
-def test_tasks_goes_beside_model_at_every_start_until_it_is_there() -> None:
-    # ORDER-2026-10-20-01: once was not enough -- Tasks ended up in a strip under the
-    # property view, and he had asked "several times" for it beside Model.
+def test_native_tasks_layout_is_owned_by_the_user() -> None:
     window, settings = _FakeWindow(), {}
     host = _host_with(window, settings)
-    assert host.move_tasks_left() is True
-    assert window.area[panel_host.TASKS_DOCK] == _FakeWindow.LEFT
-    assert window.tabbed == [(panel_host.MODEL_DOCK, panel_host.TASKS_DOCK)]
-    assert window.docks[panel_host.MODEL_DOCK].raised                  # Model stays in front
-    assert host.move_tasks_left() is True and len(window.tabbed) == 1  # already beside Model: left alone
-    window.tabbed.clear()                                               # next start: on the left, but its own strip
-    assert host.move_tasks_left() is True
-    assert window.tabbed == [(panel_host.MODEL_DOCK, panel_host.TASKS_DOCK)]
+    assert host.move_tasks_left() is False
+    assert window.area[panel_host.TASKS_DOCK] == _FakeWindow.RIGHT
+    assert window.tabbed == []
+    assert not window.docks[panel_host.MODEL_DOCK].raised
 
 
 def test_no_tasks_panel_no_move_and_nothing_remembered() -> None:

@@ -11,6 +11,9 @@ import ast
 import hashlib
 import json
 import os
+import re
+import stat
+import xml.etree.ElementTree as ET
 import shutil
 import subprocess
 import sys
@@ -30,8 +33,65 @@ def validate(source: Path) -> None:
             raise ValueError(f'Incomplete workbench: missing or linked {name}')
         ast.parse(path.read_text(encoding='utf-8-sig'), filename=name)
     for path in source.rglob('*'):
-        if path.is_symlink():
+        if linked(path):
             raise ValueError('Linked source files require manual review; nothing was installed.')
+
+
+def linked(path: Path) -> bool:
+    return path.is_symlink() or (path.exists() and bool(
+        getattr(path.lstat(), 'st_file_attributes', 0)
+        & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 1024)))
+
+
+def candidate_kind(name: str) -> str | None:
+    name = name.casefold()
+    if name in ('cadwiz', 'ai-freecad', 'aifreecad'):
+        return 'legacy'
+    if name.startswith(('cadwiz.backup', 'cadwiz-backup', 'cadwiz.old')):
+        return 'backup'
+    if re.fullmatch(r'cadwiz-(?:release-)?\d+\.\d+\.\d+(?:[-.][a-z0-9]+)*', name):
+        return 'versioned'
+    return None
+
+
+def workbench_roots(folder: Path) -> list[Path]:
+    """Bounded layout discovery, without following links or running startup code."""
+    if linked(folder) or not folder.is_dir():
+        return []
+    roots = []
+    for root in (folder, folder / 'CADWiz', *(child / 'CADWiz' for child in folder.iterdir()
+                                             if child.is_dir() and not linked(child))):
+        if root in roots or linked(root) or not root.is_dir():
+            continue
+        startup = root / 'InitGui.py'
+        if startup.is_file() and not linked(startup):
+            roots.append(root)
+    return roots
+
+
+def versioned_identity(folder: Path) -> bool:
+    """A versioned directory name alone is not proof of CADWiz ownership."""
+    for root in workbench_roots(folder):
+        module = root / 'src/integrations/cadwiz_plugin/addon.py'
+        if not module.is_file() or any(linked(p) for p in (module, *module.parents)
+                                       if p == root or root in p.parents):
+            continue
+        for metadata in (folder / 'package.xml', root / 'package.xml', root.parent / 'package.xml'):
+            if metadata.parent != folder and folder not in metadata.parent.parents:
+                continue
+            if metadata.is_file() and not linked(metadata):
+                try:
+                    package = ET.parse(metadata).getroot()
+                    if any(n.tag.rsplit('}', 1)[-1] == 'name' and n.text == 'CADWiz' for n in package):
+                        return True
+                except (ET.ParseError, OSError):
+                    pass
+        try:
+            if 'integrations.cadwiz_plugin.addon' in (root / 'InitGui.py').read_text(encoding='utf-8-sig'):
+                return True
+        except (OSError, UnicodeError):
+            pass
+    return False
 
 
 def candidates(mod: Path) -> list[Path]:
@@ -39,19 +99,59 @@ def candidates(mod: Path) -> list[Path]:
         return []
     result = []
     for folder in sorted(mod.iterdir()):
-        name = folder.name.casefold()
-        # Include interrupted clones and old backups bearing the installation ID.
-        # Do not sweep arbitrary folders containing "cadwiz" (e.g. user models).
-        if name in ('cadwiz', 'ai-freecad') or name.startswith(('cadwiz.backup', 'cadwiz-backup', 'cadwiz.old')):
-            if folder.is_symlink() or not folder.is_dir():
-                raise ValueError(f'Installation candidate requires manual review: {folder.name}')
-            result.append(folder)
+        kind = candidate_kind(folder.name)
+        if kind is None:
+            continue
+        if linked(folder) or not folder.is_dir():
+            raise ValueError(f'Installation candidate requires manual review: {folder.name}')
+        if kind == 'versioned' and not versioned_identity(folder):
+            raise ValueError(f'Unverified versioned CADWiz folder requires manual review: {folder.name}')
+        if any(linked(path) for path in folder.rglob('*')):
+            raise ValueError(f'Linked installation contents require manual review: {folder.name}')
+        result.append(folder)
     return result
 
 
 def hashes(root: Path) -> dict[str, str]:
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in root.rglob('*') if p.is_file() and '__pycache__' not in p.parts}
+
+
+def acquire_install_lock(user_data: Path):
+    """Serialize installs, including older installers which only check the marker."""
+    marker = user_data / ".cadwiz-install.lock"
+    guard = user_data / ".cadwiz-install.guard"
+    identity = user_data / ".cadwiz-install.identity"
+    if any(path.is_symlink() for path in (marker, guard, identity)):
+        raise ValueError("Linked installer lock files require manual review.")
+    stream = guard.open("a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        identity.touch(exist_ok=True)
+        try:
+            os.link(identity, marker)
+        except FileExistsError:
+            # Only a marker from this protocol can be reclaimed. An older
+            # installer may still own an unmarked lock.
+            if not marker.samefile(identity):
+                raise
+        return stream
+    except BaseException:
+        stream.close()
+        raise
+
+
+def release_install_lock(user_data: Path, stream) -> None:
+    try:
+        (user_data / ".cadwiz-install.lock").unlink()
+    finally:
+        stream.close()
 
 
 def install(source: Path, user_data: Path) -> dict:
@@ -62,13 +162,10 @@ def install(source: Path, user_data: Path) -> dict:
     validate(source)
     user_data.mkdir(parents=True, exist_ok=True)
     mod = user_data / 'Mod'
-    if mod.is_symlink():
+    if linked(mod):
         raise ValueError('A linked Mod directory requires manual review; no files changed.')
     mod.mkdir(exist_ok=True)
-    lock = user_data / '.cadwiz-install.lock'
-    # An exclusive lock also protects against two installers swapping folders.
-    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    os.close(fd)
+    lock = acquire_install_lock(user_data)
     transaction = None
     moved = []
     target = mod / 'CADWiz'
@@ -76,7 +173,7 @@ def install(source: Path, user_data: Path) -> dict:
     try:
         previous = candidates(mod)
         backup_root = user_data / 'CADWiz-backups'
-        if backup_root.is_symlink():
+        if linked(backup_root):
             raise ValueError('Linked backup directory requires manual review.')
         backup_root.mkdir(exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ-')
@@ -107,6 +204,8 @@ def install(source: Path, user_data: Path) -> dict:
         for record in records:
             if hashes(Path(record['backup'])) != record['hashes']:
                 raise ValueError('Backup integrity check failed.')
+        if candidates(mod) != [target]:
+            raise ValueError('Installation reconciliation did not leave one CADWiz directory.')
         manifest['state'] = 'files_verified'
         manifest['installed_hashes'] = expected
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding='utf-8')
@@ -120,7 +219,7 @@ def install(source: Path, user_data: Path) -> dict:
             saved.rename(old)
         raise
     finally:
-        lock.unlink()
+        release_install_lock(user_data, lock)
 
 
 def rollback(manifest_path: Path) -> dict:
@@ -138,19 +237,17 @@ def rollback(manifest_path: Path) -> dict:
         raise ValueError('Installed files changed; automatic rollback refused. All files preserved.')
     for number, record in enumerate(manifest['previous']):
         old, saved = Path(record['original']), Path(record['backup'])
-        if old.parent != target.parent or saved != transaction / f'previous-{number}' or saved.is_symlink():
+        if old.parent != target.parent or saved != transaction / f'previous-{number}' or linked(saved):
             raise ValueError('Unsafe rollback paths.')
-        name = old.name.casefold()
-        if name not in ('cadwiz', 'ai-freecad') and not name.startswith(('cadwiz.backup', 'cadwiz-backup', 'cadwiz.old')):
+        kind = candidate_kind(old.name)
+        if kind is None or (kind == 'versioned' and not versioned_identity(saved)):
             raise ValueError('Rollback may only restore CADWiz installation folders.')
         # macOS uses PosixPath even on case-insensitive APFS: unequal strings
         # can identify the same directory. WindowsPath equality hid this bug.
         occupied = old.exists() and not old.samefile(target)
         if occupied or hashes(saved) != record['hashes']:
             raise ValueError('A backup or destination changed; all files preserved.')
-    lock = user_data / '.cadwiz-install.lock'
-    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    os.close(fd)
+    lock = acquire_install_lock(user_data)
     restored = []
     new = transaction / 'rolled-back-install'
     try:
@@ -169,7 +266,7 @@ def rollback(manifest_path: Path) -> dict:
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding='utf-8')
         return {'rolled_back': True, 'startup_verified': False, 'preserved_new_install': str(new)}
     finally:
-        lock.unlink()
+        release_install_lock(user_data, lock)
 
 
 def main() -> int:

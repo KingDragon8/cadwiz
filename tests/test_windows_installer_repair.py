@@ -380,3 +380,39 @@ def test_unicode_profile_and_package_paths(area):
     result = installer.install(source, info, mod, data, prerequisite=lambda _: None,
                               make_shortcuts=lambda *args: [], running=lambda: False)
     assert installer.owned_addon(mod / 'CADWiz', result['installation_id'])
+
+
+def test_windows_versioned_duplicate_is_preserved_outside_mod(area):
+    old = area.mod / 'cadwiz-1.1.3'
+    shutil.copytree(area.source, old / 'CADWiz')
+    (old / 'owner.FCStd').write_bytes(b'owner')
+    # On Windows the case-insensitive canonical target may be the manager folder.
+    manager = area.mod / 'cadwiz' / 'cadwiz-release-1.1.3' / 'CADWiz'
+    shutil.copytree(area.source, manager)
+    receipt = install(area)
+    records = json.loads(Path(receipt['duplicate_recovery_manifest']).read_text())
+    assert len(list(area.mod.iterdir())) == 1
+    assert any((Path(r['backup']) / 'owner.FCStd').is_file() and
+               (Path(r['backup']) / 'owner.FCStd').read_bytes() == b'owner' for r in records)
+    assert all(area.mod not in Path(r['backup']).parents for r in records)
+
+
+def test_windows_versioned_duplicate_restored_when_install_fails(area):
+    old = area.mod / 'cadwiz-1.1.3'
+    shutil.copytree(area.source, old / 'CADWiz')
+    (old / 'owner.FCStd').write_bytes(b'owner')
+    def fail(_):
+        raise RuntimeError('fixture commit failure')
+    with pytest.raises(RuntimeError, match='fixture commit'):
+        install(area, commit=fail)
+    assert (old / 'owner.FCStd').read_bytes() == b'owner'
+    assert not (area.mod / 'CADWiz').exists()
+
+
+def test_windows_unidentified_versioned_folder_is_preserved(area):
+    old = area.mod / 'cadwiz-1.1.3'
+    old.mkdir(parents=True)
+    (old / 'owner.FCStd').write_bytes(b'owner')
+    with pytest.raises(installer.SetupError, match='unverified'):
+        install(area)
+    assert (old / 'owner.FCStd').read_bytes() == b'owner'

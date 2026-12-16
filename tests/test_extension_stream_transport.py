@@ -48,7 +48,7 @@ def test_embedded_host_initializes_real_cadwiz_and_lists_tools(tmp_path):
     if not python:
         pytest.skip('Native FreeCAD Python is required; native platform CI supplies it')
     node=shutil.which('node'); assert node
-    setup=tmp_path/'Private setup with spaces';setup.mkdir()
+    setup=tmp_path/'Private data with spaces'/'CADWiz';setup.mkdir(parents=True)
     extension=ROOT/'CADWiz/Resources/claude-extension'
     version=json.loads((extension/'manifest.json').read_text())['version']
     (setup/'runtime.json').write_text(json.dumps(dict(version=version,python=python,addon=str(ROOT/'CADWiz'))))
@@ -56,7 +56,11 @@ def test_embedded_host_initializes_real_cadwiz_and_lists_tools(tmp_path):
     driver.write_text('''
 const fs=require('node:fs'),vm=require('node:vm'),{PassThrough}=require('node:stream'),{EventEmitter}=require('node:events');
 const spawn=require('node:child_process').spawn;
-const host=new EventEmitter();host.env={...process.env,CADWIZ_SETUP_DIR:process.argv[3],LOCALAPPDATA:process.argv[3],CADWIZ_CLIENT_APP:'claude'};host.platform=process.platform;
+const host=new EventEmitter();host.env={...process.env,LOCALAPPDATA:process.argv[3],CADWIZ_CLIENT_APP:'claude'};host.platform=process.platform;
+if(host.platform==='linux'){
+ delete host.env.CADWIZ_SETUP_DIR;
+ host.env.XDG_DATA_HOME=require('node:path').dirname(process.argv[3]);
+} else host.env.CADWIZ_SETUP_DIR=process.argv[3];
 host.stdin=new PassThrough();host.stdout=new PassThrough();host.stderr=new PassThrough();
 let child,buffer='',done=false;host.stderr.on('data',()=>{});
 const timer=setTimeout(()=>finish(false,'initialize/tools-list timeout'),45000);

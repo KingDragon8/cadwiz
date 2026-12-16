@@ -4,9 +4,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {spawn} = require('node:child_process');
+// Match install_setup.data_dir(). XDG paths must be absolute; an empty or
+// relative value is ignored rather than resolving against the host's cwd.
+const xdg = process.env.XDG_DATA_HOME;
 const base = process.env.CADWIZ_SETUP_DIR || (process.platform === 'win32'
   ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'CADWiz')
-  : path.join(os.homedir(), 'Library', 'Application Support', 'CADWiz'));
+  : process.platform === 'darwin'
+    ? path.join(os.homedir(), 'Library', 'Application Support', 'CADWiz')
+    : path.join(xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), '.local', 'share'), 'CADWiz'));
 try {
   const runtime = JSON.parse(fs.readFileSync(path.join(base, 'runtime.json'), 'utf8'));
   const launcher = path.join(runtime.addon, 'src', 'integrations', 'cadwiz_plugin', 'offline_launcher.py');
@@ -36,6 +41,9 @@ try {
   });
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => child.kill(signal));
 } catch (error) {
-  console.error('CW-SETUP-RUNTIME: Open FreeCAD once, then enable CADWiz in Claude Extensions. ' + error.message);
+  console.error('CW-SETUP-RUNTIME: CADWiz could not read a usable FreeCAD connection runtime. '
+    + 'Keep FreeCAD open, open CADWiz AI Wiz Setup, and check its diagnostics. '
+    + 'Sandboxed FreeCAD installations need a verified host-accessible runtime; reopening alone may not resolve this. '
+    + error.message);
   process.exitCode = 1;
 }

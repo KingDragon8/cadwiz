@@ -61,7 +61,7 @@ def test_legacy_history_is_preserved_but_cannot_be_claimed_by_another_file(tmp_p
     a.write_bytes(b'first');b.write_bytes(b'second')
     folder=tmp_path/'records'
     store=AdoptedStore(folder,a)
-    store.backup(lambda dest:Path(dest).write_bytes(a.read_bytes()))
+    store.backup(lambda dest:Path(dest).write_bytes(a.read_bytes()), milestone=True)
     record=folder/'adopted.v1.json';before=record.read_bytes()
     (folder/'source.json').unlink()  # An actual pre-binding legacy history.
     inspected=AdoptedStore(folder,a,read_only=True)
@@ -116,3 +116,26 @@ def test_reloaded_executor_refreshes_health_probe_document_name(tmp_path,monkeyp
     session._executor(first,adopt=False)
     session._executor(reloaded,adopt=False)
     assert store.health_probe(None)==['BrokenPad'] and seen==['AfterReload']
+
+def test_checkpoints_milestones_and_restoration_share_one_history(tmp_path):
+    model = tmp_path / "Pulley.FCStd"
+    model.write_bytes(b"original")
+    records = tmp_path / "records"
+    store = AdoptedStore(records, model)
+    def snapshot(path):
+        Path(path).write_bytes(model.read_bytes())
+    original = store.backup(snapshot)
+    assert Path(original.file).parent == tmp_path / "CADWiz History" / model.name
+    edited = store.next_version_file()
+    edited.write_bytes(b"edited")
+    store.add_edit(edited, diff="edited", note="", measurements={})
+    store.write_founder_file(edited)
+    milestone = store.backup(snapshot, milestone=True, note="ready to print")
+    assert Path(milestone.file) == tmp_path / "Pulley.v3.FCStd"
+    assert sorted(p.name for p in tmp_path.glob("*.FCStd")) == ["Pulley.FCStd", "Pulley.v3.FCStd"]
+    reopened = AdoptedStore(records, model)
+    reopened.backup(snapshot)
+    reopened.write_founder_file(reopened.get(original.version).file)
+    assert model.read_bytes() == b"original"
+    assert Path(milestone.file).read_bytes() == b"edited"
+    assert reopened.add_restore(original.version, {}).restored_from == original.version
