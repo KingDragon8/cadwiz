@@ -136,3 +136,17 @@ def test_failed_explicit_codex_switch_restores_previous_selection(area):
         setup.connect_selected(other)
     assert setup.runtime()["installation_id"] == first["installation_id"]
     assert setup.config_path().read_text() == "invalid = ["
+
+
+def test_appimage_host_python_skips_preferred_extracted_interpreter(tmp_path, monkeypatch):
+    import os
+    extracted = tmp_path/"appimage_extracted"/"usr/bin"
+    host = tmp_path/"host/bin"
+    for folder in (extracted,host):
+        folder.mkdir(parents=True)
+        (folder/"python3.11").touch()
+    monkeypatch.setenv("APPDIR", str(extracted.parents[1]))
+    monkeypatch.setenv("PATH", str(extracted)+os.pathsep+str(host))
+    candidates = setup_startup.runtime_candidates(extracted.parent,"appimage")
+    assert extracted/"python3.11" not in candidates
+    assert host/"python3.11" in candidates

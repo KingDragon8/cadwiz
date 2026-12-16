@@ -59,7 +59,8 @@ class Bridge:
         self._jobs: "queue.Queue[tuple[str, dict, dict, threading.Event]]" = queue.Queue()
         self._run_on_gui = run_on_gui
         self.token = secrets.token_urlsafe(24)
-        self.info_path = info_path or bridge_file()
+        self.info_path = info_path or (plugin_data_dir() / "bridges" / (secrets.token_hex(16) + ".json")
+                                       if route == "flatpak" else bridge_file())
         self.last_hello = 0.0
         self.client = ""
         #: Each AI app's own last hello (ORDER-2026-10-19-02): Claude and ChatGPT
@@ -153,6 +154,7 @@ class Bridge:
         identity = {key: self.identity[key] for key in ("pid", "started_utc", "instance_id")}
         if self.installation_id:
             identity["installation_id"] = self.installation_id
+            identity["route"] = self.route
         active = next((d for d in self.documents if d.get("active")), None)
         if active:
             identity["document"] = active

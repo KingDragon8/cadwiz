@@ -38,3 +38,32 @@ Mac and Windows existing install, upgrade, rollback, connector and first-use
 tests are required too. Exact download certification and owner authorization are
 mandatory before public publication. The 1.1.4 early-release exception does not
 apply to this release.
+
+## Flatpak connectivity follow-up candidate
+
+For the official `org.freecad.FreeCAD` Flatpak, the host MCP connector and
+sandbox workbench use the app's private XDG data directory under
+`~/.var/app/org.freecad.FreeCAD/data/CADWiz/plugin`. The host route requires
+explicit selection from the FreeCAD panel followed by the copied host-terminal
+command from a separately extracted trusted CADWiz release on the host (a
+compatible host Python 3.11 is required). Host code is never loaded from the
+sandbox-writable add-on folder. For Claude, install the
+displayed MCPB from Settings > Extensions. For Codex, the host setup edits
+only CADWiz's owned configuration, with backup and undo.
+
+No permissions are added, no host command is spawned from the sandbox, and no
+sandbox interpreter is configured as a host command. The existing loopback
+network permission must allow the authenticated bridge; otherwise setup stops
+with no changes. The host/sandbox mode is separate from conventional FreeCAD.
+Because sandbox PIDs are not host process identities, closing/reopening requires
+explicit Connect in that FreeCAD window. No fallback to a different window,
+native installation or PID-based recovery is permitted. Existing native state
+directories are unchanged.
+
+Native CI `flatpak-native.yml` installs the real FreeCAD package, reduces the
+package's filesystem permissions for the test invocation, exercises the host MCP
+handshake, a real measured native edit, save, restart and explicit reselection,
+and checks that stored sandbox overrides are unchanged. Local unit and loopback
+fixtures only verify the logic. Native CI evidence and interactive official
+Claude/Codex account acceptance remain required; do not advertise Flatpak support
+or publish until this exact candidate is qualified.

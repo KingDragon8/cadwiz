@@ -1,0 +1,49 @@
+# Disposable CI fixture; never run this macro on an owner's profile.
+import json, os, shutil, sys, time
+from pathlib import Path
+import FreeCAD as App
+import FreeCADGui as Gui
+
+qa = Path(os.environ["XDG_DATA_HOME"]) / "CADWiz-native-qa"
+profile = Path(App.getUserAppDataDir()).resolve()
+assert profile.is_relative_to(Path(os.environ["XDG_DATA_HOME"]).resolve())
+addon = profile / "Mod/CADWiz"
+if not addon.exists():
+    shutil.copytree(qa / "CADWiz", addon)
+sys.path.insert(0, str(addon / "src"))
+sys.path.insert(0, str(qa))
+from native_fixtures import plate
+from integrations.cadwiz_plugin import bridge, setup_startup
+
+document = App.openDocument(str(qa / "Fixture.FCStd")) if (qa / "Fixture.FCStd").exists() else plate("FlatpakFixture")
+document.recompute()
+document.saveAs(str(qa / "Fixture.FCStd"))
+App.setActiveDocument(document.Name)
+connection = bridge.start_in_freecad()
+assert connection is not None
+setup_startup.start(App)
+started = time.monotonic()
+while setup_startup.status["code"] == "CW-SETUP-CHECKING" and time.monotonic() - started < 60:
+    Gui.updateGui()
+    time.sleep(.05)
+assert setup_startup.status["code"] == "CW-SETUP-FLATPAK-HOST", setup_startup.status
+if (qa / "select-initial").exists():
+    connection.select_current()
+(qa / "ready.json").write_text(json.dumps({"addon": str(addon), "document": document.Name,
+    "freecad_version": ".".join(App.Version()[:3]), "instance_id": connection.identity["instance_id"],
+    "sandbox_id": os.environ.get("FLATPAK_ID")}))
+try:
+    deadline = time.monotonic() + 240
+    while not (qa / "stop").exists() and time.monotonic() < deadline:
+        if (qa / "select").exists():
+            connection.select_current()
+            (qa / "select").unlink()
+        Gui.updateGui()
+        time.sleep(.03)
+finally:
+    document.recompute()
+    (qa / "final.json").write_text(json.dumps({"width": document.Body.Shape.BoundBox.XLength,
+                                             "valid": document.Body.Shape.isValid()}))
+    connection.stop()
+    App.closeDocument(document.Name)
+    Gui.getMainWindow().close()

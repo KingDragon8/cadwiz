@@ -141,9 +141,13 @@ def runtime() -> dict:
 
 
 def server_values(info: dict) -> dict:
+    env = {"CADWIZ_CLIENT_APP": "codex_cli" if info.get("client_app") == "codex_cli" else "chatgpt"}
+    if info.get("route") == "flatpak":
+        env["CADWIZ_FLATPAK"] = "1"
+        env["CADWIZ_FLATPAK_INSTALLATION"] = info["installation_id"]
     return {"command": info["python"],
             "args": [str(Path(info["addon"]) / "src/integrations/cadwiz_plugin/offline_launcher.py")],
-            "env": {"CADWIZ_CLIENT_APP": "codex_cli" if info.get("client_app") == "codex_cli" else "chatgpt"}, "startup_timeout_sec": 60, "tool_timeout_sec": 180}
+            "env": env, "startup_timeout_sec": 60, "tool_timeout_sec": 180}
 
 
 def _blocks(text: str) -> tuple[str, str]:
@@ -174,10 +178,10 @@ def _blocks(text: str) -> tuple[str, str]:
 
 def entry(info: dict) -> str:
     values = server_values(info)
+    env_lines = "".join(key + " = " + json.dumps(value) + "\n" for key, value in values["env"].items())
     return ("\n[mcp_servers.cadwiz]\ncommand = " + json.dumps(values["command"]) +
             "\nargs = " + json.dumps(values["args"]) +
-            '\nstartup_timeout_sec = 60\ntool_timeout_sec = 180\n\n[mcp_servers.cadwiz.env]\nCADWIZ_CLIENT_APP = '
-            + json.dumps(values['env']['CADWIZ_CLIENT_APP']) + '\n')
+            "\nstartup_timeout_sec = 60\ntool_timeout_sec = 180\n\n[mcp_servers.cadwiz.env]\n" + env_lines)
 
 
 def connect(info: dict, path: Path | None = None) -> Path:

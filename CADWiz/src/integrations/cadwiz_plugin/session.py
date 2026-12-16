@@ -66,6 +66,9 @@ class PlainError(Exception):
 
 
 def plugin_data_dir() -> Path:
+    from .flatpak_transport import in_sandbox, selected_host, state_dir
+    if in_sandbox() or selected_host():
+        return state_dir()
     base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
     folder = base / "CADWiz" / "plugin"
     folder.mkdir(parents=True, exist_ok=True)

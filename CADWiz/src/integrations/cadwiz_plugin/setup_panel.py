@@ -21,6 +21,23 @@ def connect(panel) -> None:
             return
         app = "claude" if app.startswith("Claude") else "chatgpt"
     try:
+        from .flatpak_transport import in_sandbox
+        if in_sandbox():
+            from . import setup_startup
+            if setup_startup.status["code"] != "CW-SETUP-FLATPAK-HOST":
+                raise ValueError(setup_startup.status["message"])
+            mode = "claude" if app == "claude" else "codex-cli" if app == "codex_cli" else "codex"
+            command = "python3.11 CADWiz/src/integrations/cadwiz_plugin/flatpak_host.py --connect " + mode
+            answer = qt.QMessageBox.question(panel.content, "Select Flatpak FreeCAD",
+                "Select this FreeCAD window for your host assistant? No permissions will change.",
+                qt.QMessageBox.Yes | qt.QMessageBox.No)
+            if answer == qt.QMessageBox.Yes:
+                _select_window(panel)
+                qt.QApplication.clipboard().setText(command)
+                qt.QMessageBox.information(panel.content, "Host connection setup",
+                     "Extract the trusted CADWiz release ZIP separately on the host. Open a terminal in that extracted release folder (not the Flatpak add-on folder) and run this copied command:\n" + command +
+                     "\nRestart the assistant after host setup. A Flatpak restart requires selecting its window again.")
+            return
         if app == "codex_cli":
             from .codex_cli import probe
             check = probe()
@@ -78,6 +95,17 @@ def connect(panel) -> None:
 
 def undo(panel) -> None:
     try:
+        from .flatpak_transport import in_sandbox
+        if in_sandbox():
+            if str(getattr(panel.prefs, "ai_app", "claude")) == "claude":
+                panel.QtWidgets.QMessageBox.information(panel.content, "Undo Claude connection",
+                    "Remove the CADWiz extension in host Claude Desktop Settings > Extensions, then restart Claude.")
+                return
+            command = "python3.11 CADWiz/src/integrations/cadwiz_plugin/flatpak_host.py --undo"
+            panel.QtWidgets.QApplication.clipboard().setText(command)
+            panel.QtWidgets.QMessageBox.information(panel.content, "Host connection undo",
+                "Run this copied command in the separately extracted trusted host release folder:\n" + command)
+            return
         if (setup.data_dir() / "duplicate-undo.json").exists():
             setup.undo_duplicates()
             panel.QtWidgets.QMessageBox.information(panel.content, "Old add-on restored", "The previous add-on folder was restored. Restart FreeCAD. No models were deleted.")

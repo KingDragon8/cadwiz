@@ -25,7 +25,7 @@ try {
     // Embedded hosts may supply JavaScript streams rather than OS fd0/fd1.
     // Forward those streams explicitly; inherited descriptors can lose MCP input.
     stdio: 'pipe', shell: false, windowsHide: true,
-    env: {...process.env, CADWIZ_CLIENT_APP: 'claude'},
+    env: {...process.env, CADWIZ_CLIENT_APP: 'claude', CADWIZ_FLATPAK: runtime.route === 'flatpak' ? '1' : '0', CADWIZ_FLATPAK_INSTALLATION: runtime.route === 'flatpak' ? runtime.installation_id : ''},
   });
   process.stdin.pipe(child.stdin);
   child.stdout.pipe(process.stdout);

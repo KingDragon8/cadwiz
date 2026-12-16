@@ -4,7 +4,6 @@ from __future__ import annotations
 import threading
 import os
 import sys
-import shutil
 import subprocess
 from pathlib import Path
 from . import install_setup
@@ -19,11 +18,19 @@ def runtime_candidates(home: Path, route: str) -> list[Path]:
         # The connector is independent of FreeCAD. Never save a temporary
         # AppImage mount as an assistant executable.
         paths = [Path("/usr/bin/python3.11"), Path("/usr/local/bin/python3.11")]
-        found = shutil.which("python3.11")
-        if found:
-            paths.append(Path(found))
-        return list(dict.fromkeys(p.resolve() for p in paths
-                                  if not str(p.resolve()).startswith("/tmp/.mount_")))
+        # AppImage prepends its own PATH. Probe every absolute host candidate,
+        # excluding both FUSE mounts and extract-and-run AppImage directories.
+        for directory in os.environ.get("PATH", "").split(os.pathsep):
+            if directory and Path(directory).is_absolute():
+                candidate = Path(directory) / "python3.11"
+                if candidate.is_file():
+                    paths.append(candidate)
+        appdir = os.environ.get("APPDIR", "")
+        mount = Path(appdir).resolve() if appdir and Path(appdir).is_absolute() else home.resolve()
+        def stable(p):
+            real = p.resolve()
+            return (not real.is_relative_to(mount) and not str(real).startswith(("/tmp/.mount_", "/tmp/appimage_extracted")))
+        return list(dict.fromkeys(p.resolve() for p in paths if stable(p)))
     paths = [home / "bin/python.exe", home / "bin/python", home / "Resources/bin/python",
              home / "Contents/Resources/bin/python", home / "bin/python3"]
     if sys.platform.startswith("linux"):
@@ -51,8 +58,12 @@ def start(freecad) -> None:
             if tuple(map(int, version.split(".")[:2])) < (1, 1):
                 raise ValueError("CW-SETUP-FREECAD: FreeCAD 1.1 or newer is required.")
             if route == "flatpak":
-                raise ValueError("CW-SETUP-FLATPAK: Flatpak AI transport is not yet qualified. "
-                                 "Use a supported host FreeCAD installation. No sandbox permissions were changed.")
+                from .flatpak_transport import offer
+                offer(context, version)
+                status = {"code": "CW-SETUP-FLATPAK-HOST", "message":
+                          "Flatpak detected. Press Connect, then run the displayed host setup command. "
+                          "No sandbox permissions or assistant settings have been changed."}
+                return
             # Do not publish an unverified interpreter or change assistant settings
             # until the offline dependency check succeeds.
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
