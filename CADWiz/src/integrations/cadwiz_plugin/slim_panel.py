@@ -1178,7 +1178,8 @@ class _Panel:
             selected = str(getattr(self.prefs, "ai_app", "auto"))
             self.connect_button.setText("Add to Claude" if selected == "claude" else "Connect ChatGPT / Codex" if selected == "chatgpt" else "Connect assistant")
             from integrations.cadwiz_plugin import setup_startup, install_setup
-            self.setup_status_label.setText(setup_startup.status["message"])
+            self.setup_status_label.setText("\n".join(filter(None, (setup_startup.status["message"],
+                setup_startup.installation_warning))))
             self.undo_connection_button.setVisible(any((install_setup.data_dir() / n).exists() for n in ("codex-undo.json", "duplicate-undo.json", "claude-undo.json")))
             self.setup.manual_connection_button.setVisible(selected != "claude")
         return light

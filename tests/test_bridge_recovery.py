@@ -25,9 +25,10 @@ def start(tmp_path, filename='project.FCStd'):
     return bridge,calls
 
 
-@pytest.mark.parametrize('platform', ['win32','darwin','linux'])
-def test_close_restart_read_recovers_but_edit_requires_selection(tmp_path, monkeypatch, platform):
-    monkeypatch.setattr(server.sys, 'platform', platform)
+def test_close_restart_read_recovers_but_edit_requires_selection(tmp_path):
+    # Run on the actual host OS (CI covers all three). Mutating the process-wide
+    # sys.platform makes urllib/ssl select Windows trust APIs on Linux, without
+    # exercising an actual Windows bridge.
     old,_=start(tmp_path)
     old.select_current()
     assert server.call('inspect_document',{})['ok']

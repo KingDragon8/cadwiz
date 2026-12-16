@@ -176,3 +176,93 @@ def test_interrupted_installer_marker_is_reclaimed_only_after_owner_exits(tmp_pa
     lock = ins.acquire_install_lock(tmp_path)
     ins.release_install_lock(tmp_path, lock)
     assert not (tmp_path/'.cadwiz-install.lock').exists()
+
+
+@pytest.mark.parametrize('manual_layout', ['', 'CADWiz', 'cadwiz-release-1.1.3/CADWiz'])
+def test_neil_versioned_zip_and_addon_manager_reconcile_and_rollback(source, tmp_path, manual_layout):
+    data = tmp_path / 'profile'
+    mod = data / 'Mod'
+    manual = mod / 'cadwiz-1.1.3'
+    manager = mod / 'cadwiz'
+    shutil.copytree(source, manual / manual_layout)
+    shutil.copytree(source, manager / 'cadwiz-release-1.1.3/CADWiz')
+    (manual / 'package.xml').write_text('<package><name>CADWiz</name></package>')
+    (manual / 'owner.FCStd').write_bytes(b'preserve manual work')
+    (manager / 'owner.FCStd').write_bytes(b'preserve manager work')
+    unrelated = mod / 'cadwiz-projects'
+    unrelated.mkdir()
+    (unrelated / 'model.FCStd').write_bytes(b'unrelated')
+    (mod / 'manifest.json').write_bytes(b'addon manager metadata')
+    expected = {p.name: ins.hashes(p) for p in (manual, manager)}
+    assert len(inspect(data)['installations']) == 2
+    result = ins.install(source, data)
+    assert result['previous_installations'] == 2
+    assert [p.name for p in ins.candidates(mod)] == ['CADWiz']
+    assert len(inspect(data)['installations']) == 1
+    manifest = Path(result['rollback_manifest'])
+    for record in json.loads(manifest.read_text())['previous']:
+        assert ins.hashes(Path(record['backup'])) == expected[Path(record['original']).name]
+    assert (unrelated / 'model.FCStd').read_bytes() == b'unrelated'
+    assert (mod / 'manifest.json').read_bytes() == b'addon manager metadata'
+    ins.rollback(manifest)
+    assert {p.name: ins.hashes(p) for p in (manual, manager)} == expected
+
+
+def test_versioned_name_without_ownership_is_never_moved(source, tmp_path):
+    data = tmp_path / 'profile'
+    folder = data / 'Mod/cadwiz-1.1.3'
+    folder.mkdir(parents=True)
+    (folder / 'model.FCStd').write_bytes(b'user work')
+    assert 'unverified' in str(inspect(data)['installations'][0]['problems'])
+    with pytest.raises(ValueError, match='Unverified versioned'):
+        ins.install(source, data)
+    assert (folder / 'model.FCStd').read_bytes() == b'user work'
+    assert not (data / 'Mod/CADWiz').exists()
+
+
+def test_versioned_manual_workbench_recognized_without_package_xml(source, tmp_path):
+    data = tmp_path / 'profile'
+    folder = data / 'Mod/CADWiz-release-1.1.3'
+    shutil.copytree(source, folder)
+    (folder / 'InitGui.py').write_text('from integrations.cadwiz_plugin.addon import register')
+    assert ins.candidates(data / 'Mod') == [folder]
+    result = ins.install(source, data)
+    ins.rollback(Path(result['rollback_manifest']))
+    assert folder.exists()
+
+
+def test_versioned_link_inside_candidate_is_preserved(source, tmp_path):
+    data = tmp_path / 'profile'
+    folder = data / 'Mod/cadwiz-1.1.3'
+    shutil.copytree(source, folder)
+    (folder / 'package.xml').write_text('<package><name>CADWiz</name></package>')
+    other = tmp_path / 'personal.FCStd'
+    other.write_bytes(b'private')
+    try:
+        (folder / 'linked.FCStd').symlink_to(other)
+    except OSError:
+        pytest.skip('Host does not permit creating symlinks')
+    with pytest.raises(ValueError, match='Linked installation contents'):
+        ins.install(source, data)
+    assert other.read_bytes() == b'private'
+    assert (folder / 'linked.FCStd').is_symlink()
+
+
+def test_failed_duplicate_reconciliation_restores_both(source, tmp_path, monkeypatch):
+    data = tmp_path / 'profile'
+    mod = data / 'Mod'
+    first = mod / 'cadwiz-1.1.3'
+    second = mod / 'cadwiz'
+    shutil.copytree(source, first)
+    shutil.copytree(source, second)
+    (first / 'package.xml').write_text('<package><name>CADWiz</name></package>')
+    before = {p.name: ins.hashes(p) for p in (first, second)}
+    validate = ins.validate
+    def fail_active(path):
+        if path == mod / 'CADWiz':
+            raise ValueError('fixture post-activation failure')
+        validate(path)
+    monkeypatch.setattr(ins, 'validate', fail_active)
+    with pytest.raises(ValueError, match='post-activation'):
+        ins.install(source, data)
+    assert {p.name: ins.hashes(p) for p in (first, second)} == before

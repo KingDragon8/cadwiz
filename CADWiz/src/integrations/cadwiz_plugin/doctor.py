@@ -17,6 +17,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .installation import candidate_kind, linked, versioned_identity, workbench_roots
+else:
+    from installation import candidate_kind, linked, versioned_identity, workbench_roots
+
 
 def inspect(user_data: Path | None = None, *, include_paths: bool = False, runtime: dict | None = None) -> dict[str, Any]:
     roots = [user_data / "Mod"] if user_data else candidate_mod_dirs()
@@ -24,6 +29,9 @@ def inspect(user_data: Path | None = None, *, include_paths: bool = False, runti
     issues = []
     loadable_backups = 0
     for mod in roots:
+        if linked(mod):
+            issues.append('A linked add-on folder requires manual review.')
+            continue
         if not mod.is_dir():
             continue
         try:
@@ -32,19 +40,27 @@ def inspect(user_data: Path | None = None, *, include_paths: bool = False, runti
             issues.append("An add-on folder could not be inspected. Its contents remain unverified.")
             continue
         for folder in folders:
-            name = folder.name.lower().replace("-", "")
-            if not folder.is_dir() or not ("cadwiz" in name or name == "aifreecad"):
+            kind = candidate_kind(folder.name)
+            if kind is None:
                 continue
-            # Backups are evidence, never active installations and never deleted.
-            if any(word in folder.name.lower() for word in ("backup", "replaced", ".old")):
-                if (folder / "InitGui.py").is_file() or (folder / "CADWiz/InitGui.py").is_file():
+            if linked(folder) or not folder.is_dir():
+                issues.append("A linked or non-directory installation candidate requires manual review.")
+                continue
+            try:
+                found = workbench_roots(folder)
+                verified = kind != 'versioned' or versioned_identity(folder)
+            except OSError:
+                issues.append("An installation candidate could not be inspected.")
+                continue
+            if kind == 'backup':
+                if found:
                     loadable_backups += 1
                 continue
-            found = [p.parent for pattern in ('InitGui.py', 'CADWiz/InitGui.py', '*/CADWiz/InitGui.py')
-                     for p in folder.glob(pattern)]
             addon = found[0] if found else folder
             init = addon / "InitGui.py"
             problems = []
+            if not verified:
+                problems.append("Versioned folder identity is unverified; repair requires manual review.")
             if not init.is_file():
                 problems.append("Startup file is missing.")
             else:
@@ -105,6 +121,16 @@ def inspect(user_data: Path | None = None, *, include_paths: bool = False, runti
     if include_paths and user_data:
         result['checked_user_data'] = str(user_data)
     return result
+
+
+def reconciliation_warning(user_data: Path) -> str:
+    result = inspect(user_data)
+    if (len(result["installations"]) > 1 or result["loadable_backups"]
+            or any(item["problems"] for item in result["installations"])
+            or any("manual review" in issue for issue in result["issues"])):
+        return ("CADWiz installation needs review. Open Check Installation; "
+                "save and close FreeCAD before repairing. No files were moved.")
+    return ""
 
 
 def candidate_mod_dirs() -> list[Path]:

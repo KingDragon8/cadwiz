@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import os
 from pathlib import Path
 import subprocess
@@ -104,8 +105,14 @@ def main():
     run('stale-shortcut-fixture', ['powershell.exe', '-NoProfile', '-File', str(modify_link), '-Path', str(changed_link)])
     stale_bytes = changed_link.read_bytes()
     assert hashlib.sha256(stale_bytes).hexdigest() != receipt['shortcut_hashes'][str(changed_link)]
+    duplicate = profile / 'Mod/cadwiz-1.1.3'
+    shutil.copytree(profile / 'Mod/CADWiz', duplicate / 'CADWiz')
+    (duplicate / 'duplicate-owner.FCStd').write_bytes(b'PRESERVE DUPLICATE FIXTURE')
     install('upgrade')
     receipt = json.loads((data / 'install.json').read_text())
+    duplicate_records = json.loads(Path(receipt['duplicate_recovery_manifest']).read_text())
+    assert len(duplicate_records) == 1 and not duplicate.exists()
+    assert (Path(duplicate_records[0]['backup']) / 'duplicate-owner.FCStd').read_bytes() == b'PRESERVE DUPLICATE FIXTURE'
     assert receipt['recovery_backup']
     assert any(p.read_bytes() == stale_bytes for p in Path(receipt['recovery_backup']).glob('file-*'))
     assert (Path(receipt['backup']) / 'owner-model.FCStd').read_bytes() == b'PRIVATE FIXTURE PRESERVE ME'

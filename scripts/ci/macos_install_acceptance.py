@@ -215,7 +215,14 @@ QtCore.QTimer.singleShot(12000, finish)
     shutil.copytree(qa/'old/CADWiz', mod/'cadwiz/cadwiz-release-0.9.1/CADWiz')
     (mod/'cadwiz/.git').mkdir()
     shutil.copytree(qa/'old/CADWiz', mod/'cadwiz.backup.interrupted')
+    duplicate = mod/'cadwiz-1.1.3'
+    shutil.copytree(repo/'CADWiz', duplicate/'CADWiz')
+    shutil.copyfile(repo/'package.xml', duplicate/'package.xml')
+    (duplicate/'duplicate-owner.FCStd').write_bytes(b'preserve versioned copy')
     install()
+    assert [p.name for p in mod.iterdir() if p.is_dir()] == ['CADWiz']
+    assert any(p.read_bytes() == b'preserve versioned copy'
+               for p in (data/'CADWiz-backups').rglob('duplicate-owner.FCStd'))
     startup('customer-nested-recovery')
     # Optional setup failures are forced in the installed code in this QA profile.
     setup = mod/'CADWiz/src/integrations/cadwiz_plugin/setup_startup.py'

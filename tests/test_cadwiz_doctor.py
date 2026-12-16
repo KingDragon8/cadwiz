@@ -49,3 +49,19 @@ def test_unreadable_directory_is_reported_without_personal_path(monkeypatch, tmp
     result = inspect(tmp_path)
     assert any('could not be inspected' in issue for issue in result['issues'])
     assert 'PRIVATE_PATH' not in str(result)
+
+
+def test_startup_warning_is_read_only_and_flags_versioned_duplicate(tmp_path):
+    from integrations.cadwiz_plugin.doctor import reconciliation_warning
+    canonical = tmp_path / 'Mod/CADWiz'
+    source = canonical / 'src/integrations/cadwiz_plugin'
+    source.mkdir(parents=True)
+    (canonical / 'InitGui.py').write_text('pass')
+    (source / 'addon.py').write_text('pass')
+    assert reconciliation_warning(tmp_path) == ''
+    duplicate = tmp_path / 'Mod/cadwiz-1.1.3'
+    duplicate.mkdir()
+    (duplicate / 'owner.FCStd').write_bytes(b'owner')
+    assert 'No files were moved' in reconciliation_warning(tmp_path)
+    assert (duplicate / 'owner.FCStd').read_bytes() == b'owner'
+    assert canonical.exists()
