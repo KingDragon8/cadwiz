@@ -15,10 +15,11 @@ sys.path.insert(0, str(qa))
 from native_fixtures import plate
 from integrations.cadwiz_plugin import bridge, setup_startup
 
-document = App.openDocument(str(qa / "Fixture.FCStd")) if (qa / "Fixture.FCStd").exists() else plate("FlatpakFixture")
+document = App.openDocument(str(qa / "Fixture.FCStd")) if (qa / "Fixture.FCStd").exists() else plate("Fixture")
 document.recompute()
 document.saveAs(str(qa / "Fixture.FCStd"))
 App.setActiveDocument(document.Name)
+document_name = document.Name
 connection = bridge.start_in_freecad()
 assert connection is not None
 setup_startup.start(App)
@@ -41,6 +42,10 @@ try:
         Gui.updateGui()
         time.sleep(.03)
 finally:
+    # CADWiz edits reload the saved revision; the original Python handle is deleted.
+    document = App.getDocument(document_name)
+    assert document is not None
+    assert Path(document.FileName).resolve() == (qa / "Fixture.FCStd").resolve()
     document.recompute()
     (qa / "final.json").write_text(json.dumps({"width": document.Body.Shape.BoundBox.XLength,
                                              "valid": document.Body.Shape.isValid()}))

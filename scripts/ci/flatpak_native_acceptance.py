@@ -106,6 +106,8 @@ def main():
         wait(lambda: not (qa/"select").exists())
         asyncio.run(asyncio.wait_for(probe(addon,reopened["document"]),45))
         stop(second)
+        reopened_final = json.loads((qa/"final.json").read_text())
+        assert reopened_final["valid"] and abs(reopened_final["width"]-45)<.001, reopened_final
         assert subprocess.check_output(["flatpak","override","--user","--show",APP_ID],text=True)==overrides
         evidence = {"status":"PASS","flatpak_commit":commit,"freecad_version":info["freecad_version"],
                     "host_mcp_inspection":True,"native_edit_measured_mm":45,"reopen_requires_selection":True,
