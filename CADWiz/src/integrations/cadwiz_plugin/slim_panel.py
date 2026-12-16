@@ -1189,9 +1189,6 @@ class _Panel:
         if not load()['assistant_access']:
             set_state(assistant_access=True)
         from integrations.cadwiz_plugin.setup_panel import connect
-        choose = getattr(self.bridge(), "select_current", None)
-        if callable(choose):
-            choose()
         connect(self)
         self.refresh()
 

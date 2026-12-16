@@ -27,7 +27,8 @@ def worker(config):
     d=A.openDocument(str(model)) if model.exists() else plate('RecoveryPlate')
     d.recompute();d.saveAs(str(model))
     session=PluginSession(app=A,project_root=folder/'projects',log_path=folder/f'calls-{os.getpid()}.jsonl')
-    b=Bridge(session.call,run_on_gui=lambda fn:fn(),info_path=folder/'bridges'/f'{os.getpid()}.json').start()
+    b=Bridge(session.call,run_on_gui=lambda fn:fn(),info_path=folder/'bridges'/f'{os.getpid()}.json',
+             installation_id=config['installation_id']).start()
     def documents():return [{'name':x.Name,'file':x.FileName,'active':x is A.ActiveDocument} for x in A.listDocuments().values()]
     b.document_provider=documents;b.documents=documents()
     if config['select']:b.select_current()
@@ -66,10 +67,10 @@ def run():
     from integrations.cadwiz_plugin import server,session
     session.plugin_data_dir=lambda:folder
     processes=[]
-    def launch(select):
+    def launch(select, installation_id="native-install-a"):
         for name in ['stop','ready.json']:
             if (folder/name).exists():(folder/name).unlink()
-        env=dict(os.environ);env['CADWIZ_NATIVE_BRIDGE_WORKER']=json.dumps({'folder':str(folder),'select':select})
+        env=dict(os.environ);env['CADWIZ_NATIVE_BRIDGE_WORKER']=json.dumps({'folder':str(folder),'select':select,'installation_id':installation_id})
         log=open(folder/f'worker-{len(processes)}.log','w')
         p=subprocess.Popen([sys.executable,str(Path(__file__).resolve())],env=env,stdout=log,stderr=log)
         processes.append((p,log))
@@ -105,7 +106,18 @@ def run():
         final=json.loads((folder/f'final-{reopened.pid}.json').read_text())
         assert final['valid'] and final['sketches_constrained'] and abs(final['width']-47)<.001
         assert 'Sketcher::SketchObject' in final['types'] and 'PartDesign::Pad' in final['types']
-        print(json.dumps({'result':'PASS','scope':'real headless FreeCAD process restart, first inspection without Connect, client-cache restart and production PluginSession authorized edit/save/reopen; no GUI or Mac hardware claim','pids':[p.pid for p,_ in processes],'evidence':str(folder),'final':final},indent=2))
+        # A different installation sharing the same profile/document is not a
+        # restart. Require explicit selection even when its bridge authenticates.
+        foreign=launch(False, "native-install-b")
+        assert not server.call('inspect_document',{})['ok']
+        assert not server.call('edit_object',{'parameters':{'Params.Width':'99 mm'}})['ok']
+        assert json.loads((folder/'selected-window.json').read_text())['pid']==reopened.pid
+        (folder/'select').touch()
+        wait(lambda: not (folder/'select').exists())
+        assert server.call('inspect_document',{})['ok']
+        assert server._bridge()['pid']==foreign.pid
+        (folder/'stop').touch();foreign.wait(timeout=30);assert foreign.returncode==0
+        print(json.dumps({'result':'PASS','scope':'real headless FreeCAD process restart, first inspection without Connect, client-cache restart, cross-installation selection guard and production PluginSession authorized edit/save/reopen; no GUI or Mac hardware claim','pids':[p.pid for p,_ in processes],'evidence':str(folder),'final':final},indent=2))
     finally:
         (folder/'stop').touch()
         for p,log in processes:

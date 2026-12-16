@@ -6,6 +6,12 @@ from pathlib import Path
 from . import install_setup as setup
 
 
+def _select_window(panel) -> None:
+    choose = getattr(panel.bridge(), "select_current", None)
+    if callable(choose):
+        choose()
+
+
 def connect(panel) -> None:
     qt = panel.QtWidgets
     app = str(getattr(panel.prefs, "ai_app", "claude"))
@@ -15,13 +21,33 @@ def connect(panel) -> None:
             return
         app = "claude" if app.startswith("Claude") else "chatgpt"
     try:
+        from .flatpak_transport import in_sandbox
+        if in_sandbox():
+            from . import setup_startup
+            if setup_startup.status["code"] != "CW-SETUP-FLATPAK-HOST":
+                raise ValueError(setup_startup.status["message"])
+            mode = "claude" if app == "claude" else "codex-cli" if app == "codex_cli" else "codex"
+            command = "python3.11 CADWiz/src/integrations/cadwiz_plugin/flatpak_host.py --connect " + mode
+            answer = qt.QMessageBox.question(panel.content, "Select Flatpak FreeCAD",
+                "Select this FreeCAD window for your host assistant? No permissions will change.",
+                qt.QMessageBox.Yes | qt.QMessageBox.No)
+            if answer == qt.QMessageBox.Yes:
+                _select_window(panel)
+                qt.QApplication.clipboard().setText(command)
+                qt.QMessageBox.information(panel.content, "Host connection setup",
+                     "Extract the trusted CADWiz release ZIP separately on the host. Open a terminal in that extracted release folder (not the Flatpak add-on folder) and run this copied command:\n" + command +
+                     "\nRestart the assistant after host setup. A Flatpak restart requires selecting its window again.")
+            return
         if app == "codex_cli":
             from .codex_cli import probe
             check = probe()
             if not check.get("authenticated"):
                 qt.QMessageBox.information(panel.content, "Codex CLI: " + check["state"], check["guidance"])
                 return
-        info = setup.runtime()
+        from . import setup_startup
+        info = setup_startup.current_runtime
+        if info is None:
+            raise ValueError(setup_startup.status["message"])
         if app == "codex_cli":
             info = dict(info, client_app="codex_cli")
         if app == "claude":
@@ -39,6 +65,8 @@ def connect(panel) -> None:
                 if migrated:
                     setup.undo_claude()
                 raise ValueError("CW-SETUP-OPEN: Open Claude Desktop, Settings, Extensions, and install " + str(bundle))
+            setup.select_runtime(info)
+            _select_window(panel)
             if migrated:
                 qt.QMessageBox.information(panel.content, "Finish the Claude upgrade", "After pressing Install in Claude, fully quit and reopen Claude to stop its old connector process. Your old CADWiz entry is backed up and Undo is available.")
         else:
@@ -47,7 +75,8 @@ def connect(panel) -> None:
             import tomllib
             path = setup.config_path()
             existing = tomllib.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
-            if existing.get("mcp_servers", {}).get("cadwiz") == values:
+            if existing.get("mcp_servers", {}).get("cadwiz") == values and setup.is_selected(info):
+                _select_window(panel)
                 qt.QMessageBox.information(panel.content, "Codex connection configured", "Open Codex and ask: What’s open in FreeCAD? If it was already open, fully quit and reopen it to load the CADWiz connection. Your existing configuration was kept.")
                 return
             text = ("Add CADWiz to Codex on this computer?\n\n"
@@ -57,7 +86,8 @@ def connect(panel) -> None:
             answer = qt.QMessageBox.question(panel.content, "Connect Codex", text, qt.QMessageBox.Yes | qt.QMessageBox.No)
             if answer != qt.QMessageBox.Yes:
                 return
-            setup.connect(info)
+            setup.connect_selected(info)
+            _select_window(panel)
             qt.QMessageBox.information(panel.content, "Connection saved", "Fully quit and reopen Codex, then ask: What's open in FreeCAD? The light turns green after that assistant checks in.")
     except Exception as error:
         qt.QMessageBox.warning(panel.content, "CADWiz connection", str(error))
@@ -65,6 +95,17 @@ def connect(panel) -> None:
 
 def undo(panel) -> None:
     try:
+        from .flatpak_transport import in_sandbox
+        if in_sandbox():
+            if str(getattr(panel.prefs, "ai_app", "claude")) == "claude":
+                panel.QtWidgets.QMessageBox.information(panel.content, "Undo Claude connection",
+                    "Remove the CADWiz extension in host Claude Desktop Settings > Extensions, then restart Claude.")
+                return
+            command = "python3.11 CADWiz/src/integrations/cadwiz_plugin/flatpak_host.py --undo"
+            panel.QtWidgets.QApplication.clipboard().setText(command)
+            panel.QtWidgets.QMessageBox.information(panel.content, "Host connection undo",
+                "Run this copied command in the separately extracted trusted host release folder:\n" + command)
+            return
         if (setup.data_dir() / "duplicate-undo.json").exists():
             setup.undo_duplicates()
             panel.QtWidgets.QMessageBox.information(panel.content, "Old add-on restored", "The previous add-on folder was restored. Restart FreeCAD. No models were deleted.")

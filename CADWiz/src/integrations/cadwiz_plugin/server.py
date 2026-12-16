@@ -122,11 +122,14 @@ def _bridges() -> list[dict[str, Any]]:
     """Every FreeCAD that has the CADWiz bridge running, newest first."""
     from integrations.cadwiz_plugin.session import plugin_data_dir
 
+    from integrations.cadwiz_plugin.flatpak_transport import selected_host
+    flatpak = selected_host()
+    installation = os.environ.get("CADWIZ_FLATPAK_INSTALLATION", "")
     found = []
     for path in (plugin_data_dir() / "bridges").glob("*.json"):
         try:
             info = json.loads(path.read_text(encoding="utf-8"))
-            if (isinstance(info, dict) and type(info.get("pid")) is int and info["pid"] > 0
+            if (isinstance(info, dict) and (info.get("route") == "flatpak") == flatpak and type(info.get("pid")) is int and info["pid"] > 0
                     and type(info.get("port")) is int and 0 < info["port"] < 65536
                     and isinstance(info.get("token"), str) and info["token"]):
                 found.append(info)
@@ -140,7 +143,7 @@ def _alive(info: dict[str, Any]) -> bool:
         reply = _send(info, "hello", {"client": client_name()}, timeout=3)
         if not isinstance(reply, dict) or reply.get("ok") is not True or reply.get("freecad_pid") != info.get("pid"):
             return False
-        for key in ("instance_id", "started_utc"):
+        for key in ("instance_id", "started_utc", "installation_id"):
             if key == 'started_utc' and not info.get('instance_id') and key not in reply:
                 continue  # Legacy authenticated bridge: no document recovery metadata.
             if info.get(key) and reply.get(key) != info[key]:
@@ -208,6 +211,10 @@ def _process_exited(pid: int) -> bool:
 def _resume_after_restart(previous: dict[str, Any], selected: dict[str, Any]) -> dict[str, Any] | None:
     # Recover transport after a genuinely exited process, never a temporary
     # outage, explicit PID pin, corrupt selection or another still-open window.
+    from integrations.cadwiz_plugin.flatpak_transport import selected_host
+    # Sandbox PIDs cannot be authenticated by probing the host process table.
+    if selected_host() or previous.get("route") == "flatpak":
+        return None
     if not previous.get('instance_id') or not _process_exited(previous.get('pid')):
         return None
     from integrations.cadwiz_plugin.runtime_control import access_error
@@ -217,6 +224,8 @@ def _resume_after_restart(previous: dict[str, Any], selected: dict[str, Any]) ->
     if len(live) != 1 or not live[0].get('instance_id'):
         return None
     info = live[0]
+    if previous.get("installation_id") != info.get("installation_id"):
+        return None  # Never silently redirect to another FreeCAD installation.
     if selected:
         from integrations.cadwiz_plugin.session import plugin_data_dir
         from integrations.cadwiz_plugin.install_setup import atomic_write
@@ -224,6 +233,8 @@ def _resume_after_restart(previous: dict[str, Any], selected: dict[str, Any]) ->
         if _selected_window() != selected:
             return None
         identity = {key: info[key] for key in ('pid', 'started_utc', 'instance_id')}
+        if info.get('installation_id'):
+            identity['installation_id'] = info['installation_id']
         active = next((d for d in info.get('documents', []) if d.get('active')), None)
         if active:
             identity['document'] = active
@@ -248,16 +259,24 @@ def _bridge_locked() -> dict[str, Any] | None:
     open. Document intent is enforced separately by PluginSession. No operation
     here launches/closes FreeCAD or replays a previously submitted CAD operation.
     """
+    from integrations.cadwiz_plugin.flatpak_transport import selected_host
+    flatpak = selected_host()
     requested = os.environ.get("CADWIZ_FREECAD_PID", "").strip()
+    if flatpak and requested:
+        return None
     selected = _selected_window() if not requested else {}
     if selected:
         for info in _bridges():
             keys = ("pid", "started_utc", "instance_id") if selected.get("instance_id") else ("pid", "started_utc")
+            if selected.get("installation_id"):
+                keys += ("installation_id",)
             if all(info.get(key) == selected.get(key) for key in keys) and _alive(info):
                 _chosen.clear()
                 _chosen.update(info)
                 return _chosen
         return _resume_after_restart(selected, selected)
+    if flatpak:
+        return None  # Explicit window selection required for sandbox restart.
     if _chosen and (not requested or str(_chosen.get("pid")) == requested):
         if _alive(_chosen):
             return _chosen
@@ -341,9 +360,10 @@ def _recovery_status() -> tuple[dict[str, Any], dict[str, Any] | None]:
     def same_file(value):
         # No case folding on POSIX: macOS may use a case-sensitive filesystem.
         return bool(value and expected and os.path.normcase(os.path.abspath(value)) == os.path.normcase(os.path.abspath(expected)))
-    matching = [i for i in live if any(d.get("active") and same_file(d.get("file"))
+    matching = [i for i in live if i.get("installation_id") == selected.get("installation_id") and any(d.get("active") and same_file(d.get("file"))
                 for d in i.get("documents", []) if isinstance(d, dict))]
-    candidate = matching[0] if len(matching) == 1 and not os.environ.get("CADWIZ_FREECAD_PID", "").strip() else None
+    from integrations.cadwiz_plugin.flatpak_transport import selected_host
+    candidate = matching[0] if not selected_host() and len(matching) == 1 and not os.environ.get("CADWIZ_FREECAD_PID", "").strip() else None
     reason = "matching_document_read_only" if candidate else ("selection_required" if live else "no_reachable_bridge")
     guidance = ("Found the same saved document in a replacement FreeCAD window. Read-only inspection is available; "
                 "press Connect in that window before editing." if candidate else

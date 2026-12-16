@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import sys
 
-VERSION = '1.1.4'
+VERSION = '1.1.5'
 REGISTRY = r'Software\Microsoft\Windows\CurrentVersion\Uninstall\CADWiz'
 
 

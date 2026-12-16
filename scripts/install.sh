@@ -48,13 +48,39 @@ else
       done
       ;;
     Linux)
+      match_paths=()
+      probe='import FreeCAD; assert tuple(map(int, FreeCAD.Version()[:2])) >= (1,1); assert FreeCAD.getUserAppDataDir()'
       for name in freecad-python python3; do
         candidate="$(command -v "$name" || true)"
-        if [ -n "$candidate" ] && "$candidate" -c 'import FreeCAD; assert tuple(map(int, FreeCAD.Version()[:2])) >= (1,1)' >/dev/null 2>&1; then
-          matches+=("$candidate")
-          break
+        [ -n "$candidate" ] || continue
+        canonical="$(readlink -f "$candidate")"
+        libraries=("")
+        # Debian/MX installations may keep FreeCAD.so outside Python's default path.
+        # Only inspect fixed system locations, never arbitrary downloaded files.
+        if ! "$candidate" -c "$probe" >/dev/null 2>&1; then
+          libraries=()
+          for directory in /usr/lib/freecad/lib /usr/lib/freecad-python3/lib; do
+            if [ -f "$directory/FreeCAD.so" ]; then
+              libraries+=("$(readlink -f "$directory")")
+            fi
+          done
         fi
+        for library in "${libraries[@]}"; do
+          search_path="${PYTHONPATH:-}"
+          if [ -n "$library" ]; then search_path="$library${search_path:+:$search_path}"; fi
+          if PYTHONPATH="$search_path" "$candidate" -c "$probe" >/dev/null 2>&1; then
+            duplicate=false
+            for index in "${!matches[@]}"; do
+              if [ "${matches[$index]}" = "$canonical" ] && [ "${match_paths[$index]}" = "$search_path" ]; then duplicate=true; fi
+            done
+            if [ "$duplicate" = false ]; then
+              matches+=("$canonical")
+              match_paths+=("$search_path")
+            fi
+          fi
+        done
       done
+      if [ "${#matches[@]}" -eq 1 ]; then export PYTHONPATH="${match_paths[0]}"; fi
       ;;
     *) fail 'Use the Windows Setup.exe on Windows.' ;;
   esac
