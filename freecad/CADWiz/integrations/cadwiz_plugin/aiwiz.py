@@ -47,12 +47,8 @@ class AIWizPage:
         qt = panel.QtWidgets
         self.page = qt.QTabWidget(panel.full)
         self.page.setObjectName('CADWiz_AIWiz')
-        self.page.setStyleSheet('QTabBar::tab {padding: 10px 12px;} '
-                                'QTabBar::tab:selected {color: #175fa8; font-weight: bold;} '
-                                'QGroupBox {background: #ffffff; border: 1px solid #cbd9e8; '
-                                'border-radius: 10px; margin-top: 12px; padding: 16px 10px 10px; font-weight: bold;} '
-                                'QGroupBox::title {subcontrol-origin: margin; left: 12px; color: #174a78;} '
-                                'QPushButton {padding: 9px 12px; min-height: 24px; border-radius: 7px; '
+        # Tabs and boxes take the panel's look (style_sheet), whatever FreeCAD's theme is.
+        self.page.setStyleSheet('QPushButton {padding: 9px 12px; min-height: 24px; border-radius: 7px; '
                                 'border: 1px solid #a8bfd8; background: #edf4fc; color: #174a78;} '
                                 'QPushButton:hover {background: #dceaf9;} '
                                 'QPushButton:focus {border: 2px solid #175fa8;}')

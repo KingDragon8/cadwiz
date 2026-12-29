@@ -52,7 +52,7 @@ from ...ai_freecad_core.visual_communications.anchored import (
 from ...ai_freecad_core.visual_communications.contracts import VisualMarkAuthor, VisualMarkKind
 
 # ---- colours and words ------------------------------------------------------------------
-GREEN, RED, GREY, AMBER = "#1E8E3E", "#D93025", "#8A8F98", "#E37400"
+GREEN, RED, GREY, AMBER = "#1E8E3E", "#D93025", "#5F6670", "#E37400"
 WORDMARK_BLUE = "#42A5F5"           # founder's choice 2026-10-18: the light demo blue
 FOUNDER_BLUE = "#1565C0"
 CLAUDE_ORANGE = "#E8710A"
@@ -1909,7 +1909,7 @@ class _Panel:
             text += " · Unsaved changes: recheck model health."
         from html import escape
         self.editability_label.setText(escape(text).replace('\n', '<br>') +
-                                      '<br><a href="cadwiz:editability">Check each part / prepare an editable handoff</a>')
+                                      '<br><a style="color: #1565C0" href="cadwiz:editability">Check each part / prepare an editable handoff</a>')
         self.apply_folds()
         shown = self.screen().shown
         read = shown.get("read_by_claude_utc") if shown else None
@@ -1976,6 +1976,14 @@ QFrame[role='section'] QLabel, QFrame[role='problem'] QLabel {{ border: none; ba
 QWidget#CADWiz_Slim_Panel QLineEdit, QWidget#CADWiz_Slim_Panel QComboBox {{ font-size: {px}px; padding: 4px 6px;
     color: {INK}; background: white; border: 1px solid #C7CBE8; border-radius: 4px; }}
 QFrame#CADWiz_Strip {{ background: #F4F5FD; }}
+QWidget#CADWiz_Slim_Panel QGroupBox {{ font-size: {px}px; background: white; color: {INK}; border: 1px solid #C7CBE8; border-radius: 8px;
+    margin-top: {px + 18}px; padding: 8px; font-weight: 700; }}
+QWidget#CADWiz_Slim_Panel QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 4px; top: 4px; color: {INK}; background: transparent; }}
+QWidget#CADWiz_Slim_Panel QGroupBox QLabel {{ background: transparent; font-weight: 400; }}
+QWidget#CADWiz_Slim_Panel QGroupBox QPushButton {{ font-weight: 400; }}
+QWidget#CADWiz_Slim_Panel QTabWidget::pane {{ border: 1px solid #C7CBE8; background: #F4F5FD; }}
+QWidget#CADWiz_Slim_Panel QTabBar::tab {{ font-size: {px - 2}px; background: #E4E8F5; color: {INK}; padding: 10px 12px; border: 1px solid #C7CBE8; }}
+QWidget#CADWiz_Slim_Panel QTabBar::tab:selected {{ background: white; color: {FOUNDER_BLUE}; font-weight: 700; }}
 QWidget#CADWiz_Slim_Panel QDialog {{ background: #F4F5FD; color: {INK}; }}
 QWidget#CADWiz_Slim_Panel QDialog QLabel, QWidget#CADWiz_Slim_Panel QDialog QCheckBox {{ background: transparent; }}
 """

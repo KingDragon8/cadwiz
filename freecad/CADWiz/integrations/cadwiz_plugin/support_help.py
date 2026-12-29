@@ -32,7 +32,6 @@ def build_help_page(panel, details=None):
 
     def section(name, title, words, button_text, callback):
         box = W.QGroupBox(title, inner)
-        box.setStyleSheet('QGroupBox { font-size: 16px; font-weight: 700; } QGroupBox QLabel, QGroupBox QPushButton { font-weight: 400; }')
         box.setObjectName(name)
         column = W.QVBoxLayout(box)
         label = W.QLabel(words, box)

@@ -92,6 +92,10 @@ jobs:
           exit $status
       - name: Native parametric construction, mutation and persistence
         run: squashfs-root/usr/bin/freecadcmd scripts/ci/native_parametric_check.py
+      - name: A new user's first connection, in the light and dark themes
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libegl1 libopengl0 libxcb-cursor0 libxkbcommon-x11-0
+          scripts/ci/run_first_connection_simulation.sh squashfs-root first-connection
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -107,6 +111,7 @@ jobs:
         with:
           name: linux-native-geometry-and-motion
           path: |
+            first-connection/
             herringbone-report.json
             herringbone-sections.json
             native-motion-report.json
