@@ -270,10 +270,7 @@ def test_old_version_records_without_the_broken_field_still_read(tmp_path) -> No
 # ---- the server -------------------------------------------------------------------------------
 
 def test_the_server_offers_the_three_new_tools_and_tells_claude_when_to_use_them() -> None:
-    import asyncio
-
-    server = plugin_server.build_server()
-    tools = {t.name: t for t in asyncio.run(server.list_tools())}
+    tools = plugin_server.build_server().tools
     assert {"shown_to_claude", "mark_for_user", "get_selection"} <= set(tools)
     assert "Show Claude" in tools["shown_to_claude"].description
     assert "picture_xy" in tools["mark_for_user"].description

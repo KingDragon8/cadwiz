@@ -135,11 +135,8 @@ def test_the_tool_set_is_the_founders_list() -> None:
 
 
 def test_the_server_offers_exactly_those_tools_with_the_instructions() -> None:
-    import asyncio
-
-    server = plugin_server.build_server()
-    tools = {t.name for t in asyncio.run(server.list_tools())}
-    assert tools == set(TOOL_NAMES) | set(plugin_server.SERVER_TOOLS)
+    tools = plugin_server.build_server().tools
+    assert set(tools) == set(TOOL_NAMES) | set(plugin_server.SERVER_TOOLS) | {"edit_shape"}
     text = plugin_server.INSTRUCTIONS
     for rule in ("Measure instead of asking", "adopt and edit THAT object", "backed up", "render", "assumptions in one line",
                  "inches and millimetres", "sources and licences", "the user's own picture always wins", "never show them raw errors",
@@ -283,7 +280,6 @@ def test_the_server_says_plainly_when_freecad_is_not_open(monkeypatch, tmp_path)
 def test_a_reply_with_pictures_reaches_claude_as_text_and_images(monkeypatch, tmp_path) -> None:
     """Found by the real witness session, 2026-10-12: FastMCP's structured output
     could not carry a picture, so the edit's reply never reached Claude."""
-    import asyncio
     import struct
     import zlib
 
@@ -295,10 +291,30 @@ def test_a_reply_with_pictures_reaches_claude_as_text_and_images(monkeypatch, tm
            + struct.pack(">I", zlib.crc32(b"IDAT" + zlib.compress(raw))) + struct.pack(">I", 0) + b"IEND" + struct.pack(">I", zlib.crc32(b"IEND")))
     picture.write_bytes(png)
     monkeypatch.setattr(plugin_server, "call", lambda tool, args: {"ok": True, "version": 2, "images": [str(picture)], "after": {"height_mm": 88.79}})
-    result = asyncio.run(plugin_server.build_server().call_tool("edit_object", {"inner_bottom_circumference_mm": 902}))
-    content = result[0] if isinstance(result, tuple) else result
-    assert [c.type for c in content] == ["text", "image"]
-    assert json.loads(content[0].text)["after"]["height_mm"] == 88.79
+    content = plugin_server.build_server().call("edit_object", {"inner_bottom_circumference_mm": 902})["content"]
+    assert [c["type"] for c in content] == ["text", "image"]
+    assert json.loads(content[0]["text"])["after"]["height_mm"] == 88.79
+
+
+def test_running_code_is_kept_apart_from_looking_and_resizing(monkeypatch) -> None:
+    """What the AI app asks the user about depends on this: the tools that run code or
+    take a file say so, resizing takes no code, and nothing tells the AI to avoid approval."""
+    sent = []
+    monkeypatch.setattr(plugin_server, "call", lambda tool, args: sent.append((tool, args)) or {"ok": True})
+    server = plugin_server.build_server()
+    takes_code = {name for name, tool in server.tools.items() if {"code", "script"} & set(tool.hints)}
+    assert takes_code == {"build_model", "edit_shape"}
+    reads_only = {name for name, tool in server.tools.items() if tool.annotations["readOnlyHint"]}
+    for name in reads_only:
+        assert not {"code", "script", "path", "url", "source", "working_file", "replacement_file"} & set(server.tools[name].hints), name
+    assert not reads_only & {"build_model", "edit_shape", "edit_object", "versions", "export", "save_document", "open_document", "import_mesh",
+                             "mesh_edit", "swap_part", "repair_mesh", "annular_edit", "document_operation", "cadwiz_send_feedback"}
+    assert server.call("edit_object", {"script": "import os"})["isError"] and not sent
+    assert not server.call("edit_shape", {"script": "doc.Box"})["isError"]
+    assert sent[0][0] == "edit_object" and sent[0][1]["script"] == "doc.Box"
+    words = (plugin_server.INSTRUCTIONS + " ".join(t.description for t in server.tools.values())).lower()
+    for phrase in ("always allow", "allow always", "auto-approve", "without asking for approval", "skip approval"):
+        assert phrase not in words
 
 
 # ---- the slim panel (Part 4) ---------------------------------------------------------------

@@ -78,6 +78,14 @@ INSTRUCTIONS += """
 """
 
 INSTRUCTIONS += """
+- build_model and edit_shape run code you wrote, so the user's AI app asks them to approve each run. Respect
+  that: never suggest turning approval off. Keep it to one approval per part: plan first, then send the whole
+  part in ONE build_model call, complete with its named dimensions and finishing, not feature by feature.
+  Change sizes with edit_object (no code), giving every size in the same call. Before a build, say in one plain
+  sentence what the code will make, so they know what they are approving.
+"""
+
+INSTRUCTIONS += """
 - Recognize status intent without slash syntax. For 'Am I connected?', 'What is my AI status?',
   'Is my account working?', or login/status questions, call diagnostic_status with the user's question.
   Use connection_status for FreeCAD instance discovery. Report authentication, MCP heartbeat,
@@ -391,16 +399,17 @@ def help_desk() -> Any:
 
 
 def build_server() -> Any:
-    from mcp.server.fastmcp import FastMCP, Image
+    from integrations.cadwiz_plugin.install_setup import VERSION
+    from integrations.cadwiz_plugin.mcp_stdio import Image, Server
 
-    server = FastMCP("CADWiz", instructions=INSTRUCTIONS)
+    server = Server("CADWiz", version=VERSION, instructions=INSTRUCTIONS)
 
-    @server.tool(structured_output=False)
+    @server.tool("Check the FreeCAD connection", read_only=True)
     def connection_status() -> str:
         """Read-only authenticated discovery. Never switches the edit target or exposes tokens."""
         return json.dumps(connection_report())
 
-    @server.tool(structured_output=False)
+    @server.tool("Check connection and sign-in status", read_only=True)
     def diagnostic_status(question: str = "Am I connected?") -> str:
         """Native status for ordinary-language connection, login and account questions. No inference or login."""
         from integrations.cadwiz_plugin.diagnostics import status_report
@@ -412,54 +421,54 @@ def build_server() -> Any:
         parts.extend(Image(path=str(p)) for p in images[:6])
         return parts
 
-    @server.tool(structured_output=False)
+    @server.tool("Look at the open model", read_only=True)
     def inspect_document(document: str | None = None, summary_only: bool = False) -> list[Any]:
         """For filenames and last edit status use summary_only=True. Full inspection includes documents, object tree (types, parametric features, sketches and constraints, spreadsheets), how the main object was built, its editability level (E0-E4), key measurements and versions."""
         return reply(call("inspect_document", {"document": document, **({"summary_only": True} if summary_only else {})}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Check how editable the model is", read_only=True)
     def model_health(document: str | None = None, parameters: list[str] | None = None) -> list[Any]:
         """Prepare a checked native handoff copy and per-part editing instructions with its file hash. Probe up to twelve representative controls, or up to sixteen exact parameter names from inspect_document.part_editability. Explicitly reports untested/failed controls; never changes the accepted model."""
         return reply(call("model_health", {"document": document, "parameters": parameters}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Show or hide construction lines")
     def construction_visibility(show: bool = False, document: str | None = None) -> list[Any]:
         """Show or hide construction sketches, origins and reference axes without deleting them. Save the document to keep this viewing choice."""
         return reply(call("construction_visibility", {"show": show, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Measure the model", read_only=True)
     def measure(question: str = "", object: str | None = None, document: str | None = None) -> list[Any]:  # noqa: A002
         """Measure the open model: overall size, wall thickness, openings (inside size, distance around), hole sizes and spacing, any named distance, diameter or circumference, volume. Ask in plain words, e.g. "inside circumference at the bottom opening". Answers in mm and inches."""
         return reply(call("measure", {"question": question, "object": object, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Take pictures of the model", read_only=True)
     def render(views: list[str] | None = None, section: bool = False, current_view: bool = True, object: str | None = None,  # noqa: A002
                document: str | None = None) -> list[Any]:
         """Pictures of the model: views such as iso, front, top, right; section=true for a cut-away; current_view=true adds the user's own 3D view."""
         return reply(call("render", {"views": views, "section": section, "current_view": current_view, "object": object, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Make a drawing sheet")
     def drawing(dimensions: list[dict[str, Any]] | None = None, section: str = "auto", note: str = "",
                 document: str | None = None) -> list[Any]:
         """A technical drawing sheet of the open model, shown on their CADWiz screen and saved as SVG and PDF (Letter, landscape): front, top and right views (third-angle; a hollow part gets SECTION A-A instead of the right view), a 3D view, overall sizes in inches with mm, and a title block. `dimensions` adds any they ask for: [{"view": "front"|"top"|"right"|"section", "start": [x, y, z], "end": [x, y, z], "label": optional words, "offset": sheet mm, + below/right of the line, - above/left}] with points in model mm (measure them, or take them from their marks). `section`: "auto", "on" or "off"."""
         return reply(call("drawing", {"dimensions": dimensions, "section": section, "note": note, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Choose which file to work on")
     def document_operation(mode: str, document: str | None = None, source_path: str | None = None, target_path: str | None = None) -> list[Any]:
         """FIRST bind the user's document intent: inspect, modify, variant or new. For a new variant give the EXACT source_path and a new target_path; never substitute a similarly named file. Creates/activates a separate working copy and protects other documents for subsequent edits. Use mode=modify only when the user explicitly asked to edit that existing document."""
         return reply(call('document_operation', {'mode': mode, 'document': document, 'source_path': source_path, 'target_path': target_path}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Find the selected face or edge", read_only=True)
     def resolve_geometry(reference: dict[str, Any] | None = None, object: str | None = None, element: str | None = None, document: str | None = None) -> list[Any]:  # noqa: A002
         """Resolve a selected native face/edge to measured geometry and a document revision. Pass reference to revalidate after recompute. A screenshot/visual mark is not proof of geometric resolution; ambiguous or stale references fail safely."""
         return reply(call('resolve_geometry', {'reference': reference, 'object': object, 'element': element, 'document': document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Resize a ring or groove")
     def annular_edit(intent: dict[str, Any], document: str | None = None) -> list[Any]:
         """Verified native annular Pocket/Pad edit after document_operation. intent: reference from resolve_geometry (select Body face), body, feature, sketch, inner_geometry/outer_geometry indices, kind groove|ridge, direction inward|outward|none, amount_mm, dimension radial|diametric, optional depth_change_mm. Inward lowers inner radius, preserves outer radius. Width and depth are independent. Checks actual B-rep walls, whole-solid material difference, history and save/reopen. Unsupported/ambiguous geometry never receives VERIFIED SUCCESS. Never claim dimensional verification from build_model/edit_object's execution alone."""
         return reply(call('annular_edit', {'intent': intent, 'document': document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Build with code")
     def build_model(code: str, document: str | None = None, note: str = "", new_document: str | None = None,
                     intentional_curve_changes: list[str] | None = None, design_action_id: str | None = None) -> list[Any]:
         """Run FreeCAD Python that creates or edits objects in `doc`: the open document, or -- for something NEW -- a fresh document named `new_document` (use this for a new part so it never lands inside the user's open model). Runs sandboxed (no network, files or programs) on a copy; the user's file is backed up first, the result becomes a new version and appears in their FreeCAD. On failure you get the exact error and line."""
@@ -470,110 +479,113 @@ def build_server() -> Any:
             arguments['intentional_curve_changes'] = intentional_curve_changes
         return reply(call("build_model", arguments))
 
-    @server.tool(structured_output=False)
-    def edit_object(object: str | None = None, parameters: dict[str, Any] | None = None, script: str | None = None,  # noqa: A002
+    @server.tool("Change sizes")
+    def edit_object(object: str | None = None, parameters: dict[str, Any] | None = None,  # noqa: A002
                     inner_bottom_circumference_mm: float | None = None, note: str = "", document: str | None = None,
                     intentional_curve_changes: list[str] | None = None) -> list[Any]:
-        """Change an existing object: `parameters` for named values of a parametric model (e.g. {"Params.wall": "2 mm"}, {"Cone.Radius1": "30 mm"}); `script` for shape operations on a fixed solid or mesh (boolean, offset/thicken, scale, fillet) editing `doc` in place; or `inner_bottom_circumference_mm` to resize a lofted ring body (e.g. a helmet shell) by its rings, keeping wall and bladder thickness, height and top. Backed up first; a new version."""
-        arguments = {"object": object, "parameters": parameters, "script": script,
+        """Change sizes of an existing object, without code: `parameters` for named values of a parametric model (e.g. {"Params.wall": "2 mm"}, {"Cone.Radius1": "30 mm"}), as many as the request needs in ONE call; or `inner_bottom_circumference_mm` to resize a lofted ring body (e.g. a helmet shell) by its rings, keeping wall and bladder thickness, height and top. Use this for every size change it can make. Backed up first; a new version."""
+        arguments = {"object": object, "parameters": parameters,
                      "inner_bottom_circumference_mm": inner_bottom_circumference_mm, "note": note, "document": document}
         if intentional_curve_changes:
             arguments['intentional_curve_changes'] = intentional_curve_changes
         return reply(call("edit_object", arguments))
 
-    @server.tool(structured_output=False)
+    @server.tool("Edit a shape with code")
+    def edit_shape(script: str, object: str | None = None, note: str = "", document: str | None = None,  # noqa: A002
+                   intentional_curve_changes: list[str] | None = None) -> list[Any]:
+        """Run FreeCAD Python that changes an existing fixed solid or mesh in `doc`, in place (boolean, offset/thicken, scale, fillet). Only when edit_object cannot make the change. Put the whole change in one script. Runs sandboxed (no network, files or programs) on a copy; backed up first; a new version."""
+        arguments = {"object": object, "script": script, "note": note, "document": document}
+        if intentional_curve_changes:
+            arguments['intentional_curve_changes'] = intentional_curve_changes
+        return reply(call("edit_object", arguments))
+
+    @server.tool("List, save or restore versions")
     def versions(action: str = "list", version: int | None = None, other: int | None = None, document: str | None = None) -> list[Any]:
         """Versions of the open model: action = list | save | restore (go back to `version`, exactly) | compare (`version` with `other`)."""
         return reply(call("versions", {"action": action, "version": version, "other": other, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Check the model for printing", read_only=True)
     def check_print(printer: str = "", document: str | None = None) -> list[Any]:
         """Check the model against the user's printer profile: bed fit, overhangs, thin walls, closed (manifold) solid."""
         return reply(call("check_print", {"printer": printer, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Export the model")
     def export(format: str, document: str | None = None) -> list[Any]:  # noqa: A002
         """Export the current version as stl, 3mf, step or fcstd into the project folder. Only when the user asks for a file."""
         return reply(call("export", {"format": format, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Open a FreeCAD file")
     def open_document(path: str) -> list[Any]:
         """Open a FreeCAD file from the user's CAD folders."""
         return reply(call("open_document", {"path": path}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Save the model")
     def save_document(document: str | None = None, path: str | None = None) -> list[Any]:
         """Save the open document (backed up first), or save it under a new name inside their CAD folders (never over an existing file)."""
         return reply(call("save_document", {"document": document, "path": path}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Keep the design notes")
     def design_record(action: str = "get", fields: dict[str, Any] | None = None, document: str | None = None) -> list[Any]:
         """Read or update the Design Contract: intent, named dimensions with units, features, relationships, requirements (name, metric, target, tolerance), assumptions."""
         return reply(call("design_record", {"action": action, "fields": fields, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Check the design against its notes", read_only=True)
     def contract_check(document: str | None = None) -> list[Any]:
         """Check each requirement of the Design Contract against the measured model: pass/fail with the measured value."""
         return reply(call("contract_check", {"document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("See what you are showing", read_only=True)
     def shown_to_claude() -> list[Any]:
         """What the user is showing you: the frame they froze with the Show Claude button on their CADWiz screen -- the picture with their numbered marks (blue; yours are orange), every mark anchored on the model in mm with the object and face it sits on, what they had selected, the view, and the document's version. Call this FIRST whenever they say "this", "here" or "that". Reading it tells their screen "Claude has it"."""
         return reply(call("shown_to_claude", {}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Mark the CADWiz screen")
     def mark_for_user(marks: list[dict[str, Any]] | None = None, clear_previous: bool = True, document: str | None = None) -> list[Any]:
         """Draw on the user's CADWiz screen, in orange, anchored to the model so each mark stays on its spot as they turn it. Each mark: {"kind": point | circle | box | highlight | lasso | arrow | measure | note, "at": [x, y, z] in mm, or "on": an object or one of its faces/edges/vertices such as "Pad.Face6", or "picture_xy": [x, y] as fractions across and down the frame they showed you; "to": the same forms, for where an arrow or measure ends or a box's far corner (a box or highlight "on" a face needs none); "radius_mm" for a circle; "points": three or more places for a lasso; "text": a short note}. clear_previous (default true) takes your earlier marks off first; marks=[] with clear_previous=true just clears them. Returns a picture of their screen with your marks."""
         return reply(call("mark_for_user", {"marks": marks or [], "clear_previous": clear_previous, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("See what is selected", read_only=True)
     def get_selection(document: str | None = None) -> list[Any]:
         """What the user has selected in FreeCAD right now, in any workbench: each object, the faces, edges or vertices they picked, and the exact points they clicked (mm)."""
         return reply(call("get_selection", {"document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Show design ideas")
     def show_concepts(cards: list[dict[str, Any]], note: str = "", new_design: bool = False) -> list[Any]:
         """Post up to three design options to the user's CADWiz screen ("Choosing a design") BEFORE any 3D. Each card: {"title": short name, a picture -- "picture_url" (https, a real design you found), "picture_path" (a picture on their PC) or "svg" (your own rough sketch as one <svg> drawing) --, "kind": "found" or "sketch", "source": the page it came from (required for found), "licence": as stated on that page, "has_3d_file": true if a model file exists, "model_url": its page or file link, "note": one line}. note = what this round shows or changed (e.g. "same dog, holding a bone instead of a stick"). new_design=true starts a fresh history. Every round is kept; they pick a card and presses Make it 3D when they are ready."""
         return reply(call("show_concepts", {"cards": cards, "note": note, "new_design": new_design}))
 
-    @server.tool(structured_output=False)
+    @server.tool("See which idea you picked", read_only=True)
     def concept_choice() -> list[Any]:
         """Which concept card the user picked on their screen, every round so far, and whether they pressed Make it 3D (make_3d_requested). Do not build in 3D before that, unless they tell you to."""
         return reply(call("concept_choice", {}))
 
-    @server.tool(structured_output=False)
-    async def wait_for_design_action(project_id: str, round_token: str, timeout_seconds: float = 90) -> list[Any]:
+    @server.tool("Wait for your choice", read_only=True, waits=True)
+    def wait_for_design_action(project_id: str, round_token: str, stopped: threading.Event, timeout_seconds: float = 90) -> list[Any]:
         """After show_concepts, wait for the user's CADWiz button instead of ending the turn and asking them to repeat it in chat. Use the returned project_id/round_token. A selection returns its number/title; acknowledge it and wait again for Make it 3D or user instructions. Only kind=make_3d authorizes building. Bounded to 120 seconds; never replays a claimed action. No unsolicited AI requests or paid API calls."""
         from integrations.cadwiz_plugin.design_handoff import wait_for_action
-        import asyncio
-        stopped = threading.Event()
-        try:
-            result = await asyncio.to_thread(wait_for_action,
-                lambda tool, args, seconds: call(tool, args, timeout=seconds),
-                project_id, round_token, timeout_seconds, cancelled=stopped.is_set)
-            return reply(result)
-        except asyncio.CancelledError:
-            stopped.set()  # Stop the bounded worker too; cancelled waits must not claim later clicks.
-            raise
 
-    @server.tool(structured_output=False)
+        # `stopped` is set when the wait is cancelled: a cancelled wait must not claim a later click.
+        return reply(wait_for_action(lambda tool, args, seconds: call(tool, args, timeout=seconds),
+                                     project_id, round_token, timeout_seconds, cancelled=stopped.is_set))
+
+    @server.tool("Confirm your choice was received")
     def claim_design_action(project_id: str, round_token: str, action_id: str) -> list[Any]:
         """Atomically record receipt of one exact pending CADWiz action. Usually called by wait_for_design_action. Receipt is not build execution or geometric verification. Never retry a build because a receipt was lost."""
         return reply(call('claim_design_action', {'project_id': project_id, 'round_token': round_token, 'action_id': action_id}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Plan the design questions", read_only=True)
     def design_questions(request: str) -> list[Any]:
         """The few questions that change this design (at most three, each with a one-word default), the defaults assumed for the rest, how to record the answers in design_record, which tool to build with (FreeCAD or Blender), and the build rules for a professional part. Pass their request in their own words, e.g. "a fishing lure"."""
         return reply(call("design_questions", {"request": request}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Bring in a 3D file", open_world=True)
     def import_mesh(path: str | None = None, url: str | None = None, name: str = "", source: str = "", licence: str = "",
                     separate_parts: bool = False) -> list[Any]:
         """Bring a model into FreeCAD from a file on their PC (path) or a download link (url): STL, 3MF, OBJ or STEP. It goes into its own document in CADWiz's project folder (their file is never changed) and is saved as version 1. Give the source page and the licence as stated there; a non-commercial licence is told to them plainly. separate_parts=true keeps loose pieces as separate parts."""
         return reply(call("import_mesh", {"path": path, "url": url, "name": name, "source": source, "licence": licence,
                                           "separate_parts": separate_parts}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Edit a mesh")
     def mesh_edit(operation: str, part: str | None = None, document: str | None = None, iterations: int = 8, factor: float = 0.5,
                   voxel_mm: float = 0.3, ratio: float = 0.5, scale: float | None = None, height_mm: float | None = None,
                   thickness_mm: float = 2.0, other: str | None = None, boolean: str = "union", base_height_mm: float = 3.0,
@@ -584,25 +596,25 @@ def build_server() -> Any:
                                         "other": other, "boolean": boolean, "base_height_mm": base_height_mm, "base_margin_mm": base_margin_mm,
                                         "base_shape": base_shape}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Replace a mesh part")
     def swap_part(region: dict[str, Any], replacement: str = "bone", part: str | None = None, replacement_file: str | None = None,
                   length_mm: float | None = None, thickness_mm: float | None = None, document: str | None = None) -> list[Any]:
         """Replace a held or attached piece of a mesh model (the stick in a dog's mouth -> a bone): the piece inside `region` is taken out of the part and the hole closed (the proven swap pipeline), then the replacement -- "bone", "stick", "ball" made in Blender along the same axis, "none", or replacement_file (an STL placed at the region's centre) -- is added as its OWN part. region = {"mark": n} (their arrow or measure along the piece, or a circle around it, from shown_to_claude) or {"center": [x,y,z], "axis": [x,y,z], "radius_mm": r, "length_mm": l}. Saved as a new version."""
         return reply(call("swap_part", {"region": region, "replacement": replacement, "part": part, "replacement_file": replacement_file,
                                         "length_mm": length_mm, "thickness_mm": thickness_mm, "document": document}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Repair a mesh")
     def repair_mesh(part: str | None = None, document: str | None = None, max_hole_edges: int = 100, drop_bits_under_faces: int = 0) -> list[Any]:
         """Repair a mesh part before printing with pymeshlab: duplicate and broken faces, non-manifold edges, holes (up to max_hole_edges), faces turned the same way; drop_bits_under_faces > 0 removes loose crumbs smaller than that. Reports holes, loose pieces and watertightness before and after. Saved as a new version."""
         return reply(call("repair_mesh", {"part": part, "document": document, "max_hole_edges": max_hole_edges,
                                           "drop_bits_under_faces": drop_bits_under_faces}))
 
-    @server.tool(structured_output=False)
+    @server.tool("Read or save your preferences")
     def user_preferences(updates: dict[str, Any] | None = None) -> list[Any]:
         """How the user wants you to work, as they set it on CADWiz's Setup page: explanations (just do it / short and plain / teach me), questions before building (a few with defaults / none), before big changes (ask first / go ahead), their printers, nozzle, material and quality, licences they accept, model sites, inches or mm first. Read it at the start and follow it."""
         return reply(call("user_preferences", {"updates": updates} if updates else {}))
 
-    @server.tool(structured_output=False)
+    @server.tool("List problems in the model", read_only=True)
     def problems(document: str | None = None) -> list[Any]:
         """The problems CADWiz's Creating page shows for the open model: failed rebuilds, broken or open sketches, loose or overlapping parts (with the gap in mm), mesh holes. Each has a plain line for the user and `detail_for_claude` (FreeCAD's own error) for you."""
         return reply(call("problems", {"document": document}))
@@ -612,12 +624,12 @@ def build_server() -> Any:
     # talk only to https://cadwiz.app.
     desk = help_desk()
 
-    @server.tool(structured_output=False)
+    @server.tool("Look up known CADWiz issues", read_only=True, open_world=True)
     def cadwiz_known_issues(about: str = "") -> list[Any]:
         """What the CADWiz project has said about bugs and requests: the maintainer's own labels (accepted = planned, later, fixed in vX.Y, declined with the reason) and what is in and out of scope. Use it to answer "can CADWiz do X?" or "is this a known bug?" (pass the words or a CW- error code as `about`). Falls back to the documents shipped with CADWiz when offline, and says so."""
         return reply(desk.known_issues(about))
 
-    @server.tool(structured_output=False)
+    @server.tool("Send feedback to CADWiz", open_world=True)
     def cadwiz_send_feedback(section: str, title: str, description: str, public: bool | None = None, report_id: str = "",
                              include: list[str] | None = None, confirm: bool = False) -> list[Any]:
         """File a bug, idea or question on cadwiz.app for the user. When CADWiz hits a wall (a missing tool, an error report, a shape it cannot build) offer ONCE: "Want me to send this to the CADWiz support team?" -- never send without a yes. "Send my suggestion to the CADWiz team" prepares an idea report. section: bug | idea | question; public defaults to false for a bug, true otherwise. report_id: a CWR-... error report to attach; include: which of its items go (safe viewport screenshot, error, trail, versions; FreeCAD model files are never sent). Without confirm=true this ONLY returns a preview -- exactly what would be sent, already scrubbed of file paths and the user name -- and sends nothing; show it to the user, and call again with confirm=true only after they say yes. The first send may open a cadwiz.app sign-in page in their browser."""

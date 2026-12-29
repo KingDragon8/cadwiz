@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Button-to-active-tool handoff, scope protection and durable at-most-once receipt."""
-import asyncio
 import json
+import time
 import threading
 from types import SimpleNamespace
 
@@ -46,9 +46,9 @@ def test_selection_reaches_active_mcp_tool_then_build_button_without_repeated_ch
         return result
     monkeypatch.setattr(server, 'call', gui_call)
     host = server.build_server()
-    result = asyncio.run(host.call_tool('wait_for_design_action', {
-        'project_id': snap['project_id'], 'round_token': snap['round_token'], 'timeout_seconds': 2}))
-    result = json.loads(result[0].text)
+    result = host.call('wait_for_design_action', {
+        'project_id': snap['project_id'], 'round_token': snap['round_token'], 'timeout_seconds': 2})
+    result = json.loads(result['content'][0]['text'])
     assert result['status'] == 'received'
     assert result['action']['kind'] == 'selection' and result['action']['card'] == 2
     assert result['action']['title'] == 'Second' and result['build_started'] is False
@@ -207,20 +207,18 @@ def test_mcp_cancellation_stops_background_polling(session, monkeypatch):
         calls.append(tool)
         return invoke(tool, args, 5)
     monkeypatch.setattr(server, 'call', observed)
-    host = server.build_server()
-    async def run():
-        pending = asyncio.create_task(host.call_tool('wait_for_design_action', {
-            'project_id': snap['project_id'], 'round_token': snap['round_token'], 'timeout_seconds': 30}))
-        for _ in range(100):
-            if calls:
-                break
-            await asyncio.sleep(.01)
-        assert calls, 'Exercise cancellation after polling actually started'
-        pending.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await pending
-        await asyncio.sleep(.7)
-        count = len(calls)
-        await asyncio.sleep(.7)
-        assert count == len(calls) and 'claim_design_action' not in calls
-    asyncio.run(run())
+    stopped = threading.Event()
+    waiting = threading.Thread(target=server.build_server().call, args=('wait_for_design_action', {
+        'project_id': snap['project_id'], 'round_token': snap['round_token'], 'timeout_seconds': 30}, stopped))
+    waiting.start()
+    for _ in range(100):
+        if calls:
+            break
+        time.sleep(.01)
+    assert calls, 'Exercise cancellation after polling actually started'
+    stopped.set()
+    waiting.join(3)
+    assert not waiting.is_alive()
+    count = len(calls)
+    time.sleep(.7)
+    assert count == len(calls) and 'claim_design_action' not in calls

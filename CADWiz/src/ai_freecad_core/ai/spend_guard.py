@@ -35,9 +35,10 @@ HOW A RUN GETS MARKED. Two layers, in this order:
    automated at its first paid call, the answer was cached for the life of the
    process, and he was refused twice. That requirement is gone.
 
-WHERE THE BLOCK SITS. At the one place requests leave the machine: this module
-replaces `urllib.request.urlopen` (what the vendored AI client and the cloud
-voice code use) with a guard that refuses a request to a paid AI host from an
+WHERE THE BLOCK SITS. CADWiz has no AI client of its own any more, so nothing
+is replaced inside a user's FreeCAD, where other add-ons share the same Python.
+The test setup (tests/conftest.py) calls `install_egress_guard()`, which
+replaces `urllib.request.urlopen` with a guard that refuses a request to a paid AI host from an
 automated run, before anything is sent, writes one plain line to the local log
 and raises `AutomatedSpendBlocked`, whose message starts "NEEDS FOUNDER TEST"
 -- a label for scripts and reports; the panel never shows it (the provider
@@ -309,8 +310,8 @@ def guarded_urlopen(url: Any, *args: Any, **kwargs: Any) -> Any:
 
 
 def install_egress_guard() -> None:
-    """Make `urllib.request.urlopen` the guarded one. Idempotent; called when the
-    AI seam and the provider client are imported."""
+    """Make `urllib.request.urlopen` the guarded one. Idempotent; for
+    automated runs only, never inside a user's FreeCAD."""
     global _installed
     if _installed:
         return
