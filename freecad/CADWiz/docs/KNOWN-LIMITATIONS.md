@@ -19,8 +19,8 @@ https://cadwiz.app/feedback/status.
 - **One supported assistant, your choice:** Claude Desktop, Codex Desktop or
   independent Codex CLI, using your own account. Choose
   at the top of the CADWiz panel. CADWiz itself makes no paid calls.
-- The bundled helper includes its reviewed MCP dependencies. Ordinary connector
-  setup does not need package downloads into FreeCAD's Python.
+- Nothing else: the connector runs on FreeCAD's own Python, with no packages to
+  download or bundle.
 - **Optional:** Blender and PyMeshLab, for some mesh jobs (repairing a downloaded
   model, swapping a piece of a figurine). Without them those tools say so.
 

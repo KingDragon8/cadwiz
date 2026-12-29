@@ -523,7 +523,7 @@ class SetupPage:
         self.page.setObjectName("CADWiz_Setup_Page")
         scroll = QtWidgets.QScrollArea(self.page)
         scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
         inner = QtWidgets.QWidget(scroll)
         column = QtWidgets.QVBoxLayout(inner)
@@ -568,7 +568,10 @@ class SetupPage:
             button.clicked.connect(handler)
             controls.addWidget(button)
         l_col.addLayout(controls)
-        column.addWidget(link)
+        # Other cards need more room than a docked panel has; the connection steps and
+        # permission advice are read in full, so this card keeps to the visible width.
+        self.scroll, self.link = scroll, link
+        column.addWidget(link, 0, QtCore.Qt.AlignLeft)
 
         shop, s_col = panel._section(inner, "My workshop", "CADWiz_My_Workshop")
         form = QtWidgets.QFormLayout()
@@ -835,6 +838,7 @@ class SetupPage:
 
     def refresh(self) -> None:
         prefs: FounderPreferences = self.panel.prefs
+        self.link.setFixedWidth(max(320, self.scroll.viewport().width() - 22))
         from .session import TOOL_NAMES
 
         lights = ai_lights(self.panel.bridge(), prefs.ai_app)

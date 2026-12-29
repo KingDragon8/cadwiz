@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.0 — your choice when AI connects
+
+See [release notes](docs/RELEASE-NOTES-1.2.0.md). Notes for the releases in between are in `docs/`.
+
 ## v0.6.1 — Center, Learn and mechanism motion previews
 
 - Center restores a fitted side view, replacing Front, Top, Side and Iso buttons.

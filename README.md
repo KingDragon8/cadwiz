@@ -16,6 +16,10 @@ app **you** choose: **Claude Desktop**, **Codex Desktop**, or **Codex CLI** inde
 Choose the route in **AI Wiz Setup**. CADWiz does the work in FreeCAD; the assistant is
 just how you talk to it. CADWiz makes no paid calls of its own.
 
+**Your AI app can run code on this computer.** It builds parts by sending FreeCAD code to CADWiz, which runs it in a
+restricted, separate FreeCAD on a copy of your model. The connection is off until you turn it on, and your app asks
+before it uses each CADWiz tool. See [What your AI app may do](#what-your-ai-app-may-do).
+
 ![The CADWiz panel docked in FreeCAD](docs/img/cadwiz-panel-in-freecad.png)
 
 *The CADWiz panel in FreeCAD, freshly installed (real screenshot; no assistant connected yet, so the light is red).*
@@ -53,7 +57,7 @@ Automatic editing checkpoints for an existing model go in `CADWiz History/<model
 Open **Setup → CADWiz Doctor** for read-only checks, or run
 `python freecad/CADWiz/integrations/cadwiz_plugin/doctor.py` if the workbench cannot load.
 Use **Copy instructions for my assistant** for version-matched help.
-See [the support guide](CADWiz/docs/CADWIZ-SUPPORT.md) and [0.8.8 changes](docs/RELEASE-NOTES-0.8.8.md).
+See [the support guide](freecad/CADWiz/docs/CADWIZ-SUPPORT.md) and [0.8.8 changes](docs/RELEASE-NOTES-0.8.8.md).
 
 ## Optional AI provider connections
 
@@ -65,8 +69,8 @@ enabled; existing assistant connections remain available. See the
 
 ## Status
 
-**CADWiz 1.1.** Adds quick document identification, saved edit status and clearer Claude permission guidance. Includes the existing
-modeling, connection, installer and recovery workflows. See [1.0 changes](docs/RELEASE-NOTES-1.0.0.md).
+**CADWiz 1.2.** The AI connection is off until you turn it on, changing a size is separate from running code, and the
+add-on needs no other Python package. See [1.2.0 changes](docs/RELEASE-NOTES-1.2.0.md) and [1.0 changes](docs/RELEASE-NOTES-1.0.0.md).
 
 - **Works:** seeing and measuring your model; building and editing parts as
   editable FreeCAD models; pictures to choose from before anything is built;
@@ -76,7 +80,7 @@ modeling, connection, installer and recovery workflows. See [1.0 changes](docs/R
 - **Not yet:** FEM, CAM, architecture, surfaces and assemblies (planned for
   "CADWiz 2.0"). macOS and Linux are supported; platform testing varies.
 
-Full list: [known limitations](CADWiz/docs/KNOWN-LIMITATIONS.md).
+Full list: [known limitations](freecad/CADWiz/docs/KNOWN-LIMITATIONS.md).
 
 ## What you need
 
@@ -92,8 +96,8 @@ Full list: [known limitations](CADWiz/docs/KNOWN-LIMITATIONS.md).
 Linux uses a local MCP client such as Codex CLI; the Windows/Mac desktop assistant
 apps are not Linux prerequisites. In **AI Wiz Setup**, choose **Codex CLI**,
 use **Connect**, and start a new CLI session after reviewing the settings. Use
-**Manual connection** for another compatible client. The bundled helper supports
-Linux x64 with FreeCAD Python 3.11.
+**Manual connection** for another compatible client. The connector runs on
+FreeCAD's own Python and needs no other package.
 
 
 1. Follow the illustrated guide at [cadwiz.app/download](https://cadwiz.app/download).
@@ -120,7 +124,7 @@ FreeCAD 1.1.4. Windows installer lifecycle and Linux native checks passed.
 Neil's physical Mac and individual assistant account enrollment remain unverified.
 Automatic provider switching is not enabled; API enrollment is separate from CAD execution.
 
-Offline helpers target FreeCAD Python 3.11. Hosted native Mac checks and the individual customer's account setup are different checks; neither should be inferred from an installed folder. Installation tests do not call paid model services.
+The connector uses FreeCAD's own Python. Hosted native Mac checks and the individual customer's account setup are different checks; neither should be inferred from an installed folder. Installation tests do not call paid model services.
 
 <details><summary>Advanced: install by hand (legacy fallback)</summary>
 
@@ -133,7 +137,7 @@ Offline helpers target FreeCAD Python 3.11. Hosted native Mac checks and the ind
    and choose **Quit** (closing its window leaves it running, and it reads CADWiz's
    settings only when it starts).
 3. Double-click **`install_windows.bat`** from the fully extracted ZIP. It verifies
-   FreeCAD and its user folder, checks the bundled offline connector, and installs
+   FreeCAD and its user folder, checks that the connector starts, and installs
    CADWiz with recovery backups. If FreeCAD is missing, follow the displayed
    official download link. No separate Python, administrator access or pip is needed.
    It adds **CADWiz** to the Start menu and optionally the desktop. Unknown or
@@ -149,11 +153,11 @@ assistant app's settings, and keeps your models and their versions.
 **macOS (less tested):** unzip, then run `bash scripts/install.sh`.
 
 **Linux:** install through Addon Manager using the steps above. For a manual
-installation, copy the ZIP's `CADWiz` folder into FreeCAD's user `Mod` folder,
+installation, copy the whole extracted ZIP folder into FreeCAD's user `Mod` folder as `CADWiz`,
 restart FreeCAD, then use **Connect ChatGPT / Codex**. The legacy shell installer
 configures Claude Desktop and is intended for macOS; it is not needed on Linux.
-For the combined 1.1.3 candidate, Linux Claude setup uses AI Wiz Setup and the
-bundled extension with the official Claude Desktop Linux beta on a supported
+Linux Claude setup uses AI Wiz Setup and the CADWiz
+extension with the official Claude Desktop Linux beta on a supported
 distribution. A browser login alone is not a local connection. Flatpak and
 old-CPU compatibility require separate verification; see
 [Linux qualification](docs/LINUX-CLAUDE-QUALIFICATION.md).
@@ -162,15 +166,14 @@ old-CPU compatibility require separate verification; see
 search for **CADWiz**, press **Install**, and restart FreeCAD. Then run the
 installer once to connect your assistant app.
 
-**By hand:** copy the `CADWiz` folder into FreeCAD's `Mod` folder, run
-`"C:\Program Files\FreeCAD 1.1\bin\python.exe" -m pip install --user "mcp==1.27.0"`,
-and add CADWiz to your assistant app's settings. For Claude Desktop, that's
+**By hand:** copy the whole extracted ZIP folder into FreeCAD's `Mod` folder, name it
+`CADWiz`, and add CADWiz to your assistant app's settings. For Claude Desktop, that's
 `%APPDATA%\Claude\claude_desktop_config.json`, under `"mcpServers"`:
 
 ```json
 "cadwiz": {
   "command": "C:\\Program Files\\FreeCAD 1.1\\bin\\python.exe",
-  "args": ["C:\\Users\\<you>\\AppData\\Roaming\\FreeCAD\\v1-1\\Mod\\CADWiz\\src\\integrations\\cadwiz_plugin\\server.py"]
+  "args": ["C:\\Users\\<you>\\AppData\\Roaming\\FreeCAD\\v1-1\\Mod\\CADWiz\\freecad\\CADWiz\\integrations\\cadwiz_plugin\\offline_launcher.py"]
 }
 ```
 
@@ -179,7 +182,7 @@ For the ChatGPT desktop app, it's `%USERPROFILE%\.codex\config.toml`:
 ```toml
 [mcp_servers.cadwiz]
 command = 'C:\Program Files\FreeCAD 1.1\bin\python.exe'
-args = ['C:\Users\<you>\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\src\integrations\cadwiz_plugin\server.py']
+args = ['C:\Users\<you>\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\freecad\CADWiz\integrations\cadwiz_plugin\offline_launcher.py']
 ```
 
 </details>
@@ -190,8 +193,9 @@ args = ['C:\Users\<you>\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\src\integrations
    every workbench.
 2. **Choose your assistant** at the top of the panel: **Claude**, **ChatGPT**, or
    **Whichever app I have open**.
-3. **Open that app.** Within a minute the light on the panel turns **green**. If
-   it stays red, press **Connect**; CADWiz says what to check.
+3. **Press Turn on AI connection.** CADWiz helps you add it to that app the first
+   time and remembers your choice. Within a minute the light turns **green**; if it
+   stays red, the panel says what to check. **Setup > Turn off AI connection** stops it.
 4. **Say what you want.** Try *"What's open in FreeCAD?"*, *"Make me a phone stand
    for my desk"*, or open a model and say *"Make this 10 mm taller"*.
 5. **Point at things.** Draw on the model in the panel (point, circle, arrow...)
@@ -199,6 +203,22 @@ args = ['C:\Users\<you>\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\src\integrations
 
 The panel's **Setup** page holds your printer, your material, and how much you
 want explained or asked first.
+
+## What your AI app may do
+
+Your app (Claude or ChatGPT/Codex) asks before it uses each CADWiz tool, and you decide what it may do without asking.
+CADWiz tells the app what each tool does and never asks it to skip your approval.
+
+| | Tools | Our advice |
+|---|---|---|
+| **Look** | Look at the open model, take pictures, measure, check for printing, see what you selected or marked | Always allow is fine. They change nothing in your model. |
+| **Resize** | Change sizes (`edit_object`) | Always allow is fine. It accepts only numbers, and a copy is saved first. |
+| **Run code** | Build with code (`build_model`), Edit a shape with code (`edit_shape`) | Leave on Ask. If you always allow these, your AI runs code on your computer without showing you first. A whole part is normally one approval. |
+| **Files** | Open, save, export, choose the working file, bring in or replace a 3D file | Leave on Ask. |
+
+The connection listens only on this computer, needs a secret key that changes each time, and refuses requests from web
+pages. While it is on, the panel says so. FreeCAD code from the AI runs without network access, other programs, or files
+outside the project folder.
 
 ## Help, bugs and ideas
 
@@ -227,5 +247,5 @@ by that licence: forks must use a different name and logo
 ## Credits
 
 Built on [FreeCAD](https://www.freecad.org), the free and open-source parametric
-3D modeller, and its community. Includes the MIT-licensed freecad-robust-mcp tools
-and LGPL freecad-ai code; see the notices.
+3D modeller, and its community. Releases before 1.2.0 included code from freecad-robust-mcp (MIT) and freecad-ai (LGPL);
+thank you to their authors.

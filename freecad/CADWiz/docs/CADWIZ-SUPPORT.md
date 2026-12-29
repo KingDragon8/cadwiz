@@ -1,4 +1,4 @@
-# CADWiz support — 1.1.3
+# CADWiz support — 1.2.0
 
 ## Get help from the home panel
 
@@ -58,6 +58,13 @@ not proof of where FreeCAD loads CADWiz. Multiple FreeCAD versions may use
 different user-data directories. Version-specific Mod paths take precedence
 over instructions copied from another machine.
 
+## The AI connection is off, or stopped after an update
+
+The connection is off until the user presses **Turn on AI connection** in the panel; CADWiz remembers it. Never turn it
+on for them. After an update to 1.2.0 from an older release, press it once, and let Claude Desktop install the updated
+CADWiz extension when asked: the extension and the add-on must be the same version. ChatGPT and Codex settings that
+CADWiz wrote are updated when FreeCAD starts; restart that app afterwards.
+
 ## Separate checks
 
 1. Files present: Doctor can inspect startup syntax and panel-source presence.
@@ -74,15 +81,14 @@ problem and a workbench-registration failure can have different causes.
 
 ## Platform limits
 
-Windows has the strongest local testing. macOS and Linux have bundled helpers
-for the listed architectures, but this release has not been verified on every
+Windows has the strongest local testing. The connector is plain Python with
+no compiled parts, but this release has not been verified on every
 real device. Older Intel Macs, Linux distributions, AppImage/Flatpak packages,
 Python versions and graphics drivers need their own end-to-end test. An
 untested combination is unverified, not automatically incompatible. No hardware
 age diagnosis can be inferred from a missing workbench alone.
 
-The offline connector helper targets Python 3.11 on Windows x64, macOS Intel /
-Apple Silicon and Linux x64. Other Python builds use the advanced installer.
+The connector runs on the Python that comes with FreeCAD 1.1 or newer.
 Local diagnosis and saved projects need no paid AI account or internet access;
 conversational model generation depends on the user's chosen assistant.
 

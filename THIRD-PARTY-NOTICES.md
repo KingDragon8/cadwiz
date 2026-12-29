@@ -7,17 +7,17 @@ includes, uses or runs alongside the following. Each keeps its own licence.
 
 | Component | Where | Licence | Notes |
 |---|---|---|---|
-| freecad-ai (vendored, unmodified) | `CADWiz/vendor/freecad-ai/freecad_ai` | LGPL-2.1 (`CADWiz/vendor/freecad-ai/LICENSE-CODE`) | Upstream commit `8542eae4ac1a83560d187c24f7972463b3363e83`. Its icons (CC0 1.0) are not included. |
-| freecad-robust-mcp (vendored, unmodified) | `CADWiz/vendor/robust-mcp/src/freecad_mcp` | MIT (`CADWiz/vendor/robust-mcp/LICENSE-CODE`) | Upstream commit `d9a37118a8331e8739ad45fd97d027437984296f`. Its icons are licensed CC BY-NC-SA 4.0 and are **not** included. |
 | CADWiz logo and Wiz character artwork | `freecad/CADWiz/integrations/freecad_native/resources/`, `freecad/CADWiz/integrations/cadwiz_plugin/resources/` | **Not licensed** -- trademarks of Steve Gregerson / WizLabs | Made for CADWiz. See [TRADEMARK.md](TRADEMARK.md). Forks must replace them. |
 | Contributor Covenant 2.1 | `CODE_OF_CONDUCT.md` | CC BY 4.0 | contributor-covenant.org |
+
+No third-party Python package or code is included. Releases before 1.2.0 carried freecad-ai, freecad-robust-mcp
+and the `mcp` package with its dependencies.
 
 ## Needed at run time, installed separately (not included)
 
 | Component | Licence | How CADWiz uses it |
 |---|---|---|
 | FreeCAD 1.1 (with its Python, Qt/PySide6, OpenCascade, Pivy, NumPy) | LGPL-2.1+ (FreeCAD); see FreeCAD's own notices for the rest | CADWiz is a FreeCAD addon |
-| `mcp` 1.27 (Model Context Protocol SDK) and its dependencies (pydantic, pydantic-settings, ...) | MIT | Installed into FreeCAD's Python; the connection to Claude Desktop |
 | Claude Desktop | Anthropic's terms | The AI app the user talks to; not part of CADWiz |
 
 ## Optional, only if the user installs them
