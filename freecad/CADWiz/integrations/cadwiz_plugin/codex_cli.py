@@ -49,8 +49,8 @@ def probe(*, command=None, runner=subprocess.run):
     """Fixed commands only. Never return raw process output (may contain a key)."""
     command = command or find_command()
     if not command:
-        return {"installed": False, "authenticated": False, "state": "Not Installed",
-                "guidance": "Install Codex CLI from the official OpenAI instructions. ChatGPT Desktop is not required."}
+        return {"installed": False, "authenticated": False, "state": "Not installed",
+                "guidance": "If you use the Codex app, choose Codex app instead; there is nothing to install. Otherwise install the terminal version from OpenAI's instructions."}
     base = {"installed": True, "authenticated": False, "command": command, "state": "Installed"}
     options = {"capture_output": True, "text": True, "timeout": 12, "check": False}
     if sys.platform == "win32":
@@ -77,7 +77,7 @@ def connection_status(result, bridge=None):
     if not result.get("installed") or not result.get("authenticated"):
         return state
     if bridge is not None and bridge.connected_to("codex_cli"):
-        state.update(state="Connected", guidance="MCP connected. Ask Codex CLI to inspect the open FreeCAD model.")
+        state.update(state="Connected", guidance="MCP connected. Ask Codex in the terminal to inspect the open FreeCAD model.")
         if hasattr(bridge, "cad_ready_to") and bridge.cad_ready_to("codex_cli"):
             state.update(state="CAD Ready", guidance="An actual CAD operation succeeded through the connected adapter.")
     return state

@@ -15,14 +15,14 @@ def desktop_route(app, platform=None):
     if app == 'claude':
         return ('Claude Desktop', 'https://claude.ai/download', True)
     if app == 'codex_cli' or platform == 'linux':
-        return ('Codex CLI', 'https://developers.openai.com/codex/cli/', True)
-    return ('Codex', 'https://developers.openai.com/codex/app/', True)
+        return ('Codex in a terminal', 'https://developers.openai.com/codex/cli/', True)
+    return ('Codex app', 'https://developers.openai.com/codex/app/', True)
 
 
 def connected_apps(bridge):
     if bridge is None or not hasattr(bridge, 'connected_to'):
         return []
-    return [name for key, name in (('claude', 'Claude Desktop'), ('chatgpt', 'OpenAI / Codex'), ('codex_cli', 'Codex CLI'))
+    return [name for key, name in (('claude', 'Claude Desktop'), ('chatgpt', 'Codex app'), ('codex_cli', 'Codex in a terminal'))
             if bridge.connected_to(key)]
 
 
@@ -63,7 +63,7 @@ class AIWizPage:
         column.setContentsMargins(12, 12, 12, 12)
         column.setSpacing(12)
         scroll.setWidget(inner)
-        self.page.addTab(scroll, 'AI Wiz Setup')
+        self.page.addTab(scroll, 'Connect your AI')
         self.status = self.label(column, 'Choose your AI. We’ll guide you through the rest.', heading=True)
         self.stack = qt.QStackedWidget(inner)
         column.addWidget(self.stack)
@@ -72,8 +72,8 @@ class AIWizPage:
         self.stack.addWidget(choices)
         for key, title, description, button in (
             ('claude', 'Claude', 'Use Claude Desktop with your account.', 'Set up Claude'),
-            ('chatgpt', 'OpenAI', 'Use Codex with your OpenAI account.', 'Set up Codex'),
-            ('codex_cli', 'Codex CLI', 'Use the installed command-line agent. No ChatGPT Desktop required.', 'Set up Codex CLI'),
+            ('chatgpt', 'Codex app (OpenAI)', 'Most people choose this one. The Codex app has its own window.', 'Set up the Codex app'),
+            ('codex_cli', 'Codex in a terminal (advanced)', 'Only if you type commands to Codex in a terminal window. This is a separate program from the Codex app.', 'Set up Codex in a terminal'),
             ('free', 'Free AIWiz', 'Explore providers and check API access. Direct CAD requests are not enabled yet.', 'Explore free AI'),
             ('other', 'Other AI', 'Gemini, Grok or another AI: check current support before connecting.', 'Choose my AI'),
         ):
@@ -138,8 +138,8 @@ class AIWizPage:
             self.management.refresh()
             return
         if persist and route in ('claude', 'chatgpt', 'codex_cli'):
-            self.panel.prefs.ai_app = route
-            self.panel.save_preferences()
+            from .setup_panel import select_app
+            select_app(self.panel, route)
         self.stack.setCurrentIndex(1)
         desktop = route in ('claude', 'chatgpt', 'codex_cli')
         self.download.setVisible(desktop)
@@ -163,10 +163,11 @@ class AIWizPage:
                                       'A website login alone is not a local connection. Sandboxed FreeCAD builds require separate verification.'
                                       if route == 'claude' and sys.platform.startswith('linux') else ''))
             if route == 'codex_cli':
-                self.detail_text.setText('1. Install Codex CLI using the official instructions below.\n'
+                self.detail_text.setText('This is for Codex in a terminal window. If you use the Codex app, go back and choose Codex app.\n\n'
+                    '1. Install the terminal version using the official instructions below.\n'
                     '2. In your terminal, run codex login and approve sign-in yourself.\n'
                     '3. Press Connect to add the existing CADWiz MCP adapter, with backup and Undo.\n'
-                    '4. Start or restart Codex CLI, then ask: What is open in FreeCAD?\n\n'
+                    '4. Start or restart Codex in the terminal, then ask: What is open in FreeCAD?\n\n'
                     'No desktop app is required. Authentication does not prove CAD readiness. '
                     'CADWiz does not run paid inference during discovery or setup.')
             self.download.setText('Get ' + name)
@@ -190,10 +191,10 @@ class AIWizPage:
         self.panel.QtGui.QDesktopServices.openUrl(self.panel.QtCore.QUrl(url))
 
     def connect_chosen(self):
-        from .setup_panel import connect
-        self.panel.prefs.ai_app = self.route
-        self.panel.save_preferences()
-        connect(self.panel)
+        from .setup_panel import select_app
+        select_app(self.panel, self.route)
+        # The panel's own Connect: it also turns the AI connection on, which is off at first.
+        self.panel.connect_claude()
         self.refresh()
 
     def check_cli(self):
@@ -215,8 +216,8 @@ class AIWizPage:
             from .codex_cli import connection_status
             self.check_cli()
             result = connection_status(self.cli_result, self.panel.bridge()) if self.cli_result else None
-            self.status.setText(('Codex CLI: ' + result['state'] + '. ' + result['guidance'])
-                                if result else 'Checking installed Codex CLI and authentication…')
+            self.status.setText(('Codex in a terminal: ' + result['state'] + '. ' + result['guidance'])
+                                if result else 'Checking for Codex in a terminal…')
         if apps and not self.recorded:
             try:
                 atomic_write(self.record, json.dumps({'schema': 1, 'connection_seen': True}))

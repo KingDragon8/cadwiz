@@ -15,7 +15,7 @@ prepare_app() {
   fi
 }
 if [ "${1:-}" = --source ]; then
-  fail '--source no longer modifies assistant settings. Use AI Wiz Setup after installing the workbench.'
+  fail '--source no longer modifies assistant settings. Use Connect your AI after installing the workbench.'
 fi
 if [ -n "${MOD_DIR:-}" ]; then
   fail 'MOD_DIR overrides are not trusted. Select FreeCAD using FREECAD_APP or FREECAD_PY; its runtime supplies the data directory.'

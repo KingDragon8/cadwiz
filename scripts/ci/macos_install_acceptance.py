@@ -173,7 +173,7 @@ QtCore.QTimer.singleShot(12000, finish)
         expected_version = json.loads((repo/'freecad/CADWiz/Resources/claude-extension/manifest.json').read_text())['version']
         assert record['cadwiz_version'] == expected_version, record
         assert record['communication_title'] == 'Communication screen:' and record['guidance_present'], record
-        assert record['aiwiz_tabs'] == ['AI Wiz Setup', 'AI Wiz Management'], record
+        assert record['aiwiz_tabs'] == ['Connect your AI', 'AI Wiz Management'], record
         assert Path(record['loaded_source']).samefile(mod/'CADWiz'), record
         if label != 'clean-install':
             assert record['restored_ai_choice'] == 'codex_cli', record

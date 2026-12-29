@@ -69,7 +69,7 @@ CONNECTED = "Assistant connector detected"
 # of the panel (Claude Desktop, or ChatGPT through Codex), so the waiting and
 # not-connected lines name neither.
 CONNECTING = "Connecting…"
-CONNECTING_TODO = "Waiting for an assistant connector signal. Opening the app alone does not verify CADWiz tools; check Setup if it reports an extension error."
+CONNECTING_TODO = "Waiting for an assistant connector signal. Opening the app alone does not verify CADWiz tools; check Settings if it reports an extension error."
 NOT_CONNECTED = "Not connected"
 AI_OFF = "AI connection is off"
 AI_OFF_TODO = ("Turn it on to let the AI app you choose see and change your models. While it is on, that app can run code on this "
@@ -77,7 +77,7 @@ AI_OFF_TODO = ("Turn it on to let the AI app you choose see and change your mode
 #: The one quiet line under the light while AI apps are let in.
 AI_NOTICE = "Your AI can run code on this computer."
 AI_NOTICE_TIP = ("Your AI app builds by sending CADWiz code to run with your permissions. It asks before it runs any, unless you told it not to. "
-                 "To turn the connection off: Setup, Turn off AI connection.")
+                 "To turn the connection off: Settings, Turn off AI connection.")
 # The one founder action that fixes a red light with the app already open is quitting it
 # fully: an app that was running when CADWiz was installed never read its new settings
 # (ORDER-2026-10-23-02). So the red line says that, not only "press Connect".
@@ -87,7 +87,7 @@ NOT_CONNECTED_TODO = ("Open your assistant app and use Connect for that assistan
 #: How long after FreeCAD opens the light waits (amber) for the first check-in.
 CONNECTING_GRACE_S = 45.0
 NO_BRIDGE = "Not connected — CADWiz's plug-in did not start; close and reopen FreeCAD"
-NO_BRIDGE_TODO = "Close FreeCAD and open it again. If the light stays red, open Setup below."
+NO_BRIDGE_TODO = "Close FreeCAD and open it again. If the light stays red, open Settings above."
 NO_PICTURE = "A picture of the model appears here after your assistant builds or changes it."
 NO_MODEL = "Open or create a model in FreeCAD and it appears here, in any workbench."
 COMMUNICATION_TITLE = "Communication screen:"
@@ -151,7 +151,7 @@ def _button(QtWidgets: Any, key: str, parent: Any) -> Any:
 def assistant_word(ai_app: str) -> str:
     """The name on the Show button for the assistant chosen at the top of the panel
     (ORDER-2026-10-21-01: CADWiz works with Claude or Codex; neither is the default)."""
-    return {"claude": "Claude", "chatgpt": "Codex", "codex_cli": "Codex CLI"}.get(str(ai_app), "assistant")
+    return {"claude": "Claude", "chatgpt": "Codex", "codex_cli": "Codex in a terminal"}.get(str(ai_app), "assistant")
 
 
 def run_freecad_command(command: str) -> None:
@@ -205,7 +205,7 @@ def connection(bridge: Any, seconds_open: float | None = None, *, app: str = 'au
     CONNECTING_GRACE_S with no check-in yet it is amber "Connecting", not red."""
     if bridge is None:
         return {"light": RED, "line": NO_BRIDGE, "todo": NO_BRIDGE_TODO}
-    names = {'claude': 'Claude Desktop', 'chatgpt': 'OpenAI / Codex', 'codex_cli': 'Codex CLI'}
+    names = {'claude': 'Claude Desktop', 'chatgpt': 'Codex app', 'codex_cli': 'Codex in a terminal'}
     probe = getattr(bridge, 'connected_to', None)
     live = [key for key in names if callable(probe) and probe(key)]
     selected = [app] if app in names and app in live else live if app not in names else []
@@ -803,8 +803,10 @@ class _Panel:
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         self.page_buttons = []
+        # The names shown; the object names stay as they were ("Setup", "AIWiz").
+        shown = {"Setup": "Settings", "AIWiz": "Connect your AI"}
         for index, name in enumerate(("Creating", "Printing", "Setup", "AIWiz", "Help & Support")):
-            button = QtWidgets.QPushButton(name.replace('&', '&&'), bar)
+            button = QtWidgets.QPushButton(shown.get(name, name).replace('&', '&&'), bar)
             button.setObjectName(f"CADWiz_Page_{name}")
             button.setProperty("role", "page")
             button.setCheckable(True)
@@ -1191,7 +1193,7 @@ class _Panel:
             self.connect_button.setVisible(light["light"] != GREEN)
             self.connect_button.setEnabled(not (connector is not None and connector.busy))
             selected = str(getattr(self.prefs, "ai_app", "auto"))
-            self.connect_button.setText("Turn on AI connection" if access_error() else "Add to Claude" if selected == "claude" else "Connect ChatGPT / Codex" if selected == "chatgpt" else "Connect assistant")
+            self.connect_button.setText("Turn on AI connection" if access_error() else "Add to Claude" if selected == "claude" else "Connect the Codex app" if selected == "chatgpt" else "Connect assistant")
             from . import setup_startup, install_setup
             self.setup_status_label.setText("\n".join(filter(None, (setup_startup.status["message"],
                 setup_startup.installation_warning))))
@@ -1895,7 +1897,7 @@ class _Panel:
         if same_file and session.state.get('editability') == 'per-part report':
             same_file = session.state.get('health_document') == document.Name
         level = str(session.state.get("editability", "")) if same_file else ""
-        text = "Last editability check: " + (level or "not verified — use Setup → Check model health")
+        text = "Last editability check: " + (level or "not verified — use Help & Support → Check model health")
         if session is not None and getattr(session, 'document_authority', None) is not None:
             authority = session.document_authority
             text += '\nWorking file: ' + Path(authority.target_path).name
@@ -1974,6 +1976,8 @@ QFrame[role='section'] QLabel, QFrame[role='problem'] QLabel {{ border: none; ba
 QWidget#CADWiz_Slim_Panel QLineEdit, QWidget#CADWiz_Slim_Panel QComboBox {{ font-size: {px}px; padding: 4px 6px;
     color: {INK}; background: white; border: 1px solid #C7CBE8; border-radius: 4px; }}
 QFrame#CADWiz_Strip {{ background: #F4F5FD; }}
+QWidget#CADWiz_Slim_Panel QDialog {{ background: #F4F5FD; color: {INK}; }}
+QWidget#CADWiz_Slim_Panel QDialog QLabel, QWidget#CADWiz_Slim_Panel QDialog QCheckBox {{ background: transparent; }}
 """
 
 

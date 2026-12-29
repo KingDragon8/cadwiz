@@ -38,7 +38,7 @@ APPS = {
     # the desktop app, not the coding tool's own claude.exe (which lives under claude-code)
     "claude": {"name": "Claude Desktop", "process": "claude", "not_path": "*claude-code*", "start": "Claude",
                "download": "claude.ai/download", "where": "Settings, Connectors"},
-    "chatgpt": {"name": "Codex", "process": "Codex", "not_path": "", "start": "Codex",
+    "chatgpt": {"name": "the Codex app", "process": "Codex", "not_path": "", "start": "Codex",
                 "download": "developers.openai.com/codex/app/", "where": "Settings, MCP servers"},
 }
 FIND_APP = (

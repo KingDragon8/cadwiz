@@ -1,4 +1,4 @@
-# CADWiz support — 1.2.0
+# CADWiz support — 1.2.1
 
 ## Get help from the home panel
 
@@ -96,7 +96,7 @@ conversational model generation depends on the user's chosen assistant.
 
 New project stores default to the configured Documents directory under CADWiz.
 Existing `CADWiz Projects` folders and explicit project-root settings are kept.
-The Setup page supports a chosen project location. Do not silently fall back to
+The Settings page supports a chosen project location. Do not silently fall back to
 another folder when a shared drive is unavailable or move historical projects.
 Model versions preserve previous revisions. Installation backups and model
 versions are separate; rolling back an application must not roll back documents.
@@ -109,7 +109,7 @@ Mod: FreeCAD may load those too.
 
 ## Get help
 
-The Setup page offers Doctor, a preview before sending a report, and Get help.
+The Settings page offers Doctor, a preview before sending a report, and Get help.
 The support page is https://cadwiz.app/feedback.html. Existing discussion and
 issue status should be checked before filing a duplicate. Never send a report,
 screenshot or private project without the user's explicit request.
@@ -121,13 +121,13 @@ unreleased scanning as available.
 
 ## Beta 0.8.6 model recovery
 
-Setup: Check model health tests a disposable snapshot; Reset CADWiz Layout restores right docking; Clean model view hides construction and Show construction reveals it. E1 is a fixed solid: ask for a separate native reconstruction, keeping the original. Accepted new mechanical models require verified native editability. An explicit direct-solid exception must explain the limitation. See docs/RELEASE-NOTES-0.8.6.md and docs/AUDIT-0.8.6.md in the package root.
+Help & Support: Check model health tests a disposable snapshot; Reset CADWiz Layout restores right docking; Clean model view hides construction and Show construction reveals it. E1 is a fixed solid: ask for a separate native reconstruction, keeping the original. Accepted new mechanical models require verified native editability. An explicit direct-solid exception must explain the limitation. See docs/RELEASE-NOTES-0.8.6.md and docs/AUDIT-0.8.6.md in the package root.
 
 
 ## Editing a received file and preparing a handoff
 
 A FreeCAD file may mix native editable parts and imported meshes or fixed shapes.
-In Creating, choose **Check each part / prepare an editable handoff**, or in Setup
+In Creating, choose **Check each part / prepare an editable handoff**, or in Help & Support
 choose **Check part editability / prepare handoff**. This checks a separate copy,
 opens a part-by-part report and writes recipient instructions alongside that copy.
 The report names available spreadsheet cells, sketch dimensions and feature

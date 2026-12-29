@@ -14,13 +14,13 @@ def test_codex_heartbeat_cannot_turn_selected_claude_green():
     status = slim_panel.connection(bridge, app='claude')
     assert status['light'] == slim_panel.RED
     assert 'Claude Desktop' in status['line']
-    assert 'Codex CLI' in status['todo']
+    assert 'Codex in a terminal' in status['todo']
 
 
 def test_auto_status_names_actual_connectors_without_claiming_model_access():
     bridge = SimpleNamespace(connected=True, connected_to=lambda app: app == 'codex_cli')
     status = slim_panel.connection(bridge)
-    assert 'Codex CLI' in status['line'] and 'Claude' not in status['line']
+    assert 'Codex in a terminal' in status['line'] and 'Claude' not in status['line']
     assert 'model access' in status['todo']
 
 
@@ -54,7 +54,7 @@ def test_real_bridge_expiry_cannot_borrow_another_assistants_heartbeat(monkeypat
     bridge.last_hello = now[0]
     bridge.hellos['codex_cli'] = now[0]
     status = slim_panel.connection(bridge, app='claude')
-    assert status['light'] == slim_panel.RED and 'Codex CLI' in status['todo']
+    assert status['light'] == slim_panel.RED and 'Codex in a terminal' in status['todo']
     assert slim_panel.connection(bridge, app='codex_cli')['light'] == slim_panel.GREEN
 
 

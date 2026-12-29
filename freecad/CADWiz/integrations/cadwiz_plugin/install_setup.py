@@ -16,7 +16,17 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
+
+
+def plain(error: object) -> tuple[str, str]:
+    """(what the user reads, the support code). A code is never shown as the message."""
+    text = str(error).strip()
+    found = re.match(r"(CW-[A-Z0-9-]+):\s*(.+)", text, re.S)
+    if found:
+        return found[2], found[1]
+    return ("CADWiz couldn't finish that step. Your models were not touched. Try again. If it happens again, "
+            "open Help & Support and choose Report a problem."), text
 
 
 def data_dir() -> Path:
@@ -37,7 +47,7 @@ def config_path() -> Path:
 
 def atomic_write(path: Path, text: str) -> None:
     if path.is_symlink():
-        raise ValueError("CW-SETUP-LINK: Choose a regular settings file; linked files are left untouched.")
+        raise ValueError("CW-SETUP-LINK: This settings file is a link to another file, so CADWiz left it alone. Open Settings, Advanced: manual connection settings, to connect by hand.")
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
     try:
@@ -69,7 +79,7 @@ def runtime() -> dict:
         return info
     except (OSError, ValueError, KeyError):
         raise ValueError("CW-SETUP-RUNTIME: CADWiz has no usable FreeCAD connection runtime in this user's data folder. "
-                         "Keep FreeCAD open and check CADWiz AI Wiz Setup diagnostics. "
+                         "Keep FreeCAD open and check Connect your AI in CADWiz. "
                          "A sandboxed FreeCAD installation may need a host-accessible runtime.") from None
 
 
@@ -99,7 +109,7 @@ def _blocks(text: str) -> tuple[str, str]:
     if owned:
         spans.append((start, len(lines)))
     if "cadwiz" in parsed.get("mcp_servers", {}) and not spans:
-        raise ValueError("CW-SETUP-FORMAT: CADWiz uses an inline settings entry. Use Settings, MCP servers to update it safely.")
+        raise ValueError("CW-SETUP-FORMAT: CADWiz is already listed in Codex in a way it can't safely change. In Codex, open Settings, MCP servers, remove CADWiz, then press Connect again.")
     selected = {i for a, b in spans for i in range(a, b)}
     return ("".join(line for i, line in enumerate(lines) if i not in selected),
             "".join(line for i, line in enumerate(lines) if i in selected))
@@ -116,7 +126,7 @@ def entry(info: dict) -> str:
 def connect(info: dict, path: Path | None = None) -> Path:
     target = path or config_path()
     if target.is_symlink():
-        raise ValueError("CW-SETUP-LINK: Linked settings were left untouched. Use the manual settings form.")
+        raise ValueError("CW-SETUP-LINK: The Codex settings file is a link to another file, so CADWiz left it alone. Open Settings, Advanced: manual connection settings, to connect by hand.")
     before = target.read_text(encoding="utf-8-sig") if target.exists() else ""
     other, previous = _blocks(before)
     after = other.rstrip() + entry(info)
@@ -137,7 +147,7 @@ def connect(info: dict, path: Path | None = None) -> Path:
     if receipt_path.exists():
         old_receipt = json.loads(receipt_path.read_text())
         if old_receipt.get("path") != str(target.resolve()):
-            raise ValueError("CW-SETUP-UNDO: Undo the previous CADWiz connection before selecting another settings file.")
+            raise ValueError("CW-SETUP-UNDO: CADWiz is already connected to a different copy of Codex. Press Undo connection, then connect again.")
     receipt = {"path": str(target.resolve()), "backup": str(backup),
                "previous": old_receipt["previous"] if old_receipt else previous,
                "installed": desired, "before_hash": hashlib.sha256(before.encode()).hexdigest()}
@@ -145,7 +155,7 @@ def connect(info: dict, path: Path | None = None) -> Path:
     atomic_write(receipt_path, json.dumps(receipt, indent=2))
     try:
         if (target.read_text(encoding="utf-8-sig") if target.exists() else "") != before:
-            raise ValueError("CW-SETUP-CHANGED: Settings changed while connecting. Try again.")
+            raise ValueError("CW-SETUP-CHANGED: Codex changed its settings at the same moment. Nothing was lost. Press Connect again.")
         atomic_write(target, after)
     except Exception:
         if old_receipt:
@@ -162,7 +172,7 @@ def disconnect() -> None:
     target = Path(receipt["path"])
     text = target.read_text(encoding="utf-8-sig")
     if tomllib.loads(text).get("mcp_servers", {}).get("cadwiz") != receipt["installed"]:
-        raise ValueError("CW-SETUP-CONFLICT: CADWiz's entry was changed elsewhere. Nothing was overwritten; use MCP settings to remove it.")
+        raise ValueError("CW-SETUP-CONFLICT: The CADWiz entry in Codex was changed after CADWiz added it, so Undo left it alone. To remove it, open Settings, MCP servers in Codex.")
     other, _ = _blocks(text)
     updated = other.rstrip() + "\n" + receipt["previous"]
     tomllib.loads(updated)
@@ -188,7 +198,7 @@ def check(info: dict) -> dict:
         if existing and existing != server_values(expected_info):
             status.update(code="CW-SETUP-PATH", message="The saved OpenAI connection needs an update. Press Connect Codex; a backup and undo are included.")
     except (OSError, ValueError, KeyError) as error:
-        status.update(code="CW-SETUP-CHECK", message=str(error))
+        status.update(code="CW-SETUP-CHECK", message=plain(error)[0])
     status["elapsed_ms"] = round((time.monotonic() - started) * 1000, 2)
     return status
 
@@ -214,7 +224,7 @@ def repair_owned(info: dict, pause=time.sleep) -> dict:
         if current == desired:
             return check(info)
         if current not in (None, receipt["installed"]):
-            return {"code": "CW-SETUP-CONFLICT", "message": "CADWiz's settings were changed elsewhere. Use Connect to review them; nothing was overwritten."}
+            return {"code": "CW-SETUP-CONFLICT", "message": "The CADWiz entry in Codex was changed by something else, so CADWiz left it alone. Press Connect to set it up again."}
         pause(0.15)
         if (target.read_text(encoding="utf-8-sig") if target.exists() else "") != text:
             continue
@@ -257,7 +267,7 @@ def undo_duplicates() -> None:
     receipt = data_dir() / "duplicate-undo.json"
     entries = json.loads(receipt.read_text())
     if any(Path(item["original"]).exists() for item in entries):
-        raise ValueError("CW-SETUP-CONFLICT: A replacement add-on now occupies that folder; the saved copies were kept.")
+        raise ValueError("CW-SETUP-CONFLICT: A newer CADWiz is already in that folder, so the old copy was not put back. Your saved copy is safe.")
     for item in entries:
         shutil.move(item["backup"], item["original"])
     receipt.unlink()
@@ -278,22 +288,36 @@ def claude_config_paths() -> list[Path]:
     return list(dict.fromkeys(paths))
 
 
-def migrate_legacy_claude(paths: list[Path] | None = None) -> list[dict]:
-    """Explicit Add-to-Claude action only; retire a positively identified legacy server."""
+class NameTaken(ValueError):
+    """Claude has an entry called cadwiz that CADWiz did not write. The user decides."""
+
+
+def is_our_claude_entry(entry: object) -> bool:
+    """Whether an old CADWiz wrote this entry. Each argument is read as written: str() of
+    the list doubles every Windows backslash, and no Windows path was ever recognised."""
+    args = entry.get("args") if isinstance(entry, dict) else None
+    if not isinstance(args, list):
+        return False
+    return any(str(arg).replace("\\", "/").rstrip("/").lower().endswith(
+        ("integrations/cadwiz_plugin/server.py", "integrations/cadwiz_plugin/offline_launcher.py")) for arg in args)
+
+
+def migrate_legacy_claude(paths: list[Path] | None = None, *, replace: bool = False) -> list[dict]:
+    """Explicit Add-to-Claude action only; retire a positively identified legacy server,
+    or, after the user chose Replace, whatever else is called cadwiz. Backed up either way."""
     plans = []
     for path in paths if paths is not None else claude_config_paths():
         if not path.is_file():
             continue
         if path.is_symlink():
-            raise ValueError("CW-SETUP-LINK: Claude's linked settings were left untouched.")
+            raise ValueError("CW-SETUP-LINK: Claude's settings file is a link to another file, so CADWiz left it alone. In Claude, open Settings, Developer, and remove the old CADWiz entry.")
         text = path.read_text(encoding="utf-8-sig")
         data = json.loads(text)
         previous = data.get("mcpServers", {}).get("cadwiz")
         if previous is None:
             continue
-        args = str(previous.get("args", [])).replace("\\", "/").lower()
-        if "integrations/cadwiz_plugin/server.py" not in args and "integrations/cadwiz_plugin/offline_launcher.py" not in args:
-            raise ValueError("CW-SETUP-CONFLICT: Another connector uses the name cadwiz. Its settings were kept; review Claude's connector settings.")
+        if not replace and not is_our_claude_entry(previous):
+            raise NameTaken("CW-SETUP-CONFLICT: Claude already has something else named CADWiz. Nothing was changed.")
         backup = data_dir() / "backups" / ("claude-" + str(time.time_ns()) + ".json")
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, backup)
@@ -303,14 +327,14 @@ def migrate_legacy_claude(paths: list[Path] | None = None) -> list[dict]:
         return []
     receipt = data_dir() / "claude-undo.json"
     if receipt.exists():
-        raise ValueError("CW-SETUP-UNDO: Undo the earlier Claude migration before replacing another old connector.")
+        raise ValueError("CW-SETUP-UNDO: CADWiz already saved one old Claude connection. Press Undo connection first, then Add to Claude again.")
     atomic_write(receipt, json.dumps(plans, indent=2))
     completed = []
     try:
         for item in plans:
             path = Path(item["path"])
             if path.read_text(encoding="utf-8-sig") != item["before"]:
-                raise ValueError("CW-SETUP-CHANGED: Claude's settings changed during setup. Try again.")
+                raise ValueError("CW-SETUP-CHANGED: Claude changed its settings at the same moment. Nothing was lost. Quit Claude completely, then press Add to Claude again.")
             atomic_write(path, item["after"])
             completed.append(item)
     except Exception:
@@ -329,7 +353,7 @@ def undo_claude() -> None:
         path = Path(item["path"])
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if "cadwiz" in data.get("mcpServers", {}):
-            raise ValueError("CW-SETUP-CONFLICT: A new CADWiz entry already exists. The backup was kept; nothing overwritten.")
+            raise ValueError("CW-SETUP-CONFLICT: Claude already has a CADWiz connection, so the old one was not put back. Your backup is safe.")
         data.setdefault("mcpServers", {})["cadwiz"] = item["previous"]
         ready.append((path, json.dumps(data, indent=2)))
     for path, text in ready:

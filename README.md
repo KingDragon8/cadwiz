@@ -12,8 +12,8 @@ before the first change, and never deletes anything of yours.
 
 You tell CADWiz what you want in plain words ("make the lip 18 mm tall", "what's
 the wall thickness here?", "make me a phone stand"). It works with the assistant
-app **you** choose: **Claude Desktop**, **Codex Desktop**, or **Codex CLI** independently.
-Choose the route in **AI Wiz Setup**. CADWiz does the work in FreeCAD; the assistant is
+app **you** choose: **Claude Desktop**, the **Codex app**, or **Codex in a terminal** (OpenAI calls it Codex CLI).
+Choose the route in **Connect your AI**. CADWiz does the work in FreeCAD; the assistant is
 just how you talk to it. CADWiz makes no paid calls of its own.
 
 **Your AI app can run code on this computer.** It builds parts by sending FreeCAD code to CADWiz, which runs it in a
@@ -70,7 +70,7 @@ enabled; existing assistant connections remain available. See the
 ## Status
 
 **CADWiz 1.2.** The AI connection is off until you turn it on, changing a size is separate from running code, and the
-add-on needs no other Python package. See [1.2.0 changes](docs/RELEASE-NOTES-1.2.0.md) and [1.0 changes](docs/RELEASE-NOTES-1.0.0.md).
+add-on needs no other Python package. See [1.2.1 changes](docs/RELEASE-NOTES-1.2.1.md), [1.2.0 changes](docs/RELEASE-NOTES-1.2.0.md) and [1.0 changes](docs/RELEASE-NOTES-1.0.0.md).
 
 - **Works:** seeing and measuring your model; building and editing parts as
   editable FreeCAD models; pictures to choose from before anything is built;
@@ -85,8 +85,8 @@ Full list: [known limitations](freecad/CADWiz/docs/KNOWN-LIMITATIONS.md).
 ## What you need
 
 - **FreeCAD 1.1 or newer**, the latest release is best (1.1.4 today): [freecad.org/downloads](https://www.freecad.org/downloads.php)
-- **One supported assistant:** Claude Desktop, Codex Desktop or independent
-  Codex CLI, signed in to your own account. Account access and service limits
+- **One supported assistant:** Claude Desktop, the Codex app or Codex
+  in a terminal, signed in to your own account. Account access and service limits
   are controlled by that assistant provider; CADWiz makes no paid model calls.
 - **Windows 10 or 11** is the most tested. **Macintosh (macOS) and Linux** are also supported.
 
@@ -94,7 +94,7 @@ Full list: [known limitations](freecad/CADWiz/docs/KNOWN-LIMITATIONS.md).
 
 **Windows · Macintosh (macOS) · Linux.** Choose your system on the download page.
 Linux uses a local MCP client such as Codex CLI; the Windows/Mac desktop assistant
-apps are not Linux prerequisites. In **AI Wiz Setup**, choose **Codex CLI**,
+apps are not Linux prerequisites. In **Connect your AI**, choose **Codex in a terminal**,
 use **Connect**, and start a new CLI session after reviewing the settings. Use
 **Manual connection** for another compatible client. The connector runs on
 FreeCAD's own Python and needs no other package.
@@ -102,7 +102,7 @@ FreeCAD's own Python and needs no other package.
 
 1. Follow the illustrated guide at [cadwiz.app/download](https://cadwiz.app/download).
 2. On Windows, download and open **CADWiz Setup.exe**, confirm the detected FreeCAD, then click **Install CADWiz**. On macOS/Linux, extract the complete ZIP and use the workbench-only installer described below.
-3. Choose your assistant in **AI Wiz Setup**, connect it, and ask it what is open in FreeCAD.
+3. Choose your assistant in **Connect your AI**, connect it, and ask it what is open in FreeCAD.
 
 ### Mac installation and recovery
 
@@ -115,7 +115,7 @@ use Git, pip or assistant configuration, and stops rather than guessing when
 multiple runtimes are found. It preserves previous installs outside Mod and
 prints a rollback manifest. Restart FreeCAD, select CADWiz and confirm its panel;
 repeat the restart twice before considering the repair verified. Configure your
-assistant through AI Wiz Setup afterward. A copied folder is not a startup test.
+assistant through Connect your AI afterward. A copied folder is not a startup test.
 
 See [0.9.2 findings, verification gates and rollback](docs/RELEASE-NOTES-0.9.2.md).
 Native Mac CI verified clean install, upgrade, nested recovery, restarts and
@@ -161,15 +161,15 @@ routes. If both routes were used, save and close FreeCAD, run Check Installation
 first, then use the ZIP repair installer; it preserves recognized copies in
 a rollback directory outside Mod. If an unverified versioned folder is found,
 stop and request support rather than deleting it. Configure the assistant
-through AI Wiz Setup after restarting FreeCAD.
-Linux Claude setup uses AI Wiz Setup and the
+through Connect your AI after restarting FreeCAD.
+Linux Claude setup uses Connect your AI and the
 CADWiz extension with the official Claude Desktop Linux beta on a supported
 distribution. A browser login alone is not a local connection. Flatpak and
 old-CPU compatibility require separate verification; see
 [Linux qualification](docs/LINUX-CLAUDE-QUALIFICATION.md).
 
 **FreeCAD Addon Manager:** once CADWiz is listed, open **Tools > Addon manager**,
-search for **CADWiz**, press **Install**, and restart FreeCAD. Use AI Wiz Setup
+search for **CADWiz**, press **Install**, and restart FreeCAD. Use Connect your AI
 to connect your assistant; do not run a second installation route.
 
 **Assistant settings by hand:** the panel writes these for you. If you need to add them yourself, for Claude Desktop that's

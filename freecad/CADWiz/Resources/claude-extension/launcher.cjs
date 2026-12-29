@@ -42,7 +42,7 @@ try {
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => child.kill(signal));
 } catch (error) {
   console.error('CW-SETUP-RUNTIME: CADWiz could not read a usable FreeCAD connection runtime. '
-    + 'Keep FreeCAD open, open CADWiz AI Wiz Setup, and check its diagnostics. '
+    + 'Keep FreeCAD open, open Connect your AI in the CADWiz panel, and check its status. '
     + 'Sandboxed FreeCAD installations need a verified host-accessible runtime; reopening alone may not resolve this. '
     + error.message);
   process.exitCode = 1;

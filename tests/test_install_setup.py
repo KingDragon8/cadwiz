@@ -105,3 +105,45 @@ def test_duplicate_addon_kept_outside_mod_with_undo(area, tmp_path):
     assert active.is_dir() and not old.exists()
     setup.undo_duplicates()
     assert (old / "model.FCStd").read_bytes() == b"keep"
+
+
+WINDOWS_ENTRIES = [
+    r"C:\Users\Sam\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\src\integrations\cadwiz_plugin\server.py",
+    r"C:\Users\Sam\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\src\integrations\cadwiz_plugin\offline_launcher.py",
+    r"C:\Users\Sam\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\freecad\CADWiz\integrations\cadwiz_plugin\server.py",
+]
+
+
+def _claude_file(tmp_path, entry):
+    p = tmp_path / "claude.json"
+    p.write_text(json.dumps({"mcpServers": {"cadwiz": entry, "other": {"command": "keep"}}}))
+    return p
+
+
+@pytest.mark.parametrize("script", WINDOWS_ENTRIES)
+def test_old_entry_with_real_windows_backslashes_is_recognised(area, tmp_path, script):
+    """The founder's laptop, 2026-12-29: the older test only used forward slashes."""
+    entry = {"command": r"C:\Program Files\FreeCAD 1.1\bin\python.exe", "args": [script]}
+    p = _claude_file(tmp_path, entry)
+    assert len(setup.migrate_legacy_claude([p])) == 1
+    assert json.loads(p.read_text())["mcpServers"] == {"other": {"command": "keep"}}
+    setup.undo_claude()
+    assert json.loads(p.read_text())["mcpServers"]["cadwiz"] == entry
+
+
+@pytest.mark.parametrize("entry", [{"command": "node", "args": [r"C:\other\server.py"]}, {"command": "node"}, "text", {"args": "server.py"}])
+def test_a_different_connector_is_replaced_only_when_the_user_says_so(area, tmp_path, entry):
+    p = _claude_file(tmp_path, entry)
+    before = p.read_text()
+    with pytest.raises(setup.NameTaken):
+        setup.migrate_legacy_claude([p])
+    assert p.read_text() == before
+    plans = setup.migrate_legacy_claude([p], replace=True)
+    assert Path(plans[0]["backup"]).read_text() == before
+    assert "cadwiz" not in json.loads(p.read_text())["mcpServers"]
+
+
+def test_users_read_words_not_codes():
+    assert setup.plain(ValueError("CW-SETUP-X: Do this.")) == ("Do this.", "CW-SETUP-X")
+    text, detail = setup.plain(KeyError("mcpServers"))
+    assert "mcpServers" not in text and "mcpServers" in detail

@@ -61,7 +61,7 @@ APPROVAL_ADVICE = (
     "Leave the others on Ask, above all Build with code and Edit a shape with code. If you choose Always allow for those, "
     "your AI will then run code on your computer without showing you first. A whole part is normally one approval.")
 
-CODEX_STEPS = ("Open AIWiz, choose AI Wiz Setup, then OpenAI to connect Codex. ChatGPT and Codex are different apps. "
+CODEX_STEPS = ("To use Codex, open Connect your AI and choose Codex app. ChatGPT and Codex are different apps. "
                "Your existing account permissions and limits apply.")
 
 
@@ -121,8 +121,8 @@ class AiChoice:
         self.row.addWidget(self.combo, 1)
 
     def choose(self, index: int) -> None:
-        self.panel.prefs.ai_app = self.keys[index]
-        self.panel.save_preferences()
+        from .setup_panel import select_app
+        select_app(self.panel, self.keys[index])
         self.refresh()
 
     def refresh(self) -> None:
@@ -1211,7 +1211,7 @@ class SetupPage:
         try:
             text += support.read_text(encoding="utf-8")
         except OSError:
-            text += "Run CADWiz Doctor from Setup. Do not assume installation, startup and AI connection are the same check."
+            text += "Run CADWiz Doctor from Settings. Do not assume installation, startup and AI connection are the same check."
         self.panel.QtWidgets.QApplication.clipboard().setText(text)
         self.report_result.setText("Support instructions copied. Paste them into your chosen assistant; nothing was sent.")
 
@@ -1252,7 +1252,7 @@ class SetupPage:
             f'Extract the complete {CADWIZ_VERSION} release ZIP. On Mac, run Install-CADWiz.command (or bash scripts/install_macos.sh). '
             'On Linux run bash scripts/install.sh with the selected FreeCAD Python. On Windows rerun Setup.exe. '
             'The Mac/Linux repair stages and verifies files, preserves old installations outside Mod, and prints a rollback manifest. '
-            'It does not configure AI accounts. Restart FreeCAD, select CADWiz, verify its panel, then use AI Wiz Setup. '
+            'It does not configure AI accounts. Restart FreeCAD, select CADWiz, verify its panel, then use Connect your AI. '
             'No repair runs while this FreeCAD window is open.')
 
     def get_help(self) -> None:

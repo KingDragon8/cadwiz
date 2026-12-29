@@ -40,7 +40,7 @@ def plugin_bridge() -> Any:
 
 #: Said once in FreeCAD's report view each time the connection starts, and kept short in the panel.
 AI_ON_WARNING = ("CADWiz: the AI connection is on. The AI app you connected can run code on this computer with your permissions. "
-                 "To turn it off: CADWiz panel, Setup, Turn off AI connection.")
+                 "To turn it off: CADWiz panel, Settings, Turn off AI connection.")
 
 
 def start_ai_connection() -> None:

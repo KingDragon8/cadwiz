@@ -614,7 +614,7 @@ def build_server() -> Any:
 
     @server.tool("Read or save your preferences")
     def user_preferences(updates: dict[str, Any] | None = None) -> list[Any]:
-        """How the user wants you to work, as they set it on CADWiz's Setup page: explanations (just do it / short and plain / teach me), questions before building (a few with defaults / none), before big changes (ask first / go ahead), their printers, nozzle, material and quality, licences they accept, model sites, inches or mm first. Read it at the start and follow it."""
+        """How the user wants you to work, as they set it on CADWiz's Settings page: explanations (just do it / short and plain / teach me), questions before building (a few with defaults / none), before big changes (ask first / go ahead), their printers, nozzle, material and quality, licences they accept, model sites, inches or mm first. Read it at the start and follow it."""
         return reply(call("user_preferences", {"updates": updates} if updates else {}))
 
     @server.tool("List problems in the model", read_only=True)
