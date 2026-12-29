@@ -57,6 +57,8 @@ def worker(folder,host_python=False,production_first=False):
     session.plugin_data_dir=lambda:folder/'plugin'
     connection_control.directory=lambda:folder/'connectors'
     from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.runtime_control import set_state
+    set_state(assistant_access=True)
     bridge=Bridge(lambda *_args:{'ok':True},info_path=folder/'plugin/bridges/probe.json').start()
     try:
         phase('04-production-bridge-start')
@@ -71,15 +73,12 @@ def worker(folder,host_python=False,production_first=False):
             control.server_close()
     finally:
         bridge.stop()
-        bridge.stop()
     if production_first:
         # Run the known problematic stdlib control only AFTER observing the
         # production transport in an untouched first-run permission state.
         stdlib_control()
-    from CADWiz.integrations.cadwiz_plugin.offline_launcher import prepare
-    prepare(ROOT/'CADWiz')
-    import mcp
-    phase('07-mcp-import', module=mcp.__file__)
+    from CADWiz.integrations.cadwiz_plugin import mcp_stdio
+    phase('07-mcp-import', module=mcp_stdio.__file__)
 
 
 def main():

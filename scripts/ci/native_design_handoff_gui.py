@@ -32,13 +32,18 @@ def check(app, gui, folder, panel):
     doc.saveAs(str(folder / 'ButtonHandoffFixture.FCStd'))
     app.setActiveDocument(doc.Name)
     session = panel.session()
-    from CADWiz.integrations.cadwiz_plugin.document_actions import user_document_operation
+    from freecad.CADWiz.integrations.cadwiz_plugin.document_actions import user_document_operation
     # Explicit disposable-fixture choice through the same boundary as Working file.
     assert user_document_operation(session, {'mode': 'modify', 'document': doc.Name})['ok']
     for obj in doc.Body.Group:
         obj.ViewObject.Visibility = obj == doc.Body.Tip
     gui.activeDocument().activeView().viewAxonometric()
     gui.activeDocument().activeView().fitAll()
+    # The same steps as the panel's Turn on AI connection button, without opening an assistant.
+    from freecad.CADWiz.integrations.cadwiz_plugin.runtime_control import set_state
+    from freecad.CADWiz.integrations.cadwiz_plugin.addon import start_ai_connection
+    set_state(assistant_access=True)
+    start_ai_connection()
     panel.bridge().select_current()
     before_pid = os.getpid()
     before_width = doc.Body.Shape.BoundBox.XLength
@@ -46,7 +51,8 @@ def check(app, gui, folder, panel):
     native = os.environ['CADWIZ_TEST_FREECAD_PYTHON']
     setup = Path(os.environ['CADWIZ_SETUP_DIR'])
     setup.mkdir(parents=True, exist_ok=True)
-    (setup / 'runtime.json').write_text(json.dumps({'version': '1.1.3', 'python': native, 'addon': str(root / 'CADWiz')}))
+    from freecad.CADWiz.integrations.cadwiz_plugin.install_setup import VERSION
+    (setup / 'runtime.json').write_text(json.dumps({'version': VERSION, 'python': native, 'addon': str(root / 'freecad/CADWiz')}))
     client_python = os.environ['CADWIZ_HANDOFF_CLIENT_PYTHON']
     log = (folder / 'protocol-client.log').open('w', encoding='utf-8')
     child = subprocess.Popen([client_python, '-I', str(root / 'scripts/ci/native_design_handoff_client.py'),

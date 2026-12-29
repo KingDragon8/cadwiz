@@ -103,10 +103,10 @@ def finish():
         support = window.findChild(QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
         working = window.findChild(QtWidgets.QPushButton, 'CADWiz_Working_File')
         panel = getattr(content, '_cadwiz_panel', None)
-        import CADWiz.integrations.cadwiz_plugin as plugin
+        import freecad.CADWiz.integrations.cadwiz_plugin as plugin
         result = dict(workbench_registered=found, panel_visible=bool(dock and dock.isVisible()),
                       freecad_version=FreeCAD.Version()[:3], cadwiz_version=plugin.CADWIZ_VERSION,
-                      loaded_source=str(Path(plugin.__file__).resolve().parents[3]),
+                      loaded_source=str(Path(plugin.__file__).resolve().parents[4]),
                       communication_title=title.text() if title else '',
                       guidance_present=bool(guidance and 'Point, Highlight' in guidance.toPlainText() and 'Press Show' in guidance.toPlainText()),
                       aiwiz_tabs=[aiwiz.tabText(i) for i in range(aiwiz.count())] if aiwiz else [],
@@ -218,7 +218,7 @@ QtCore.QTimer.singleShot(12000, finish)
     install()
     startup('customer-nested-recovery')
     # Optional setup failures are forced in the installed code in this QA profile.
-    setup = mod/'freecad/CADWiz/integrations/cadwiz_plugin/setup_startup.py'
+    setup = mod/'CADWiz/freecad/CADWiz/integrations/cadwiz_plugin/setup_startup.py'
     setup_source = setup.read_text()
     setup.write_text('raise ImportError("forced optional setup dependency failure")\n')
     startup('optional-setup-failure-no-ai')

@@ -23,6 +23,8 @@ def worker(config):
     from native_fixtures import plate
     from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
     from CADWiz.integrations.cadwiz_plugin.session import PluginSession
+    from CADWiz.integrations.cadwiz_plugin.runtime_control import set_state
+    set_state(assistant_access=True)
     folder=Path(config['folder']); model=folder/'part.FCStd'
     d=A.openDocument(str(model)) if model.exists() else plate('RecoveryPlate')
     d.recompute();d.saveAs(str(model))
@@ -65,6 +67,10 @@ def run():
     os.environ['LOCALAPPDATA']=str(folder/'local')
     from CADWiz.integrations.cadwiz_plugin import server,session
     session.plugin_data_dir=lambda:folder
+    from CADWiz.integrations.cadwiz_plugin.runtime_control import set_state
+    # Off until the user turns it on: refused first, then on for the rest of this check.
+    denied=server.call('inspect_document',{});assert denied['error_code']=='CW-DISCONNECTED',denied
+    set_state(assistant_access=True)
     processes=[]
     def launch(select):
         for name in ['stop','ready.json']:
