@@ -150,24 +150,29 @@ The connector uses FreeCAD's own Python. Hosted native Mac checks and the indivi
 `uninstall_windows.bat`). It removes CADWiz, its shortcuts and its entry in your
 assistant app's settings, and keeps your models and their versions.
 
-**macOS (less tested):** unzip, then run `bash scripts/install.sh`.
+**macOS:** Extract the complete ZIP, close FreeCAD, then run `Install-CADWiz.command`
+(or `bash scripts/install_macos.sh`). Do not copy the outer versioned ZIP folder
+into Mod.
 
-**Linux:** install through Addon Manager using the steps above. For a manual
-installation, copy the whole extracted ZIP folder into FreeCAD's user `Mod` folder as `CADWiz`,
-restart FreeCAD, then use **Connect ChatGPT / Codex**. The legacy shell installer
-configures Claude Desktop and is intended for macOS; it is not needed on Linux.
-Linux Claude setup uses AI Wiz Setup and the CADWiz
-extension with the official Claude Desktop Linux beta on a supported
+**Linux:** Use one installation route: FreeCAD Addon Manager, or extract the
+complete ZIP outside Mod and run `bash scripts/install.sh` with the selected
+FreeCAD Python. Do not manually copy a release folder into Mod or combine
+routes. If both routes were used, save and close FreeCAD, run Check Installation
+first, then use the ZIP repair installer; it preserves recognized copies in
+a rollback directory outside Mod. If an unverified versioned folder is found,
+stop and request support rather than deleting it. Configure the assistant
+through AI Wiz Setup after restarting FreeCAD.
+Linux Claude setup uses AI Wiz Setup and the
+CADWiz extension with the official Claude Desktop Linux beta on a supported
 distribution. A browser login alone is not a local connection. Flatpak and
 old-CPU compatibility require separate verification; see
 [Linux qualification](docs/LINUX-CLAUDE-QUALIFICATION.md).
 
 **FreeCAD Addon Manager:** once CADWiz is listed, open **Tools > Addon manager**,
-search for **CADWiz**, press **Install**, and restart FreeCAD. Then run the
-installer once to connect your assistant app.
+search for **CADWiz**, press **Install**, and restart FreeCAD. Use AI Wiz Setup
+to connect your assistant; do not run a second installation route.
 
-**By hand:** copy the whole extracted ZIP folder into FreeCAD's `Mod` folder, name it
-`CADWiz`, and add CADWiz to your assistant app's settings. For Claude Desktop, that's
+**Assistant settings by hand:** the panel writes these for you. If you need to add them yourself, for Claude Desktop that's
 `%APPDATA%\Claude\claude_desktop_config.json`, under `"mcpServers"`:
 
 ```json

@@ -13,6 +13,10 @@ preferences are kept.
   build. Setup explains which is which.
 - **A much smaller download.** The add-on needs no other Python package, so none are included.
 
+- **Duplicate copies are cleaned up.** If CADWiz was installed twice (a ZIP copy beside the Addon Manager's), Check
+  Installation says so and the installer moves both, whole, to the backup folder. This is the fix prepared as 1.1.4,
+  which was not released.
+
 ## For developers and reviewers
 
 - The MCP connector uses only Python's standard library (`mcp_stdio.py`). The bundled wheels, and the vendored

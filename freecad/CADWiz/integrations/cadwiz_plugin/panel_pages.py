@@ -1217,6 +1217,7 @@ class SetupPage:
 
     def run_doctor(self) -> None:
         from .doctor import inspect
+        from . import addon, CADWIZ_VERSION
 
         session = self.panel.session()
         user_data = None
@@ -1228,7 +1229,9 @@ class SetupPage:
         if session is not None:
             gui = import_module('FreeCADGui')
             bridge = self.panel.bridge()
-            runtime = {'freecad_version': '.'.join(session.app.Version()[:3]),
+            runtime = {'loaded_cadwiz_version': CADWIZ_VERSION,
+                       'loaded_cadwiz_source': str(Path(addon.__file__).resolve().parents[4]),
+                       'freecad_version': '.'.join(session.app.Version()[:3]),
                        'workbench_registered': 'CADWizWorkbench' in gui.listWorkbenches(),
                        'panel_open': self.panel.full.isVisible(),
                        'assistant_connected': bool(getattr(bridge, 'connected', False))}
