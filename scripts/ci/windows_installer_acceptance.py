@@ -17,6 +17,7 @@ def main():
     p.add_argument('--installer', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--autodetect', action='store_true')
+    p.add_argument('--previous-installer', type=Path, help='The public release people update from')
     args = p.parse_args()
     args.freecad_bin = args.freecad_bin.resolve()
     args.installer = args.installer.resolve()
@@ -54,8 +55,8 @@ def main():
         result['steps'].append({'name': name, 'exit': proc.returncode})
         (args.output / 'acceptance.json').write_text(json.dumps(result, indent=2))
         assert (proc.returncode == 0) == success, (name, proc.returncode, proc.stdout[-1200:], proc.stderr[-1200:])
-    def install(name, success=True, bin_dir=None):
-        command = [str(args.installer), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/SP-', '/NORESTART',
+    def install(name, success=True, bin_dir=None, setup=None):
+        command = [str(setup or args.installer), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/SP-', '/NORESTART',
                    '/DATADIR=' + str(data),
                    '/STARTMENUDIR=' + str(menu), '/DESKTOPDIR=' + str(desktop),
                    '/LOG=' + str((args.output / (name + '-setup.log')).resolve())]
@@ -92,7 +93,7 @@ def main():
     assert len(links) == 3
     for link in links:
         assert Path(link['target']).samefile(args.freecad_bin / 'pythonw.exe'), link
-        assert Path(link['icon'].rsplit(',', 1)[0]).samefile(Path(receipt['addon']) / 'Resources/icons/cadwiz.ico'), link
+        assert Path(link['icon'].rsplit(',', 1)[0]).samefile(Path(receipt['addon']) / 'freecad/CADWiz/Resources/icons/cadwiz.ico'), link
         assert str(data / 'windows_wizard.py') in link['arguments'], link
     run('graphical-uninstaller-dependencies', [str(args.freecad_bin / 'python.exe'),
                                              str(data / 'windows_wizard.py'), '--qt-check', '--yes'])
@@ -119,6 +120,20 @@ def main():
     remove('uninstall')
     install('reinstall-after-uninstall')
     remove('final-uninstall')
+    if args.previous_installer:
+        # What an existing Windows user does: the public release, then this one over it.
+        addon = profile / 'Mod/CADWiz'
+        install('previous-public-release', setup=args.previous_installer.resolve())
+        assert (addon / 'InitGui.py').is_file() and (addon / 'src').is_dir()
+        (addon / 'owner-model.FCStd').write_bytes(b'PRESERVE UPDATE FIXTURE')
+        install('update-from-public-release')
+        receipt = json.loads((data / 'install.json').read_text())
+        assert (addon / 'freecad/CADWiz/init_gui.py').is_file()
+        assert not (addon / 'InitGui.py').exists() and not (addon / 'src').exists()
+        assert [p.name for p in (profile / 'Mod').iterdir() if p.is_dir()] == ['CADWiz']
+        assert (Path(receipt['backup']) / 'owner-model.FCStd').read_bytes() == b'PRESERVE UPDATE FIXTURE'
+        remove('uninstall-after-update')
+        result['updated_from_public_release'] = args.previous_installer.name
     foreign = profile / 'Mod/CADWiz'; foreign.mkdir()
     (foreign / 'InitGui.py').write_text('# unrelated owner content')
     install('foreign-folder-refused', False)
