@@ -214,6 +214,20 @@ class Bridge:
                             'say_to_founder': 'Queued operation cancelled. Nothing was executed or replayed.'}
             done.set()
 
+    def stop_if_cancelled(self) -> None:
+        """Called again and again while work runs. Stops work an AI app asked for, once the
+        user cancels it or turns the connection off. The panel's own buttons are the
+        user's work: they never depend on the AI connection."""
+        if not self.active_tool:
+            return
+        from .engineering_control import ControlError
+        from .runtime_control import access_error
+        if self.cancel_requested.is_set():
+            raise ControlError('CANCELLED', 'The current operation was cancelled. The accepted model was preserved; no edit was replayed.')
+        denied = access_error()
+        if denied:
+            raise ControlError('CANCELLED', denied['say_to_founder'] + ' The active worker was stopped; no edit was replayed.')
+
     def submit(self, tool: str, arguments: dict) -> dict:
         from .runtime_control import access_error
         denied = access_error()
@@ -288,13 +302,7 @@ def start_in_freecad() -> Bridge | None:
 
     def pump() -> None:
         QtWidgets.QApplication.processEvents()
-        from .engineering_control import ControlError
-        if bridge.cancel_requested.is_set():
-            raise ControlError('CANCELLED', 'The current operation was cancelled. The accepted model was preserved; no edit was replayed.')
-        from .runtime_control import access_error
-        denied = access_error()
-        if denied:
-            raise ControlError('CANCELLED', denied['say_to_founder'] + ' The active worker was stopped; no edit was replayed.')
+        bridge.stop_if_cancelled()
 
     session = PluginSession(app=FreeCAD, gui=FreeCADGui, pump=pump)
     bridge = Bridge(session.call, run_on_gui=lambda fn: fn())

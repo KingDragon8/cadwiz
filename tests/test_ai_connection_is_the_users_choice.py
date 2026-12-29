@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import socket
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -128,3 +129,33 @@ def test_the_advice_never_suggests_always_allowing_code():
         match = [t for title, t in titles.items() if title.startswith(words)]
         assert match and all(t.annotations['readOnlyHint'] for t in match), words
     assert 'Change sizes' in titles
+
+
+def test_the_panels_own_work_never_depends_on_the_ai_connection(area):
+    """Found on the Mac check, 2026-12-29: with the connection off, drawings, print
+    checks and dimension edits started from the panel were cancelled."""
+    from CADWiz.integrations.cadwiz_plugin.engineering_control import ControlError
+
+    ran = []
+
+    def work(tool, arguments):
+        bridge.stop_if_cancelled()
+        if arguments.get('turn_off'):
+            runtime_control.set_state(assistant_access=False)
+            bridge.stop_if_cancelled()
+        ran.append(tool)
+        return {'ok': True}
+
+    bridge = Bridge(work, run_on_gui=lambda fn: None, info_path=area / 'b.json')
+    assert work('drawing', {})['ok']                                 # never turned on
+    runtime_control.set_state(assistant_access=True)
+    bridge.start()
+    runtime_control.set_state(assistant_access=False)
+    bridge.close()
+    assert work('drawing', {})['ok']                                 # turned off again
+    runtime_control.set_state(assistant_access=True)
+    box, done = {}, threading.Event()
+    bridge._jobs.put(('build_model', {'turn_off': True}, box, done))
+    with pytest.raises(ControlError):                                # the AI's own work does stop
+        bridge.drain()
+    assert ran == ['drawing', 'drawing'] and not bridge.active_tool
