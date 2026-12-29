@@ -571,7 +571,10 @@ class SetupPage:
         # Other cards need more room than a docked panel has; the connection steps and
         # permission advice are read in full, so this card keeps to the visible width.
         self.scroll, self.link = scroll, link
-        column.addWidget(link, 0, QtCore.Qt.AlignLeft)
+        beside = QtWidgets.QHBoxLayout()          # keeps each paragraph's full height at this width
+        beside.addWidget(link)
+        beside.addStretch(1)
+        column.addLayout(beside)
 
         shop, s_col = panel._section(inner, "My workshop", "CADWiz_My_Workshop")
         form = QtWidgets.QFormLayout()
