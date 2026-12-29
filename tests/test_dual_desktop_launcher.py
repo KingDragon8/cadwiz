@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("app", ["claude", "chatgpt", "codex_cli"])
-def test_desktop_launch_path_is_real_mcp_with_private_helpers(app, tmp_path):
+def test_desktop_launch_path_is_real_mcp_without_other_packages(app, tmp_path):
     python = os.environ.get("CADWIZ_TEST_FREECAD_PYTHON")
     if not python:
         pytest.skip("Requires explicit FreeCAD Python path; CI's offline helper check runs separately")
@@ -26,7 +26,7 @@ def test_desktop_launch_path_is_real_mcp_with_private_helpers(app, tmp_path):
     from mcp.client.stdio import StdioServerParameters, stdio_client
     setup = tmp_path / "private"
     setup.mkdir()
-    (setup / "runtime.json").write_text(json.dumps({"version": json.loads((ROOT / "freecad/CADWiz/Resources/claude-extension/manifest.json").read_text())["version"], "python": python, "addon": str(ROOT / "CADWiz")}))
+    (setup / "runtime.json").write_text(json.dumps({"version": json.loads((ROOT / "freecad/CADWiz/Resources/claude-extension/manifest.json").read_text())["version"], "python": python, "addon": str(ROOT / "freecad/CADWiz")}))
     env = dict(os.environ, CADWIZ_SETUP_DIR=str(setup), LOCALAPPDATA=str(tmp_path / "local"), CADWIZ_CLIENT_APP=app)
     # Codex sanitizes these variables; runtime selection must not depend on them.
     # Explicit empty values override the SDK client's inherited defaults.
@@ -56,7 +56,7 @@ def test_desktop_launch_path_is_real_mcp_with_private_helpers(app, tmp_path):
     initialized, tools = asyncio.run(asyncio.wait_for(run(), 90))
     assert initialized.serverInfo.name == "CADWiz"
     assert "inspect_document" in {t.name for t in tools.tools}
-    assert list((setup / "helpers").glob("*/mcp/__init__.py"))
+    assert not (setup / "helpers").exists(), "The connector needs no other package"
     # A clean subprocess restart must reinitialize and expose the same tools.
     restarted, restarted_tools = asyncio.run(asyncio.wait_for(run(), 90))
     assert restarted.serverInfo.name == initialized.serverInfo.name

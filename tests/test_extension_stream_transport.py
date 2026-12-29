@@ -51,7 +51,7 @@ def test_embedded_host_initializes_real_cadwiz_and_lists_tools(tmp_path):
     setup=tmp_path/'Private data with spaces'/'CADWiz';setup.mkdir(parents=True)
     extension=ROOT/'freecad/CADWiz/Resources/claude-extension'
     version=json.loads((extension/'manifest.json').read_text())['version']
-    (setup/'runtime.json').write_text(json.dumps(dict(version=version,python=python,addon=str(ROOT/'CADWiz'))))
+    (setup/'runtime.json').write_text(json.dumps(dict(version=version,python=python,addon=str(ROOT/'freecad/CADWiz'))))
     driver=tmp_path/'real-host.cjs'
     driver.write_text('''
 const fs=require('node:fs'),vm=require('node:vm'),{PassThrough}=require('node:stream'),{EventEmitter}=require('node:events');
