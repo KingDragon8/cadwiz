@@ -38,6 +38,9 @@ def test_nothing_listens_until_the_user_turns_it_on_and_the_choice_is_remembered
     addon.start_ai_connection()
     assert not bridge.listening and bridge.port == 0 and not bridge.info_path.exists() and not said
     assert slim_panel.connection(bridge)['line'] == slim_panel.AI_OFF
+    from CADWiz.integrations.cadwiz_plugin.panel_pages import ai_lights
+    for choice in ('auto', 'claude', 'chatgpt', 'codex_cli'):
+        assert [light['line'] for light in ai_lights(bridge, choice)] == [slim_panel.AI_OFF]
     runtime_control.set_state(assistant_access=True)
     addon.start_ai_connection()
     addon.start_ai_connection()                       # again changes nothing and is not said twice

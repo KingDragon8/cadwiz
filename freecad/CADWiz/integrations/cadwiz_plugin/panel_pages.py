@@ -71,8 +71,10 @@ def ai_lights(bridge: Any, choice: str) -> list[dict[str, str]]:
     when that app's own copy of the CADWiz server said hello lately."""
     from .slim_panel import CONNECTED, GREEN, NOT_CONNECTED, NOT_CONNECTED_TODO, RED, connection
 
-    if bridge is None:
-        return [connection(None)]
+    from .runtime_control import access_error
+
+    if bridge is None or access_error():
+        return [connection(bridge)]
     claude_on = bridge.connected_to("claude") if hasattr(bridge, "connected_to") else bool(bridge.connected)
     chatgpt_on = bridge.connected_to("chatgpt") if hasattr(bridge, "connected_to") else False
     claude = ({"light": GREEN, "line": CONNECTED, "todo": ""} if claude_on
@@ -136,7 +138,10 @@ class AiChoice:
         panel.todo.setText(first["todo"])
         panel.todo.setVisible(bool(first["todo"]))
         panel.strip_light.setStyleSheet(f"color: {first['light']}; font-size: 28px;")
-        panel.strip_light.setToolTip("\n".join(light["line"] for light in lights))
+        from .runtime_control import load as runtime_state
+        from .slim_panel import AI_NOTICE
+        panel.strip_light.setToolTip("\n".join([*(light["line"] for light in lights),
+                                               *([AI_NOTICE] if runtime_state()["assistant_access"] else [])]))
         if len(lights) > 1:
             self.second.setText(f"● {lights[1]['line']}")
             self.second.setStyleSheet(f"color: {lights[1]['light']}; font-weight: 700;")

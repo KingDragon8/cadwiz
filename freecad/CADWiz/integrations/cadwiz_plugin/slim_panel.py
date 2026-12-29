@@ -1859,7 +1859,7 @@ class _Panel:
         from .runtime_control import load as runtime_state
         ai_on = runtime_state()["assistant_access"]
         self.ai_notice.setVisible(ai_on)
-        self.strip_light.setToolTip(light["line"] + (". " + AI_NOTICE if ai_on else ""))
+        self.strip_light.setToolTip(light["line"])
         self.ai_choice.refresh()
         with contextlib.suppress(Exception):
             word = assistant_word(self.prefs.ai_app)
