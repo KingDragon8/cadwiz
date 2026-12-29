@@ -38,7 +38,22 @@ def plugin_bridge() -> Any:
     return _bridge
 
 
+#: Said once in FreeCAD's report view each time the connection starts, and kept short in the panel.
+AI_ON_WARNING = ("CADWiz: the AI connection is on. The AI app you connected can run code on this computer with your permissions. "
+                 "To turn it off: CADWiz panel, Setup, Turn off AI connection.")
+
+
+def start_ai_connection() -> None:
+    """Let AI apps in, if the user has turned that on. Safe to call at any time."""
+    from integrations.cadwiz_plugin.runtime_control import access_error
+    if access_error() or not hasattr(_bridge, "listening") or _bridge.listening:
+        return
+    _bridge.start()
+    import_module("FreeCAD").Console.PrintWarning(AI_ON_WARNING + "\n")
+
+
 def start_bridge() -> Any:
+    """CADWiz's own session for the panel; AI apps are let in only if the user turned that on."""
     global _bridge
     from integrations.cadwiz_plugin.runtime_control import load
     if not load()['enabled']:
@@ -51,8 +66,9 @@ def start_bridge() -> Any:
         from integrations.cadwiz_plugin.bridge import start_in_freecad  # noqa: PLC0415
 
         _bridge = start_in_freecad()
+        start_ai_connection()
     except Exception as error:  # noqa: BLE001 - FreeCAD must still start; the panel shows "Not connected"
-        print(f"CADWiz: the Claude connection did not start: {type(error).__name__}: {error}")
+        print(f"CADWiz: the AI connection did not start: {type(error).__name__}: {error}")
     return _bridge
 
 

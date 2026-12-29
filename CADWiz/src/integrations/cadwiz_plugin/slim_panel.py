@@ -71,6 +71,13 @@ CONNECTED = "Assistant connector detected"
 CONNECTING = "Connecting…"
 CONNECTING_TODO = "Waiting for an assistant connector signal. Opening the app alone does not verify CADWiz tools; check Setup if it reports an extension error."
 NOT_CONNECTED = "Not connected"
+AI_OFF = "AI connection is off"
+AI_OFF_TODO = ("Turn it on to let the AI app you choose see and change your models. While it is on, that app can run code on this "
+               "computer. It asks you before it does, unless you tell it not to. CADWiz remembers your choice.")
+#: The one quiet line under the light while AI apps are let in.
+AI_NOTICE = "Your AI can run code on this computer."
+AI_NOTICE_TIP = ("Your AI app builds by sending CADWiz code to run with your permissions. It asks before it runs any, unless you told it not to. "
+                 "To turn the connection off: Setup, Turn off AI connection.")
 # The one founder action that fixes a red light with the app already open is quitting it
 # fully: an app that was running when CADWiz was installed never read its new settings
 # (ORDER-2026-10-23-02). So the red line says that, not only "press Connect".
@@ -192,7 +199,8 @@ def connection(bridge: Any, seconds_open: float | None = None, *, app: str = 'au
     from integrations.cadwiz_plugin.runtime_control import access_error
     denied = access_error()
     if denied:
-        return {'light': GREY, 'line': 'CADWiz disabled' if denied['error_code'] == 'CW-DISABLED' else 'AI disconnected by you', 'todo': denied['say_to_founder']}
+        return {'light': GREY, 'line': 'CADWiz disabled' if denied['error_code'] == 'CW-DISABLED' else AI_OFF,
+                'todo': denied['say_to_founder'] if denied['error_code'] == 'CW-DISABLED' else AI_OFF_TODO}
     """The light. `seconds_open`: how long the panel has been open; for the first
     CONNECTING_GRACE_S with no check-in yet it is amber "Connecting", not red."""
     if bridge is None:
@@ -734,6 +742,12 @@ class _Panel:
         self.light.setObjectName("CADWiz_Connection_Light")
         self.light.setToolTip("A connected light confirms a recent authenticated CADWiz heartbeat. It does not verify your AI account, subscription, or a successful model edit. Ask your assistant for connection or account status.")
         self.light.setProperty("role", "light")
+        self.ai_notice = QtWidgets.QLabel(AI_NOTICE, header)
+        self.ai_notice.setObjectName("CADWiz_AI_Notice")
+        self.ai_notice.setToolTip(AI_NOTICE_TIP)
+        self.ai_notice.setWordWrap(True)
+        self.ai_notice.setStyleSheet(f"color: {GREY};")
+        self.ai_notice.hide()
         self.todo = QtWidgets.QLabel(header)
         self.todo.setObjectName("CADWiz_Connection_Todo")
         self.todo.setWordWrap(True)
@@ -745,6 +759,7 @@ class _Panel:
         # One row: the light(s) and the Claude/ChatGPT choice, so the header never grows (ORDER-2026-10-19-02).
         self.ai_choice = AiChoice(self, header)
         header_column.addWidget(self.light)
+        header_column.addWidget(self.ai_notice)
         self.ai_choice.row.removeWidget(self.ai_choice.second)
         info.addWidget(self.ai_choice.second)
         # Connect (ORDER-2026-10-20-01): shown while the light is not green; opens the
@@ -1176,7 +1191,7 @@ class _Panel:
             self.connect_button.setVisible(light["light"] != GREEN)
             self.connect_button.setEnabled(not (connector is not None and connector.busy))
             selected = str(getattr(self.prefs, "ai_app", "auto"))
-            self.connect_button.setText("Add to Claude" if selected == "claude" else "Connect ChatGPT / Codex" if selected == "chatgpt" else "Connect assistant")
+            self.connect_button.setText("Turn on AI connection" if access_error() else "Add to Claude" if selected == "claude" else "Connect ChatGPT / Codex" if selected == "chatgpt" else "Connect assistant")
             from integrations.cadwiz_plugin import setup_startup, install_setup
             self.setup_status_label.setText(setup_startup.status["message"])
             self.undo_connection_button.setVisible(any((install_setup.data_dir() / n).exists() for n in ("codex-undo.json", "duplicate-undo.json", "claude-undo.json")))
@@ -1185,13 +1200,22 @@ class _Panel:
 
     def connect_claude(self) -> None:
         from integrations.cadwiz_plugin.runtime_control import load, set_state
-        if not load()['assistant_access']:
+        from integrations.cadwiz_plugin.addon import start_ai_connection
+        was_off = not load()['assistant_access']
+        if was_off:
             set_state(assistant_access=True)
-        from integrations.cadwiz_plugin.setup_panel import connect
+        start_ai_connection()
         choose = getattr(self.bridge(), "select_current", None)
         if callable(choose):
             choose()
-        connect(self)
+        from integrations.cadwiz_plugin.connection_control import set_up_before
+        app = str(getattr(self.prefs, "ai_app", "auto"))
+        if was_off and set_up_before(app):
+            from integrations.cadwiz_plugin.connect_claude import Connector
+            self.connector = Connector(app=app)          # already set up: turning it on is all there is to do
+        else:
+            from integrations.cadwiz_plugin.setup_panel import connect
+            connect(self)
         self.refresh()
 
     def undo_connection(self) -> None:
@@ -1832,7 +1856,10 @@ class _Panel:
         self.todo.setText(light["todo"])
         self.todo.setVisible(bool(light["todo"]))
         self.strip_light.setStyleSheet(f"color: {light['light']}; font-size: 28px;")
-        self.strip_light.setToolTip(light["line"])
+        from integrations.cadwiz_plugin.runtime_control import load as runtime_state
+        ai_on = runtime_state()["assistant_access"]
+        self.ai_notice.setVisible(ai_on)
+        self.strip_light.setToolTip(light["line"] + (". " + AI_NOTICE if ai_on else ""))
         self.ai_choice.refresh()
         with contextlib.suppress(Exception):
             word = assistant_word(self.prefs.ai_app)

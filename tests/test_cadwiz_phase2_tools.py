@@ -344,4 +344,4 @@ def test_a_real_bridge_lights_claude_from_its_newest_hello() -> None:
         bridge.client, bridge.hellos["chatgpt"] = "ChatGPT", time.time()
         assert bridge.connected_to("chatgpt")
     finally:
-        bridge._server.server_close()
+        bridge.stop()

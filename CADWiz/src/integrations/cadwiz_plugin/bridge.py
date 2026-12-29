@@ -2,8 +2,9 @@
 # Copyright (C) 2026 Steve Gregerson / WizLabs
 """The plug-in's door into the founder's running FreeCAD (ORDER-2026-10-12-05).
 
-A tiny HTTP server on 127.0.0.1 (never another machine), started with the CADWiz
-workbench. Every request must carry the secret token written, with the port, to
+A tiny HTTP server on 127.0.0.1 (never another machine). It listens only while the
+user has the AI connection turned on (`runtime_control`, off until they press the
+button in the CADWiz panel), and it refuses anything a web browser sends. Every request must carry the secret token written, with the port, to
 `%LOCALAPPDATA%\\CADWiz\\plugin\\bridge.json` -- a file only the founder's own
 account can read. A request is queued; FreeCAD's window thread runs it (FreeCAD
 documents may only be touched there) from a short timer, and long work inside
@@ -21,12 +22,11 @@ import queue
 import secrets
 import threading
 import time
-from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any, Callable
 
 from integrations.cadwiz_plugin.session import plugin_data_dir
-from integrations.cadwiz_plugin.loopback_http import LoopbackHTTPServer
+from integrations.cadwiz_plugin.loopback_http import LoopbackHTTPServer, PrivateHandler
 from integrations.cadwiz_plugin.build_progress import MODEL_TOOLS, timing_key
 
 #: How long after the last hello the panel still says "Connected to Claude".
@@ -56,7 +56,7 @@ class Bridge:
         self._call = call
         self._jobs: "queue.Queue[tuple[str, dict, dict, threading.Event]]" = queue.Queue()
         self._run_on_gui = run_on_gui
-        self.token = secrets.token_urlsafe(24)
+        self.token = ""
         self.info_path = info_path or bridge_file()
         self.last_hello = 0.0
         self.client = ""
@@ -75,67 +75,90 @@ class Bridge:
         self.documents: list[dict[str, Any]] = []
         bridge = self
 
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, *_args: Any) -> None:  # quiet
-                return
+        class Handler(PrivateHandler):
+            @property
+            def token(self) -> str:
+                return bridge.token
 
             def do_POST(self) -> None:  # noqa: N802
-                if self.headers.get("X-CADWiz-Token") != bridge.token:
-                    self.send_error(403)
+                if self.refused():
                     return
-                length = int(self.headers.get("Content-Length") or 0)
-                try:
-                    body = json.loads(self.rfile.read(length) or b"{}")
-                except ValueError:
-                    self.send_error(400)
+                body = self.body()
+                if body is None:
                     return
                 if self.path == "/hello":
                     from integrations.cadwiz_plugin.runtime_control import access_error
                     denied = access_error()
                     if denied:
-                        data = json.dumps(denied).encode('utf-8')
-                        self.send_response(403)
-                        self.send_header('Content-Type', 'application/json')
-                        self.send_header('Content-Length', str(len(data)))
-                        self.end_headers()
-                        self.wfile.write(data)
+                        self.answer(denied, 403)
                         return
                     bridge.last_hello = time.time()
                     bridge.client = str(body.get("client", ""))
                     bridge.hellos[app_of(bridge.client)] = bridge.last_hello
-                    reply = {"ok": True, "freecad_pid": os.getpid(),
-                             "started_utc": bridge.identity["started_utc"],
-                             "instance_id": bridge.identity["instance_id"],
-                             "documents": bridge.documents}
-                else:
-                    tool = str(body.get("tool", ""))
-                    reply = bridge.submit(tool, dict(body.get("arguments") or {}))
+                    self.answer({"ok": True, "freecad_pid": os.getpid(),
+                                 "started_utc": bridge.identity["started_utc"],
+                                 "instance_id": bridge.identity["instance_id"],
+                                 "documents": bridge.documents})
+                elif self.path == "/call":
+                    tool, arguments = str(body.get("tool", "")), body.get("arguments") or {}
+                    if not isinstance(arguments, dict):
+                        self.send_error(400)
+                        return
+                    reply = bridge.submit(tool, arguments)
                     if reply.get("ok") and ((tool == "inspect_document" and reply.get("objects") and reply.get("document"))
                             or (tool in ("build_model", "edit_object") and (reply.get("health") or {}).get("level") == "E3")):
                         bridge.cad_success[app_of(str(body.get("client", "")))] = time.time()
-                data = json.dumps(reply, default=str).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
+                    self.answer(reply)
+                else:
+                    self.send_error(404)
 
-        self._server = LoopbackHTTPServer(("127.0.0.1", port), Handler)
-        self.port = self._server.server_address[1]
-        self._thread = threading.Thread(target=self._server.serve_forever, name="cadwiz-plugin-bridge", daemon=True)
+        self._handler, self._port = Handler, port
+        self._server: LoopbackHTTPServer | None = None
+        self._thread: threading.Thread | None = None
+        self.port = 0
+        self.identity = {"pid": os.getpid(), "instance_id": secrets.token_hex(16),
+                         "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
     # ---- lifecycle -------------------------------------------------------------------
+    @property
+    def listening(self) -> bool:
+        return self._server is not None
+
     def start(self) -> "Bridge":
+        """Let AI apps reach this FreeCAD. Until this is called, and after `close`,
+        nothing listens: CADWiz's own panel uses the session directly."""
+        if self._server is not None:
+            return self
+        self.token = secrets.token_urlsafe(24)
+        self._server = LoopbackHTTPServer(("127.0.0.1", self._port), self._handler)
+        self.port = self._server.server_address[1]
+        self._thread = threading.Thread(target=self._server.serve_forever, name="cadwiz-plugin-bridge", daemon=True)
         self._thread.start()
+        self.identity = {"port": self.port, "token": self.token, **{k: self.identity[k] for k in ("pid", "instance_id", "started_utc")}}
         self.info_path.parent.mkdir(parents=True, exist_ok=True)
-        self.identity = {"port": self.port, "token": self.token, "pid": os.getpid(),
-                         "instance_id": secrets.token_hex(16),
-                         "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         from integrations.cadwiz_plugin.install_setup import atomic_write
         atomic_write(self.info_path, json.dumps(self.identity))
         if os.name != 'nt':
             self.info_path.chmod(0o600)
         return self
+
+    def close(self) -> None:
+        """Stop listening and remove the file that says where; the panel keeps working."""
+        self.cancel_operations()
+        self.last_hello, self.hellos = 0.0, {}
+        server, self._server = self._server, None
+        if server is None:
+            return
+        server.shutdown()
+        server.server_close()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+        try:
+            data = json.loads(self.info_path.read_text(encoding="utf-8"))
+            if data.get("instance_id") == self.identity["instance_id"]:
+                self.info_path.unlink()          # our own connection file, written above; never a founder file
+        except (OSError, ValueError):
+            pass
 
     def select_current(self) -> None:
         """Explicit Connect / Show action chooses this window, never a new GUI."""
@@ -151,19 +174,10 @@ class Bridge:
         atomic_write(self.info_path.parent.parent / "selected-window.json", json.dumps(identity))
 
     def stop(self) -> None:
-        self.cancel_operations()
         timer = getattr(self, 'timer', None)
         if timer is not None:
             timer.stop()
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join(timeout=2)
-        try:
-            data = json.loads(self.info_path.read_text(encoding="utf-8"))
-            if data.get("instance_id") == self.identity["instance_id"]:
-                self.info_path.unlink()          # our own connection file, written above; never a founder file
-        except (OSError, ValueError):
-            pass
+        self.close()
 
     @property
     def connected(self) -> bool:
@@ -262,8 +276,8 @@ class Bridge:
 
 
 def start_in_freecad() -> Bridge | None:
-    """Start the bridge inside the founder's FreeCAD (the workbench calls this once).
-    Returns None outside a FreeCAD with a window."""
+    """CADWiz's session inside FreeCAD, for the panel (the workbench calls this once).
+    Nothing listens for AI apps until `Bridge.start`. Returns None outside a FreeCAD with a window."""
     try:
         import FreeCAD
         import FreeCADGui
@@ -296,4 +310,4 @@ def start_in_freecad() -> Bridge | None:
     timer.timeout.connect(bridge.drain)
     timer.start()
     bridge.timer = timer  # type: ignore[attr-defined]   # kept alive with the bridge
-    return bridge.start()
+    return bridge

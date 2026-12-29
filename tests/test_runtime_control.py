@@ -45,7 +45,7 @@ def test_bridge_refuses_tools_after_disconnect(area):
         assert result['error_code']=='CW-DISCONNECTED'
         assert not calls
     finally:
-        bridge._server.server_close()
+        bridge.stop()
 
 
 def test_queued_work_is_rejected_on_disconnect_and_not_replayed_after_enable(area):
@@ -61,7 +61,7 @@ def test_queued_work_is_rejected_on_disconnect_and_not_replayed_after_enable(are
         control.set_state(assistant_access=True)
         bridge.drain()
         assert calls==[]
-    finally:bridge._server.server_close()
+    finally:bridge.stop()
 
 
 def test_cancelled_connector_does_not_launch_an_assistant_after_discovery(area,monkeypatch):

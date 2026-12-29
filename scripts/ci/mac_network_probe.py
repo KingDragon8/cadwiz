@@ -71,7 +71,7 @@ def worker(folder,host_python=False,production_first=False):
             control.server_close()
     finally:
         bridge.stop()
-        bridge._server.server_close()
+        bridge.stop()
     if production_first:
         # Run the known problematic stdlib control only AFTER observing the
         # production transport in an untouched first-run permission state.

@@ -51,6 +51,16 @@ def usage_lines(rows: list[dict[str, Any]]) -> list[str]:
 CHATGPT_CONNECTED = "Codex connected"
 CHATGPT_NOT_CONNECTED = "Codex not connected"
 CHATGPT_TODO = ("Open Codex on this computer and ask what is open in FreeCAD. If you just connected, fully quit and reopen Codex first.")
+#: What to tell people about their AI app's questions: which answers are safe to make permanent.
+APPROVAL_ADVICE = (
+    "When your AI app asks permission\n"
+    "Your app asks before it uses each CADWiz tool. You can choose Always allow for the ones that only look or resize, "
+    "so it stops asking about those:\n"
+    "  \u2022 Looking: Look at the open model, Take pictures, Measure, Check the model for printing, See what is selected, See what you are showing\n"
+    "  \u2022 Resizing: Change sizes (it can only change numbers, and CADWiz saves a copy first)\n"
+    "Leave the others on Ask, above all Build with code and Edit a shape with code. If you choose Always allow for those, "
+    "your AI will then run code on your computer without showing you first. A whole part is normally one approval.")
+
 CODEX_STEPS = ("Open AIWiz, choose AI Wiz Setup, then OpenAI to connect Codex. ChatGPT and Codex are different apps. "
                "Your existing account permissions and limits apply.")
 
@@ -520,18 +530,20 @@ class SetupPage:
         self.tools = QtWidgets.QLabel(link)
         self.tools.setObjectName("CADWiz_Setup_Tool_Count")
         steps = QtWidgets.QLabel(
+            "The AI connection is off until you turn it on. CADWiz remembers your choice.\n"
             "When the light is red:\n"
-            "1. Press Connect at the top; it opens the app you chose under Talk to.\n"
+            "1. Press the button at the top; it opens the app you chose under Talk to.\n"
             "2. Keep FreeCAD open: CADWiz starts with it.\n"
             "3. Claude Desktop: in a chat, check that CADWiz is switched on under the + (Search and tools) button.\n"
-            "4. Still red: quit the app fully (right-click its icon by the clock, Quit) and open it again. The first "
-            "time the app uses CADWiz it asks; choose Allow always.", link)
+            "4. Still red: quit the app fully (right-click its icon by the clock, Quit) and open it again.", link)
         steps.setWordWrap(True)
+        approvals = QtWidgets.QLabel(APPROVAL_ADVICE, link)
+        approvals.setObjectName("CADWiz_Approval_Advice")
+        approvals.setWordWrap(True)
         codex = QtWidgets.QLabel(CODEX_STEPS, link)
         codex.setObjectName("CADWiz_Setup_ChatGPT_Steps")
         codex.setWordWrap(True)
-        for widget in (self.light, self.tools, steps, codex):
-
+        for widget in (self.light, self.tools, steps, approvals, codex):
             l_col.addWidget(widget)
         advanced = QtWidgets.QLabel("Advanced: manual settings are only needed if the main Connect button cannot configure your assistant.", link)
         advanced.setWordWrap(True)
@@ -542,7 +554,7 @@ class SetupPage:
         l_col.addWidget(self.manual_connection_button)
         controls = QtWidgets.QVBoxLayout()
         for text, name, handler in [
-            ('Disconnect AI', 'CADWiz_Disconnect_AI', self.disconnect_ai),
+            ('Turn off AI connection', 'CADWiz_Disconnect_AI', self.disconnect_ai),
             ('Disable CADWiz', 'CADWiz_Disable', self.disable_cadwiz),
             ('Cancel operation', 'CADWiz_Cancel_Operation', self.cancel_operation),
         ]:
@@ -879,7 +891,7 @@ class SetupPage:
         set_state(assistant_access=False)
         bridge = self.panel.bridge()
         if bridge is not None:
-            bridge.cancel_operations()
+            (getattr(bridge, 'close', None) or bridge.cancel_operations)()
         self.panel.refresh()
 
     def disable_cadwiz(self) -> None:

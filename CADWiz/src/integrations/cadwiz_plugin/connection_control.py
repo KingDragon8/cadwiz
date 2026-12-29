@@ -14,10 +14,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Callable
-from integrations.cadwiz_plugin.loopback_http import LoopbackHTTPServer, opener
+from integrations.cadwiz_plugin.loopback_http import LoopbackHTTPServer, PrivateHandler, opener
 
 RECONNECT_BUDGET_S = 12.0
 RECONNECT_TIMEOUT_S = 5.5  # The connector's authenticated hello itself allows five seconds.
@@ -43,33 +42,45 @@ def directory() -> Path:
 
 
 def start(app: str, reconnect: Callable[[], bool]) -> LoopbackHTTPServer:
-    token = secrets.token_urlsafe(24)
+    private = secrets.token_urlsafe(24)
 
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *_args):
-            pass
+    class Handler(PrivateHandler):
+        token = private
 
         def do_POST(self):
-            if self.path != "/reconnect" or self.headers.get("X-CADWiz-Token") != token:
-                self.send_error(403)
+            if self.refused():
+                return
+            if self.path != "/reconnect":
+                self.send_error(404)
                 return
             try:
                 ok = reconnect()
             except Exception:
                 ok = False
-            data = json.dumps({"connected": bool(ok), "app": app}).encode()
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            self.answer({"connected": bool(ok), "app": app})
 
     server = LoopbackHTTPServer(("127.0.0.1", 0), Handler)
-    directory().mkdir(parents=True, exist_ok=True)
-    (directory() / f"{os.getpid()}.json").write_text(json.dumps({
-        "app": app, "pid": os.getpid(), "port": server.server_port, "token": token,
-    }), encoding="utf-8")
+    from integrations.cadwiz_plugin.install_setup import atomic_write
+    path = directory() / f"{os.getpid()}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    from integrations.cadwiz_plugin.install_setup import VERSION
+    atomic_write(path, json.dumps({"app": app, "pid": os.getpid(), "port": server.server_port, "token": private, "version": VERSION}))
+    if os.name != "nt":
+        path.chmod(0o600)
     threading.Thread(target=server.serve_forever, name="cadwiz-reconnect", daemon=True).start()
     return server
+
+
+def set_up_before(app: str) -> bool:
+    """Whether this AI app ("auto" for any) has already started this release's connector,
+    so turning the connection on needs no install step."""
+    from integrations.cadwiz_plugin.install_setup import VERSION
+    for path in directory().glob("*.json"):
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            info = json.loads(path.read_text(encoding="utf-8"))
+            if info.get("version") == VERSION and app in ("auto", info.get("app")):
+                return True
+    return False
 
 
 def reconnect(app: str) -> bool:

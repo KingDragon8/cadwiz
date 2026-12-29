@@ -19,7 +19,7 @@ def test_numeric_listener_does_not_resolve_hostnames(tmp_path,monkeypatch,endpoi
     monkeypatch.setattr(socket,'getfqdn',forbidden)
     if endpoint=='bridge':
         listener=Bridge(lambda *_args:{'ok':True},info_path=tmp_path/'bridge.json').start()
-        listener.stop();listener._server.server_close()
+        listener.stop()
     else:
         listener=connection_control.start('chatgpt',lambda:True)
         listener.shutdown();listener.server_close()
@@ -38,7 +38,7 @@ def test_bridge_hello_bypasses_global_proxy_and_keeps_authentication(tmp_path,mo
             server._send(dict(bridge.identity,token='wrong'),'hello',{},5)
         assert denied.value.code==403
     finally:
-        bridge.stop();bridge._server.server_close()
+        bridge.stop()
 
 
 @pytest.mark.parametrize('host',['0.0.0.0','localhost','192.0.2.1','::1'])

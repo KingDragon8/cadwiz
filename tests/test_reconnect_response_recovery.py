@@ -39,7 +39,7 @@ def test_lost_confirmation_repeats_only_real_hello(tmp_path, monkeypatch, error)
         assert cad_calls==[], 'A confirmation retry must never invoke a CAD operation'
     finally:
         endpoint.shutdown();endpoint.server_close()
-        bridge.stop();bridge._server.server_close()
+        bridge.stop()
 
 
 def test_authenticated_wrong_assistant_response_does_not_claim_connection(tmp_path,monkeypatch):
