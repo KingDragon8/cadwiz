@@ -108,7 +108,8 @@ def session(tmp_path, monkeypatch):
     app = SimpleNamespace(listDocuments=lambda: {"Bracket": doc}, ActiveDocument=doc, setActiveDocument=lambda n: None)
     picked = [SimpleNamespace(DocumentName="Bracket", ObjectName="Box", Object=SimpleNamespace(Label="Box", TypeId="Part::Box"),
                               SubElementNames=["Face6"], PickedPoints=[V(20.0, 12.5, 12.0)])]
-    gui = SimpleNamespace(Selection=SimpleNamespace(getSelectionEx=lambda: picked), ActiveDocument=None)
+    gui = SimpleNamespace(Selection=SimpleNamespace(getSelectionEx=lambda: picked), ActiveDocument=None,
+                          getDocument=lambda _name: SimpleNamespace(Modified=False))
     s = PluginSession(app=app, gui=gui, project_root=tmp_path / "projects", executor_factory=_Executor, log_path=tmp_path / "calls.jsonl")
     s.doc = doc
     assert s.call('document_operation', {'mode': 'modify', 'document': doc.Name})['ok']
@@ -275,3 +276,13 @@ def test_the_server_offers_the_three_new_tools_and_tells_claude_when_to_use_them
     assert "Show Claude" in tools["shown_to_claude"].description
     assert "picture_xy" in tools["mark_for_user"].description
     assert 'says "this", "here"' in plugin_server.INSTRUCTIONS
+
+
+def test_unsaved_work_is_asked_of_the_window_because_freecads_document_cannot_say(session) -> None:
+    """FM-08: App.Document has no `Modified`; only the window's document has."""
+    assert not hasattr(session.doc, "Modified")
+    assert session._has_unsaved_work(session.doc) is False
+    session.gui.getDocument = lambda _name: SimpleNamespace(Modified=True)
+    assert session._has_unsaved_work(session.doc) is True
+    session.gui.getDocument = lambda _name: None                 # cannot be known: back it up
+    assert session._has_unsaved_work(session.doc) is True

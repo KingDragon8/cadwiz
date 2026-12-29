@@ -267,6 +267,35 @@ def run():
     play('Codex, already connected', press, ['OK'])
     play('Undo Codex', panel.undo_connection, ['OK'])
     QtGui.QDesktopServices = real
+    keeps_unsaved_work(panel)
+
+
+def keeps_unsaved_work(panel):
+    """A person changes the model by hand, does not save, then the AI changes something else."""
+    import inspect
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from native_fixtures import plate
+    session = panel.session()
+    code = 'import FreeCAD as A, Part, Sketcher\n' + inspect.getsource(plate).replace('d=A.newDocument(name)', 'd=doc') + '\nplate()'
+    made = session.call('build_model', {'new_document': 'Unsaved', 'code': code})
+    ok, notes = bool(made.get('success')), []
+    for turn, width in ((1, 45), (2, 47)):
+        doc = FreeCAD.ActiveDocument
+        doc.openTransaction('by hand')
+        doc.Params.set(doc.Params.getCellFromAlias('Thickness'), f'{6 + turn} mm')
+        doc.addObject('App::TextDocument', f'ByHand{turn}')
+        doc.recompute()
+        doc.commitTransaction()
+        done = session.call('edit_object', {'parameters': {'Params.Width': f'{width} mm'}})
+        doc = FreeCAD.ActiveDocument
+        kept = {'edited': bool(done.get('success')), 'width': float(doc.Params.Width) == width,
+                'thickness set by hand': float(doc.Params.Thickness) == 6 + turn,
+                'object made by hand': doc.getObject(f'ByHand{turn}') is not None}
+        notes.append(kept)
+        ok = ok and all(kept.values())
+    scenes.append({'scene': 'unsaved work survives an AI edit', 'ok': ok, 'windows': notes})
+    if not ok:
+        findings.append({'scene': 'unsaved work survives an AI edit', 'problem': "the user's own work was lost", 'text': str(notes)})
 
 
 def main():

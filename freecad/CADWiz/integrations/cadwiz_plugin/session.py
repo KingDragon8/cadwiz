@@ -280,7 +280,7 @@ class PluginSession:
                     raise ControlError('TARGET UNRESOLVED', 'The source must be a native FreeCAD file in an authorized CAD folder.')
                 self._open_document(str(source_file))
                 source = self._document(str(source_file))
-                if bool(getattr(source, 'Modified', False)):
+                if self._has_unsaved_work(source):
                     raise ControlError('USER INPUT REQUIRED', 'The source has unsaved changes. Save or review them before making a file-based variant.')
                 before = file_hash(source_file)
                 revision = live_state_fingerprint(source)
@@ -336,6 +336,17 @@ class PluginSession:
         if not outcome.get('success'):
             self._failed_engineering_intents.add(key)
         return self._after_change(executor, outcome)
+
+    def _has_unsaved_work(self, document: Any) -> bool:
+        """Whether the user changed the open model since it was saved. FreeCAD keeps this on
+        the window's document; its own document has no `Modified`, so asking that one always
+        said no and an AI edit replaced the user's unsaved work (docs/FAILURE-MODES.md, FM-08).
+        With a window, when it cannot be known the answer is yes: an extra backup costs nothing."""
+        if self.gui is None:
+            return bool(getattr(document, 'Modified', False))      # nobody is editing by hand
+        with contextlib.suppress(Exception):
+            return bool(self.gui.getDocument(document.Name).Modified)
+        return True
 
     def _file_of(self, document: Any) -> str:
         """The document's file; an unsaved document gets one in the project folder first."""
@@ -394,7 +405,7 @@ class PluginSession:
         def needs_snapshot():
             live = current_document()
             current = executor.store.current()
-            return bool(getattr(live, 'Modified', False)) or (current is not None and Path(file_name).is_file() and file_hash(file_name) != current.sha256)
+            return self._has_unsaved_work(live) or (current is not None and Path(file_name).is_file() and file_hash(file_name) != current.sha256)
         def guard_before_apply(expected):
             live = current_document()
             actual = {'live': live_state_fingerprint(live), 'disk': file_hash(file_name) if Path(file_name).is_file() else None}
@@ -802,9 +813,7 @@ class PluginSession:
         changed = current is None
         with contextlib.suppress(OSError):
             changed = changed or sha256_of(file_name) != current.sha256
-        if self.gui is not None:
-            with contextlib.suppress(Exception):
-                changed = changed or bool(self.gui.getDocument(document.Name).Modified)
+        changed = changed or self._has_unsaved_work(document)
         if changed:
             store.backup(lambda dest: self._snapshot(document.Name, file_name, dest),
                          note=f"your model just before going back to version {version}")
@@ -910,7 +919,7 @@ class PluginSession:
         if hasattr(target, "saveCopy"):
             target.saveCopy(str(snapshot))
         else:
-            if getattr(target, 'Modified', False):
+            if self._has_unsaved_work(target):
                 raise PlainError('This FreeCAD version cannot snapshot unsaved edits safely. Save your revision before checking its handoff.')
             shutil.copyfile(str(target.FileName), snapshot)
         from ..ai_master.executor import AIMasterExecutor

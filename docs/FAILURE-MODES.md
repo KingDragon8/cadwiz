@@ -13,6 +13,7 @@ problem and PASS on the fix.
 | FM-05 | The Help & Support page could not be read in the dark theme (contrast 1.25 to 1). | Same cause as FM-02, for boxes with a heading. | Same as FM-02. | Simulation: every page, scrolled to the end, in both themes | 1.2.1 | 1.2.2 (unreleased) |
 | FM-06 | The headings on Connect your AI ("Claude", "Codex app") did not show, in either theme. | 12 pixels were left for an 18-pixel heading. | Tests asked whether the heading existed, not whether it could be seen. | Simulation: headings are measured in the picture | 1.2.1 | 1.2.2 (unreleased) |
 | FM-07 | A pale blue link on a pale background. | The link took its colour from the theme. | As FM-02. | Simulation: links must set their own colour | 1.2.1 | 1.2.2 (unreleased) |
+| FM-08 | Found by us, not by a user: work done by hand and not yet saved was silently replaced when the AI next changed the model. | FreeCAD's document has no `Modified`; only its window document does. CADWiz asked the wrong one and always heard "no". | Tests used a stand-in document that had the missing name. | Simulation: "unsaved work survives an AI edit", in the real FreeCAD | 1.2.1 | 1.2.2 (unreleased) |
 
 ## Before any release
 
@@ -20,6 +21,9 @@ problem and PASS on the fix.
    FreeCAD, in the light and dark themes, on a new computer and on ones with an older CADWiz.
 2. Someone looks at the pictures it saves. A number can pass while the page looks wrong.
 3. Every change a user can see gets a scene, including the wrong choice and the older version.
+
+4. A stand-in in a test may only have what the real FreeCAD has. Anything that protects the user's work is tested in the
+   real FreeCAD.
 
 ## What the simulation does not cover
 

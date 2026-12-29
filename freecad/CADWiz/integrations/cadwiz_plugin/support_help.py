@@ -43,11 +43,11 @@ def build_help_page(panel, details=None):
         column.addWidget(button)
         layout.addWidget(box)
 
-    section('CADWiz_Help_Assistant', 'Ask your assistant — fully integrated with CADWiz',
+    section('CADWiz_Help_Assistant', 'Ask your assistant',
             'Already connected? Simply say: CADWiz, help me.\n'
             'Then explain what you want to do or the problem you are having.',
             'Copy: CADWiz, help me', lambda: copy(HELP_PROMPT))
-    section('CADWiz_Help_Idea', 'Got a suggestion for CADWiz — tell your assistant',
+    section('CADWiz_Help_Idea', 'Got a suggestion for CADWiz?',
             "Say: CADWiz, I've got an idea.\nLeave your message, then ask your assistant to send it to the CADWiz team. "
             'It prepares the report for you to review before sending.',
             "Copy: CADWiz, I've got an idea", lambda: copy(IDEA_PROMPT))
