@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.2 — keeps your unsaved work
+
+See [release notes](docs/RELEASE-NOTES-1.2.2.md).
+
 ## v1.2.1 — connecting your AI, fixed
 
 See [release notes](docs/RELEASE-NOTES-1.2.1.md).

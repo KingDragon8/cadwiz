@@ -70,7 +70,7 @@ enabled; existing assistant connections remain available. See the
 ## Status
 
 **CADWiz 1.2.** The AI connection is off until you turn it on, changing a size is separate from running code, and the
-add-on needs no other Python package. See [1.2.1 changes](docs/RELEASE-NOTES-1.2.1.md), [1.2.0 changes](docs/RELEASE-NOTES-1.2.0.md) and [1.0 changes](docs/RELEASE-NOTES-1.0.0.md).
+add-on needs no other Python package. See [1.2.2 changes](docs/RELEASE-NOTES-1.2.2.md), [1.2.1 changes](docs/RELEASE-NOTES-1.2.1.md), [1.2.0 changes](docs/RELEASE-NOTES-1.2.0.md) and [1.0 changes](docs/RELEASE-NOTES-1.0.0.md).
 
 - **Works:** seeing and measuring your model; building and editing parts as
   editable FreeCAD models; pictures to choose from before anything is built;
