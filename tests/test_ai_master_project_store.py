@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from ai_freecad_core.ai_master.design_source import DesignSource
-from ai_freecad_core.ai_master.project_store import DownloadRecord, Project, safe_name
-from ai_freecad_core.ai_master.units import Quantity
+from CADWiz.ai_freecad_core.ai_master.design_source import DesignSource
+from CADWiz.ai_freecad_core.ai_master.project_store import DownloadRecord, Project, safe_name
+from CADWiz.ai_freecad_core.ai_master.units import Quantity
 
 
 def test_working_on_line_and_versions_live_in_the_project(tmp_path) -> None:
@@ -48,7 +48,7 @@ def test_names_are_made_safe_for_folders() -> None:
 
 
 def test_new_projects_use_documents_but_existing_projects_stay_put(tmp_path, monkeypatch):
-    from ai_freecad_core.ai_master import project_store
+    from CADWiz.ai_freecad_core.ai_master import project_store
 
     monkeypatch.delenv("CADWIZ_PROJECTS_ROOT", raising=False)
     monkeypatch.setattr(project_store.Path, "home", lambda: tmp_path)

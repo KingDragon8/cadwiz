@@ -1,4 +1,4 @@
-from integrations.cadwiz_plugin.learning import lesson_request
+from CADWiz.integrations.cadwiz_plugin.learning import lesson_request
 
 
 def test_guided_learning_keeps_user_in_control():

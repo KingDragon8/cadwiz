@@ -40,7 +40,7 @@ def capture_region(widget, output):
 def verify(app, gui, authority, folder):
     assert os.environ.get('CI') == 'true' and sys.platform == 'darwin'
     from PySide import QtWidgets, QtCore
-    from integrations.cadwiz_plugin.view_link import active_view, read_camera, ray_hit, same_camera
+    from CADWiz.integrations.cadwiz_plugin.view_link import active_view, read_camera, ray_hit, same_camera
     target = Path(authority.target_path).resolve()
     document = app.ActiveDocument
     assert Path(document.FileName).resolve() == target, 'Wrong active native document'

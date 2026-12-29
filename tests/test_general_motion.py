@@ -2,7 +2,7 @@ import math
 import sys
 from types import SimpleNamespace as NS
 import pytest
-from integrations.cadwiz_plugin import general_motion as gm, motion_preview
+from CADWiz.integrations.cadwiz_plugin import general_motion as gm, motion_preview
 from test_cadwiz_motion_preview import Field, Root, Transform
 
 
@@ -41,7 +41,7 @@ def test_gear_drawings_rotate_coaxial_attachments_but_not_bearings_or_case(monke
     monkeypatch.setitem(sys.modules,'FreeCAD',NS(Vector=lambda *v:v))
     scene=Root();monkeypatch.setattr(gm,'target_view',lambda d:NS(getSceneGraph=lambda:scene))
     monkeypatch.setattr(motion_preview,'add_shape_drawing',lambda *a:None)
-    from integrations.cadwiz_plugin import view_link
+    from CADWiz.integrations.cadwiz_plugin import view_link
     monkeypatch.setattr(view_link,'world_shape',lambda obj:None)
     a,b=gear('Driver',20,0),gear('Driven',60,80.2)
     shaft=gear('OutputShaft',0,80.2);shaft.Group=[]

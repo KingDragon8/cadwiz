@@ -3,13 +3,13 @@ import json
 from pathlib import Path
 import urllib.error
 import pytest
-from integrations.cadwiz_plugin import server
-from integrations.cadwiz_plugin.bridge import Bridge
+from CADWiz.integrations.cadwiz_plugin import server
+from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
 
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
-    from integrations.cadwiz_plugin import session
+    from CADWiz.integrations.cadwiz_plugin import session
     monkeypatch.setattr(session, 'plugin_data_dir', lambda: tmp_path)
     monkeypatch.delenv('CADWIZ_FREECAD_PID', raising=False)
     server._chosen.clear()
@@ -100,7 +100,7 @@ def test_exited_process_automatically_restores_unique_bridge_without_connect(tmp
 
 
 def test_reconnect_never_overrides_disconnect_or_disabled_state(tmp_path, monkeypatch):
-    from integrations.cadwiz_plugin import runtime_control
+    from CADWiz.integrations.cadwiz_plugin import runtime_control
     old,_=start(tmp_path);old.select_current();old.stop()
     replacement,calls=start(tmp_path)
     monkeypatch.setattr(server,'_process_exited',lambda pid:True)

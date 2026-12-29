@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from integrations.cadwiz_plugin import panel_host, slim_panel
+from CADWiz.integrations.cadwiz_plugin import panel_host, slim_panel
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,7 +83,7 @@ def test_a_popped_out_window_returns_to_the_main_screen_when_its_monitor_is_gone
 
 def test_the_wordmark_and_colours_are_the_approved_ones() -> None:
     assert slim_panel.WORDMARK_BLUE == "#42A5F5"
-    source = (ROOT / "CADWiz/src/integrations/cadwiz_plugin/slim_panel.py").read_text(encoding="utf-8")
+    source = (ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/slim_panel.py").read_text(encoding="utf-8")
     assert 'QtWidgets.QLabel("CADWiz", header)' in source and 'QFont("Arial")' in source
     assert slim_panel.FOUNDER_BLUE != slim_panel.CLAUDE_ORANGE
     for removed in ("CADWiz_Key_Measurements", "Requirements", "Comments"):
@@ -91,12 +91,12 @@ def test_the_wordmark_and_colours_are_the_approved_ones() -> None:
 
 
 def test_the_wiz_frames_are_the_approved_animation_frame_for_frame() -> None:
-    manifest = json.loads((ROOT / "CADWiz/src/integrations/cadwiz_plugin/resources/wiz-eyes-strip.json").read_text(encoding="utf-8"))
+    manifest = json.loads((ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/resources/wiz-eyes-strip.json").read_text(encoding="utf-8"))
     assert manifest["source_sha256"] == "127688CF208264B7C59A235BAA01C17F7F9B9BD1B4A598D15B690788128EC990"   # APPROVED-BASELINE.md
     assert manifest["frames"] == 45 and sum(manifest["durations_ms"]) == 6700
     from PIL import Image
 
-    strip = Image.open(ROOT / "CADWiz/src/integrations/cadwiz_plugin/resources/wiz-eyes-strip.png")
+    strip = Image.open(ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/resources/wiz-eyes-strip.png")
     assert strip.size == (45 * manifest["frame_size"], manifest["frame_size"])
 
 

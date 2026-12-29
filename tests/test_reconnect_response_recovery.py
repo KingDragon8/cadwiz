@@ -6,9 +6,9 @@ import urllib.request
 from types import SimpleNamespace
 
 import pytest
-from integrations.cadwiz_plugin import connection_control as control
-from integrations.cadwiz_plugin.bridge import Bridge
-from integrations.cadwiz_plugin import server as connector
+from CADWiz.integrations.cadwiz_plugin import connection_control as control
+from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
+from CADWiz.integrations.cadwiz_plugin import server as connector
 
 
 @pytest.mark.parametrize('error', [ConnectionAbortedError(10053, 'injected response abort'),

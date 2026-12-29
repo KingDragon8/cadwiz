@@ -32,7 +32,7 @@ def check(app, gui, folder, panel):
     doc.saveAs(str(folder / 'ButtonHandoffFixture.FCStd'))
     app.setActiveDocument(doc.Name)
     session = panel.session()
-    from integrations.cadwiz_plugin.document_actions import user_document_operation
+    from CADWiz.integrations.cadwiz_plugin.document_actions import user_document_operation
     # Explicit disposable-fixture choice through the same boundary as Working file.
     assert user_document_operation(session, {'mode': 'modify', 'document': doc.Name})['ok']
     for obj in doc.Body.Group:

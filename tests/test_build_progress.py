@@ -2,9 +2,9 @@
 from types import SimpleNamespace
 import threading
 
-from integrations.cadwiz_plugin.build_progress import ProgressState
-from integrations.cadwiz_plugin.bridge import Bridge
-from integrations.cadwiz_plugin.build_progress import TimingHistory, timing_key
+from CADWiz.integrations.cadwiz_plugin.build_progress import ProgressState
+from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
+from CADWiz.integrations.cadwiz_plugin.build_progress import TimingHistory, timing_key
 
 
 def test_waiting_does_not_claim_work_and_explains_long_wait():

@@ -3,7 +3,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 work=Path(os.environ.get('CADWIZ_RELIABILITY_EVIDENCE','founder-reliability-evidence')).resolve();work.mkdir(parents=True,exist_ok=False)
 os.environ['LOCALAPPDATA']=str(work/'local')
-sys.path.insert(0,str(root/'CADWiz/src'))
+sys.path.insert(0,str(root/'freecad'))
 # Native macOS/Linux Python needs its own bundle's FreeCAD extension directory.
 if sys.platform in {'darwin','linux'}:
  resources=Path(sys.executable).resolve().parent.parent
@@ -12,11 +12,11 @@ if sys.platform in {'darwin','linux'}:
  sys.path.insert(0,str(modules[0].parent))
 import FreeCAD,Part
 from types import SimpleNamespace
-from integrations.cadwiz_plugin.session import PluginSession
-from integrations.ai_master.freecad_facts import _hollow_and_wall
-from integrations.ai_master.shape_box import tight_box
-tree=ast.parse((root/'CADWiz/src/integrations/ai_master/worker.py').read_text(encoding='utf8'))
-ns={'math':math}
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.integrations.ai_master.freecad_facts import _hollow_and_wall
+from CADWiz.integrations.ai_master.shape_box import tight_box
+tree=ast.parse((root/'freecad/CADWiz/integrations/ai_master/worker.py').read_text(encoding='utf8'))
+ns={'math':math,'__name__':'CADWiz.integrations.ai_master.worker','__package__':'CADWiz.integrations.ai_master'}
 for name in ['_tight','_loops_at','_opening','_bottom_opening']:
  node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name==name)
  exec(compile(ast.Module(body=[node],type_ignores=[]),'worker.py','exec'),ns)

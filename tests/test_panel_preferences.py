@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Copyright (C) 2026 Steve Gregerson / WizLabs
-from integrations.freecad_native.panel_preferences import (
+from CADWiz.integrations.freecad_native.panel_preferences import (
     FreeCADPanelPreferencesStore,
     PanelPreferences,
 )

@@ -1,7 +1,7 @@
 from dataclasses import replace
 import json
 import pytest
-from integrations.cadwiz_plugin.free_ai_manager import (
+from CADWiz.integrations.cadwiz_plugin.free_ai_manager import (
     PROVIDERS,ProviderState,Route,SafeHandoff,RateLimited,NoFreeRoute,
 )
 

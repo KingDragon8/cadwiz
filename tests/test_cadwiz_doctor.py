@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Copyright (C) 2026 Steve Gregerson / WizLabs
-from integrations.cadwiz_plugin.doctor import inspect
+from CADWiz.integrations.cadwiz_plugin.doctor import inspect
 
 
 def test_broken_install_is_diagnosed_without_loading_it(tmp_path):
@@ -30,7 +30,7 @@ def test_duplicate_installs_and_backups_preserved(tmp_path):
 
 
 def test_unknown_active_directory_never_reports_verified_startup(monkeypatch, tmp_path):
-    monkeypatch.setattr("integrations.cadwiz_plugin.doctor.candidate_mod_dirs", lambda: [tmp_path])
+    monkeypatch.setattr("CADWiz.integrations.cadwiz_plugin.doctor.candidate_mod_dirs", lambda: [tmp_path])
     result = inspect()
     assert result["directory_confidence"] == "undetermined"
     assert result["issues"]

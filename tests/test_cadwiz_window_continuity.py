@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Copyright (C) 2026 Steve Gregerson / WizLabs
-from integrations.cadwiz_plugin import server
+from CADWiz.integrations.cadwiz_plugin import server
 import pytest
 
 
@@ -58,7 +58,7 @@ def test_first_connection_never_guesses_between_multiple_windows(monkeypatch):
 
 def test_explicit_panel_selection_saves_no_connection_secret(tmp_path):
     import json
-    from integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
     bridge = Bridge(lambda tool, args: {}, info_path=tmp_path / 'bridges/101.json').start()
     try:
         bridge.select_current()

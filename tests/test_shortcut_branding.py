@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.mark.skipif(os.name != 'nt', reason='Real Windows Shell shortcut verification')
 def test_shortcut_uses_installed_wiz_icon_and_stable_launcher(tmp_path):
-    icon = ROOT/'CADWiz/Resources/icons/cadwiz.ico'
+    icon = ROOT/'freecad/CADWiz/Resources/icons/cadwiz.ico'
     target = Path(os.environ['WINDIR'])/'System32/notepad.exe'
     link = tmp_path/"CADWiz O'Neil [test].lnk"
     plan = tmp_path/'plan.json'

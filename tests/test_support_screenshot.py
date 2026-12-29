@@ -1,9 +1,9 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from integrations.cadwiz_plugin.support_screenshot import capture
-from integrations.cadwiz_plugin.feedback import HelpDesk
-from integrations.cadwiz_plugin.error_report import write_report
+from CADWiz.integrations.cadwiz_plugin.support_screenshot import capture
+from CADWiz.integrations.cadwiz_plugin.feedback import HelpDesk
+from CADWiz.integrations.cadwiz_plugin.error_report import write_report
 
 
 def test_viewport_capture_never_reads_desktop_or_window(tmp_path):

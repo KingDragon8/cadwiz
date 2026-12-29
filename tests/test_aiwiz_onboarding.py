@@ -1,7 +1,7 @@
 import json
 from types import SimpleNamespace
 import pytest
-from integrations.cadwiz_plugin.aiwiz import connected_apps, landing_tab, desktop_route
+from CADWiz.integrations.cadwiz_plugin.aiwiz import connected_apps, landing_tab, desktop_route
 
 
 @pytest.mark.parametrize('system', ['win32', 'darwin', 'linux'])
@@ -31,7 +31,7 @@ def test_live_connection_is_verified_per_assistant(tmp_path):
 
 
 def test_openai_app_lookup_targets_codex_identity(monkeypatch):
-    from integrations.cadwiz_plugin import connect_claude
+    from CADWiz.integrations.cadwiz_plugin import connect_claude
     monkeypatch.setattr(connect_claude.sys, 'platform', 'win32')
     calls = []
     def run(args, **kwargs):

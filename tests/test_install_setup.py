@@ -3,7 +3,7 @@ import json
 import tomllib
 from pathlib import Path
 import pytest
-from integrations.cadwiz_plugin import install_setup as setup
+from CADWiz.integrations.cadwiz_plugin import install_setup as setup
 
 
 @pytest.fixture
@@ -11,7 +11,7 @@ def area(tmp_path, monkeypatch):
     monkeypatch.setenv("CADWIZ_SETUP_DIR", str(tmp_path / "private"))
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
     addon = tmp_path / "CADWiz with spaces"
-    server = addon / "src/integrations/cadwiz_plugin/server.py"
+    server = addon / "integrations/cadwiz_plugin/server.py"
     server.parent.mkdir(parents=True)
     server.write_text("")
     python = tmp_path / "python.exe"
@@ -83,7 +83,7 @@ def test_quoted_table_and_missing_runtime(area):
 def test_claude_migration_and_undo_preserve_unrelated_settings(area, tmp_path):
     p = tmp_path / "Store Claude/settings.json"
     p.parent.mkdir()
-    legacy = {"command": "python", "args": ["C:/CADWiz/src/integrations/cadwiz_plugin/server.py"]}
+    legacy = {"command": "python", "args": ["C:/freecad/CADWiz/integrations/cadwiz_plugin/server.py"]}
     p.write_text(json.dumps({"mcpServers": {"cadwiz": legacy, "other": {"command": "keep"}}, "theme": "dark"}))
     plans = setup.migrate_legacy_claude([p])
     assert Path(plans[0]["backup"]).is_file()

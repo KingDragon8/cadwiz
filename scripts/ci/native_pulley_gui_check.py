@@ -11,10 +11,10 @@ import time
 def check(app, gui, folder, panel):
     assert os.environ.get('CI') == 'true', 'Disposable CI desktop only'
     from native_pulley_controls_check import pulley, intent
-    from integrations.cadwiz_plugin import view_link
-    from integrations.cadwiz_plugin.engineering_control import mark_geometry, file_hash
-    from ai_freecad_core.visual_communications.anchored import AnchoredMark
-    from ai_freecad_core.visual_communications.contracts import VisualMarkKind
+    from CADWiz.integrations.cadwiz_plugin import view_link
+    from CADWiz.integrations.cadwiz_plugin.engineering_control import mark_geometry, file_hash
+    from CADWiz.ai_freecad_core.visual_communications.anchored import AnchoredMark
+    from CADWiz.ai_freecad_core.visual_communications.contracts import VisualMarkKind
     folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
     progress={}
     def stage(name, **details):

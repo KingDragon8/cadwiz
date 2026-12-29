@@ -17,10 +17,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_freecad_core.cadwiz_screen.preferences import FounderPreferences
-from ai_freecad_core.visual_communications.anchored import MarkBook, ModelAnchor
-from integrations.cadwiz_plugin import fetch, mesh_tools, panel_pages, preferences_store, problems_watch
-from integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.ai_freecad_core.cadwiz_screen.preferences import FounderPreferences
+from CADWiz.ai_freecad_core.visual_communications.anchored import MarkBook, ModelAnchor
+from CADWiz.integrations.cadwiz_plugin import fetch, mesh_tools, panel_pages, preferences_store, problems_watch
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 
 ROOT = Path(__file__).resolve().parents[1]
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect width="200" height="120" fill="white"/><circle cx="60" cy="60" r="30"/></svg>'
@@ -235,15 +235,15 @@ def test_the_repair_job_closes_a_hole_with_real_pymeshlab(tmp_path) -> None:
     _cube_with_a_hole(source)
     request, result = tmp_path / "request.json", tmp_path / "result.json"
     request.write_text(json.dumps({"job": "repair", "source": str(source), "output": str(output)}))
-    subprocess.run([sys.executable, "-m", "integrations.cadwiz_plugin.mesh_job", str(request), str(result)], cwd=ROOT,
-                   env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")}, check=True, capture_output=True, timeout=300)
+    subprocess.run([sys.executable, "-m", "CADWiz.integrations.cadwiz_plugin.mesh_job", str(request), str(result)], cwd=ROOT,
+                   env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "freecad")}, check=True, capture_output=True, timeout=300)
     reply = json.loads(result.read_text())
     assert reply["ok"], reply
     assert reply["before"]["holes"] == 1 and reply["before"]["watertight"] is False
     assert reply["after"]["holes"] == 0 and reply["after"]["watertight"] is True and output.is_file()
     request.write_text(json.dumps({"job": "repair", "source": str(source), "output": str(output)}))
-    subprocess.run([sys.executable, "-m", "integrations.cadwiz_plugin.mesh_job", str(request), str(result)], cwd=ROOT,
-                   env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")}, check=True, capture_output=True, timeout=300)
+    subprocess.run([sys.executable, "-m", "CADWiz.integrations.cadwiz_plugin.mesh_job", str(request), str(result)], cwd=ROOT,
+                   env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "freecad")}, check=True, capture_output=True, timeout=300)
     assert json.loads(result.read_text())["ok"] is False                       # never overwrites its output
 
 
@@ -276,8 +276,8 @@ def test_a_change_made_by_a_script_is_noticed_without_an_undo_step() -> None:
 
 
 def test_a_turned_view_is_noticed_so_marks_follow_the_pictures_own_line_of_sight() -> None:
-    from ai_freecad_core.visual_communications.anchored import Camera
-    from integrations.cadwiz_plugin import view_link
+    from CADWiz.ai_freecad_core.visual_communications.anchored import Camera
+    from CADWiz.integrations.cadwiz_plugin import view_link
 
     camera = Camera("orthographic", (54.39, -9.39, 36.89), (0.4247, 0.1759, 0.3399, 0.8205), height=75.83, focal_distance=37.91)
     nudged = Camera("orthographic", (54.39, -9.39, 36.89), (0.4247, 0.1759, 0.3399, 0.8205), height=75.84, focal_distance=37.91)
@@ -298,8 +298,8 @@ def test_chatgpt_turns_green_only_on_a_real_chatgpt_hello() -> None:
     # ORDER-2026-10-19-02: Claude and ChatGPT each light only on their own hello.
     import time
 
-    from integrations.cadwiz_plugin import bridge as bridge_mod, server
-    from integrations.cadwiz_plugin.slim_panel import CONNECTED, GREEN, RED
+    from CADWiz.integrations.cadwiz_plugin import bridge as bridge_mod, server
+    from CADWiz.integrations.cadwiz_plugin.slim_panel import CONNECTED, GREEN, RED
 
     assert server.client_name(["node.exe", "claude.exe"]) == "Claude Desktop"
     assert server.client_name(["cmd.exe", "ChatGPT.exe"]) == "ChatGPT"
@@ -334,7 +334,7 @@ def test_a_real_bridge_lights_claude_from_its_newest_hello() -> None:
     # The panel witnesses set last_hello directly; that hello is Claude's (no client named).
     import time
 
-    from integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
 
     bridge = Bridge(lambda tool, arguments: {}, info_path=Path("unused.json"))
     try:

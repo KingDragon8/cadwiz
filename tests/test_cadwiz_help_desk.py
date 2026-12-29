@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from integrations.cadwiz_plugin import error_report
-from integrations.cadwiz_plugin.feedback import STATUS_URL, HelpDesk
-from integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.integrations.cadwiz_plugin import error_report
+from CADWiz.integrations.cadwiz_plugin.feedback import STATUS_URL, HelpDesk
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 
 STATUS = {
     "schema": "cadwiz-feedback-status/1", "page": "https://cadwiz.app/feedback/status",
@@ -169,17 +169,17 @@ def test_ideas_default_to_public_and_bad_input_is_refused_before_anything_else(t
 
 
 def test_the_help_desk_talks_to_no_host_but_cadwiz_app() -> None:
-    from integrations.cadwiz_plugin.feedback import https
+    from CADWiz.integrations.cadwiz_plugin.feedback import https
 
     with pytest.raises(PermissionError):
         https("GET", "https://example.com/feedback/status.json", {}, None)
 
 
 def test_get_help_opens_the_feedback_page_filled_in_with_versions_and_the_report() -> None:
-    from integrations.cadwiz_plugin.feedback import get_help_url
+    from CADWiz.integrations.cadwiz_plugin.feedback import get_help_url
 
     url = get_help_url(freecad_version="1.1.3", os_name="Windows-10", error_code="CW-PLUGIN-FAIL", report_id="CWR-20261021-0007")
-    from integrations.cadwiz_plugin import CADWIZ_VERSION
+    from CADWiz.integrations.cadwiz_plugin import CADWIZ_VERSION
 
     assert url.startswith(f"https://cadwiz.app/feedback?section=bug&cadwiz_version={CADWIZ_VERSION}")
     assert "report_id=CWR-20261021-0007" in url and "error_code=CW-PLUGIN-FAIL" in url and "freecad_version=1.1.3" in url
@@ -189,8 +189,8 @@ def test_the_panel_one_click_send_previews_offline_then_posts_picture_and_errors
     """ORDER-2026-10-22-04: Report a problem shows the preview (no network), and the
     Send button posts it -- a private bug with the picture, errors, steps and versions,
     never the model file -- without the user finding or attaching a file."""
-    from ai_freecad_core.cadwiz_screen.problems import Problem
-    from integrations.cadwiz_plugin.feedback import panel_feedback, panel_report_message
+    from CADWiz.ai_freecad_core.cadwiz_screen.problems import Problem
+    from CADWiz.integrations.cadwiz_plugin.feedback import panel_feedback, panel_report_message
 
     message = panel_report_message("the fillet vanished", [Problem("rebuild", "Pad failed to rebuild.", ["Pad"],
                                                                    detail_for_claude="BRep_API: command not done")])
@@ -210,7 +210,7 @@ def test_the_panel_one_click_send_previews_offline_then_posts_picture_and_errors
 
 
 def test_panel_feedback_always_meets_the_sites_length_rules() -> None:
-    from integrations.cadwiz_plugin.feedback import panel_feedback
+    from CADWiz.integrations.cadwiz_plugin.feedback import panel_feedback
 
     for note in ("", "x", "a" * 400):
         args = panel_feedback(note, "CWR-20261022-0001")

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from integrations.cadwiz_plugin import drawings
+from CADWiz.integrations.cadwiz_plugin import drawings
 
 
 class _Process:
@@ -63,7 +63,7 @@ def test_a_job_past_its_time_limit_is_stopped_and_says_so(tmp_path) -> None:
 def session(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from integrations.cadwiz_plugin.session import PluginSession
+    from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     app = SimpleNamespace(listDocuments=lambda: {}, ActiveDocument=None, setActiveDocument=lambda n: None)

@@ -73,7 +73,7 @@ def main():
             'case_sensitive': case_sensitive, 'tests': results}, indent=2))
     def install():
         run(['bash', repo/'scripts/install_macos.sh'])
-        assert (mod/'CADWiz/InitGui.py').is_file()
+        assert (mod/'CADWiz/freecad/CADWiz/init_gui.py').is_file()
     env['FREECAD_PY'] = str(python)
     def startup(label, offline=False):
         result_file = out/(label+'.json')
@@ -103,7 +103,7 @@ def finish():
         support = window.findChild(QtWidgets.QPushButton, 'CADWiz_Page_Help & Support')
         working = window.findChild(QtWidgets.QPushButton, 'CADWiz_Working_File')
         panel = getattr(content, '_cadwiz_panel', None)
-        import integrations.cadwiz_plugin as plugin
+        import CADWiz.integrations.cadwiz_plugin as plugin
         result = dict(workbench_registered=found, panel_visible=bool(dock and dock.isVisible()),
                       freecad_version=FreeCAD.Version()[:3], cadwiz_version=plugin.CADWIZ_VERSION,
                       loaded_source=str(Path(plugin.__file__).resolve().parents[3]),
@@ -170,7 +170,7 @@ QtCore.QTimer.singleShot(12000, finish)
         assert record['support_button_visible'] and record.get('help_choices_visible') and record['working_file_button_visible'], record
         if label == 'clean-install':
             assert record.get('pulley_native_gui', {}).get('status') == 'PASS', record
-        expected_version = json.loads((repo/'CADWiz/Resources/claude-extension/manifest.json').read_text())['version']
+        expected_version = json.loads((repo/'freecad/CADWiz/Resources/claude-extension/manifest.json').read_text())['version']
         assert record['cadwiz_version'] == expected_version, record
         assert record['communication_title'] == 'Communication screen:' and record['guidance_present'], record
         assert record['aiwiz_tabs'] == ['AI Wiz Setup', 'AI Wiz Management'], record
@@ -218,7 +218,7 @@ QtCore.QTimer.singleShot(12000, finish)
     install()
     startup('customer-nested-recovery')
     # Optional setup failures are forced in the installed code in this QA profile.
-    setup = mod/'CADWiz/src/integrations/cadwiz_plugin/setup_startup.py'
+    setup = mod/'freecad/CADWiz/integrations/cadwiz_plugin/setup_startup.py'
     setup_source = setup.read_text()
     setup.write_text('raise ImportError("forced optional setup dependency failure")\n')
     startup('optional-setup-failure-no-ai')

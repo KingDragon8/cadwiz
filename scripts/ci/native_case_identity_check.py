@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'CADWiz/src'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'freecad'))
 
 
 def main():
@@ -24,8 +24,8 @@ def main():
         raise RuntimeError('A new JSON report path is required')
     import FreeCAD as app
     import Part  # noqa: F401
-    from integrations.cadwiz_plugin.engineering_control import ControlError,DocumentAuthority
-    from integrations.cadwiz_plugin.session import PluginSession
+    from CADWiz.integrations.cadwiz_plugin.engineering_control import ControlError,DocumentAuthority
+    from CADWiz.integrations.cadwiz_plugin.session import PluginSession
     folder.mkdir(parents=True,exist_ok=False)
     a_path,b_path=folder/'part.FCStd',folder/'Part.FCStd'
     a_path.write_bytes(b'a');b_path.write_bytes(b'b')

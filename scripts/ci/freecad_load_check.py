@@ -29,7 +29,7 @@ def say(text: str) -> None:
 
 
 def run() -> int:
-    sys.path[:0] = [str(ROOT / "CADWiz" / "src"), str(ROOT / "CADWiz" / "vendor" / "robust-mcp" / "src")]
+    sys.path.insert(0, str(ROOT / "freecad"))
     import FreeCAD
 
     say("FreeCAD " + ".".join(FreeCAD.Version()[:3]))
@@ -38,7 +38,7 @@ def run() -> int:
 
     code = import_every_module.main()
     say(f"import every module inside FreeCAD: {'PASS' if code == 0 else 'FAIL'}")
-    from integrations.cadwiz_plugin.session import PluginSession
+    from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 
     work = Path(tempfile.mkdtemp(prefix="cadwiz-load-check-"))
     doc = FreeCAD.newDocument("LoadCheck")

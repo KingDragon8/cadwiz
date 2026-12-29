@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from integrations.cadwiz_plugin import installation as ins
-from integrations.cadwiz_plugin import addon
-from integrations.cadwiz_plugin.doctor import inspect
+from CADWiz.integrations.cadwiz_plugin import installation as ins
+from CADWiz.integrations.cadwiz_plugin import addon
+from CADWiz.integrations.cadwiz_plugin.doctor import inspect
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,6 +24,28 @@ def source(tmp_path):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text('pass\n')
     return result
+
+
+def older(folder):
+    """The folder shape CADWiz had up to 1.1.3."""
+    plugin = folder/'src/integrations/cadwiz_plugin'
+    plugin.mkdir(parents=True)
+    (folder/'InitGui.py').write_text('pass')
+    (plugin/'addon.py').write_text('pass')
+    (plugin/'__init__.py').write_text('CADWIZ_VERSION = "1.1.3"')
+
+
+def test_an_update_from_the_older_shape_leaves_one_copy_and_can_be_undone(source, tmp_path):
+    data = tmp_path/'profile'
+    older(data/'Mod/CADWiz')
+    (data/'Mod/CADWiz/Sue.FCStd').write_bytes(b'owner model')
+    result = ins.install(source, data)
+    target = data/'Mod/CADWiz'
+    assert (target/'freecad/CADWiz/init_gui.py').is_file() and not (target/'InitGui.py').exists() and not (target/'src').exists()
+    after = inspect(data)
+    assert len(after['installations']) == 1 and not after['installations'][0]['problems'] and after['loadable_backups'] == 0
+    ins.rollback(Path(result['rollback_manifest']))
+    assert (target/'Sue.FCStd').read_bytes() == b'owner model' and (target/'InitGui.py').is_file()
 
 
 @pytest.mark.parametrize('old_name', ['CADWiz', 'cadwiz'])
@@ -57,7 +79,7 @@ def test_clean_upgrade_and_rollback_preserve_user_files(source, tmp_path, old_na
 def test_neil_nested_partial_clone_and_backups_recover(source, tmp_path):
     data = tmp_path/'profile'
     nested = data/'Mod/cadwiz/cadwiz-release-0.9.1/CADWiz'
-    shutil.copytree(source, nested)
+    older(nested)
     abandoned = data/'Mod/cadwiz.backup.interrupted'
     shutil.copytree(source, abandoned)
     (data/'Mod/cadwiz/.git').mkdir()
@@ -68,7 +90,7 @@ def test_neil_nested_partial_clone_and_backups_recover(source, tmp_path):
     assert result['previous_installations'] == 2
     after = inspect(data)
     assert len(after['installations']) == 1 and after['loadable_backups'] == 0
-    assert after['installations'][0]['method'] == 'manual'
+    assert after['installations'][0]['method'] == 'current-layout'
     assert not after['startup_verified']
 
 
@@ -76,7 +98,7 @@ def test_stage_failure_keeps_old_install(source, tmp_path, monkeypatch):
     data = tmp_path/'profile'
     ins.install(source, data)
     old = ins.hashes(data/'Mod/CADWiz')
-    monkeypatch.setattr(ins.shutil, 'copytree', lambda *a, **k: (_ for _ in ()).throw(OSError('disk full')))
+    monkeypatch.setattr(ins.shutil, 'copy2', lambda *a, **k: (_ for _ in ()).throw(OSError('disk full')))
     with pytest.raises(OSError):
         ins.install(source, data)
     assert ins.hashes(data/'Mod/CADWiz') == old
@@ -110,7 +132,7 @@ def test_invalid_source_lock_and_tampered_rollback_refused(source, tmp_path):
     with pytest.raises(ValueError, match='changed'):
         ins.rollback(Path(result['rollback_manifest']))
     assert (data/'Mod/CADWiz/owner.FCStd').exists()
-    (source/'InitGui.py').write_text('broken ! python')
+    (source/'freecad/CADWiz/init_gui.py').write_text('broken ! python')
     with pytest.raises(SyntaxError):
         ins.install(source, data)
 
@@ -121,7 +143,7 @@ def test_optional_setup_and_ai_failures_do_not_block_registration(monkeypatch):
     monkeypatch.setattr(addon, '_workbench', None)
     monkeypatch.setattr(addon, 'import_module', lambda name: gui if name == 'FreeCADGui' else object())
     broken = lambda *a: (_ for _ in ()).throw(RuntimeError('offline or missing optional dependency'))
-    monkeypatch.setitem(sys.modules, 'integrations.cadwiz_plugin.setup_startup', SimpleNamespace(start=broken))
+    monkeypatch.setitem(sys.modules, 'CADWiz.integrations.cadwiz_plugin.setup_startup', SimpleNamespace(start=broken))
     monkeypatch.setattr(addon, 'start_bridge', broken)
     monkeypatch.setattr(addon, '_schedule_panel_at_startup', lambda: scheduled.append(True))
     workbench = addon.register()
@@ -129,32 +151,30 @@ def test_optional_setup_and_ai_failures_do_not_block_registration(monkeypatch):
     assert addon.register() is workbench and len(registered) == 1
 
 
-@pytest.mark.parametrize('layout', ['', 'CADWiz', 'cadwiz-release-0.9.1/CADWiz'])
-def test_startup_discovery_repeated_separate_namespaces(tmp_path, monkeypatch, layout):
-    data = tmp_path/'profile'
-    root = data/'Mod/cadwiz'/layout
-    (root/'src/integrations/cadwiz_plugin').mkdir(parents=True)
-    (root/'src/integrations/cadwiz_plugin/addon.py').write_text('pass')
+def test_freecad_starts_the_workbench_through_its_own_package(monkeypatch):
+    """init_gui registers once, and a failure is reported instead of stopping FreeCAD."""
+    import importlib
+
     errors, registered = [], []
-    fake = SimpleNamespace(getUserAppDataDir=lambda: str(data), Console=SimpleNamespace(PrintError=errors.append))
-    monkeypatch.setitem(sys.modules, 'FreeCAD', fake)
+    monkeypatch.setitem(sys.modules, 'FreeCAD', SimpleNamespace(Console=SimpleNamespace(PrintError=errors.append)))
     monkeypatch.setattr(addon, 'register', lambda: registered.append(True))
-    text = (ROOT/'CADWiz/InitGui.py').read_text()
-    original_path = list(sys.path)
-    try:
-        for _ in range(3):
-            exec(compile(text, 'InitGui.py', 'exec'), {}, {})
-        assert len(registered) == 3 and not errors
-        assert str(root/'src') in sys.path
-    finally:
-        sys.path[:] = original_path
+    monkeypatch.delitem(sys.modules, 'CADWiz.init_gui', raising=False)
+    path = list(sys.path)
+    importlib.import_module('CADWiz.init_gui')
+    assert registered == [True] and not errors and sys.path == path
+    monkeypatch.delitem(sys.modules, 'CADWiz.init_gui')
+    monkeypatch.setattr(addon, 'register', lambda: 1 / 0)
+    importlib.import_module('CADWiz.init_gui')
+    assert len(errors) == 1 and 'ZeroDivisionError' in errors[0]
+    monkeypatch.delitem(sys.modules, 'CADWiz.init_gui')
 
 
-def test_valid_repository_layout_is_not_misdiagnosed(source, tmp_path):
-    shutil.copytree(source, tmp_path/'Mod/cadwiz/CADWiz')
-    result = inspect(tmp_path)
-    assert result['installations'][0]['method'] == 'repository-layout'
-    assert not any('Nested' in x for x in result['installations'][0]['problems'])
+@pytest.mark.parametrize('layout, method', [('', 'manual'), ('CADWiz', 'repository-layout')])
+def test_an_older_installation_is_still_recognised(tmp_path, layout, method):
+    older(tmp_path/'Mod/cadwiz'/layout)
+    found = inspect(tmp_path)['installations'][0]
+    assert found['method'] == method and not found['problems'] and found['version'] == '1.1.3'
+
 
 def test_interrupted_installer_marker_is_reclaimed_only_after_owner_exits(tmp_path):
     import subprocess

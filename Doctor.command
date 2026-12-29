@@ -3,6 +3,6 @@
 set -eu
 REPO="$(cd "$(dirname "$0")" && pwd)"
 PYTHON="${FREECAD_PY:-python3}"
-"$PYTHON" "$REPO/CADWiz/src/integrations/cadwiz_plugin/doctor.py" "$@"
+"$PYTHON" "$REPO/freecad/CADWiz/integrations/cadwiz_plugin/doctor.py" "$@"
 echo "Read-only checks complete. Startup and the assistant connection need separate verification."
 read -r -p "Press Return to close. " answer

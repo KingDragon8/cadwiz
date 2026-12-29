@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import pytest
 
-from ai_freecad_core.ai_master.design_contract import OBJECTIVE_METRICS
-from ai_freecad_core.cadwiz_screen.concepts import ConceptCard, ConceptHistory
-from ai_freecad_core.cadwiz_screen.intent import BUILD_RULES, MAX_ASKED, family_for, plan_questions
-from ai_freecad_core.cadwiz_screen.licences import allowed_by, read_licence
-from ai_freecad_core.cadwiz_screen.preferences import FounderPreferences, Printer
-from ai_freecad_core.cadwiz_screen.problems import Problem, from_print_notes, gap_words, summary_line
+from CADWiz.ai_freecad_core.ai_master.design_contract import OBJECTIVE_METRICS
+from CADWiz.ai_freecad_core.cadwiz_screen.concepts import ConceptCard, ConceptHistory
+from CADWiz.ai_freecad_core.cadwiz_screen.intent import BUILD_RULES, MAX_ASKED, family_for, plan_questions
+from CADWiz.ai_freecad_core.cadwiz_screen.licences import allowed_by, read_licence
+from CADWiz.ai_freecad_core.cadwiz_screen.preferences import FounderPreferences, Printer
+from CADWiz.ai_freecad_core.cadwiz_screen.problems import Problem, from_print_notes, gap_words, summary_line
 
 
 # ---- preferences --------------------------------------------------------------------------------

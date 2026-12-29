@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_freecad_core.ai_master.adopted import AdoptedStore
-from integrations.cadwiz_plugin.engineering_control import ControlError, DocumentAuthority
-from integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.ai_freecad_core.ai_master.adopted import AdoptedStore
+from CADWiz.integrations.cadwiz_plugin.engineering_control import ControlError, DocumentAuthority
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 
 
 def case_files(tmp_path):

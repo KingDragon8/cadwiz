@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from integrations.cadwiz_plugin.gear_quality import lofted_gears
+from CADWiz.integrations.cadwiz_plugin.gear_quality import lofted_gears
 
 
 def test_detects_hidden_loft_used_by_visible_gear_without_geometry_calls():
@@ -29,7 +29,7 @@ def test_ordinary_loft_and_native_helix_are_not_reported():
 
 
 def test_warning_reaches_existing_problem_panel(monkeypatch):
-    from integrations.cadwiz_plugin import problems_watch
+    from CADWiz.integrations.cadwiz_plugin import problems_watch
 
     loft = NS(Name="GearLoft", Label="Gear teeth", TypeId="PartDesign::AdditiveLoft",
               Profile=NS(NumberOfTeeth=20, Modules=2), Sections=[],

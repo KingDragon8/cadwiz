@@ -14,14 +14,14 @@ def test_embedded_host_streams_reach_python_and_return_initialize(tmp_path):
     node=shutil.which('node')
     assert node, 'Node is required for the extension transport regression'
     addon=tmp_path/'addon'; extension=tmp_path/'extension'; setup=tmp_path/'setup'
-    for path in (addon/'src/integrations/cadwiz_plugin',addon/'Resources/claude-extension',extension,setup):
+    for path in (addon/'integrations/cadwiz_plugin',addon/'Resources/claude-extension',extension,setup):
         path.mkdir(parents=True,exist_ok=True)
-    launcher=ROOT/'CADWiz/Resources/claude-extension/launcher.cjs'
+    launcher=ROOT/'freecad/CADWiz/Resources/claude-extension/launcher.cjs'
     manifest={'version':'transport-test'}
     (extension/'manifest.json').write_text(json.dumps(manifest))
     (addon/'Resources/claude-extension/manifest.json').write_text(json.dumps(manifest))
     (setup/'runtime.json').write_text(json.dumps(dict(version='transport-test',python=sys.executable,addon=str(addon))))
-    (addon/'src/integrations/cadwiz_plugin/offline_launcher.py').write_text(
+    (addon/'integrations/cadwiz_plugin/offline_launcher.py').write_text(
         'import sys,json\nfor line in sys.stdin:\n q=json.loads(line);print(json.dumps({"jsonrpc":"2.0","id":q["id"],"result":{"protocolVersion":"2025-11-25"}}),flush=True)\n')
     driver=tmp_path/'host.cjs'
     driver.write_text('''
@@ -49,7 +49,7 @@ def test_embedded_host_initializes_real_cadwiz_and_lists_tools(tmp_path):
         pytest.skip('Native FreeCAD Python is required; native platform CI supplies it')
     node=shutil.which('node'); assert node
     setup=tmp_path/'Private data with spaces'/'CADWiz';setup.mkdir(parents=True)
-    extension=ROOT/'CADWiz/Resources/claude-extension'
+    extension=ROOT/'freecad/CADWiz/Resources/claude-extension'
     version=json.loads((extension/'manifest.json').read_text())['version']
     (setup/'runtime.json').write_text(json.dumps(dict(version=version,python=python,addon=str(ROOT/'CADWiz'))))
     driver=tmp_path/'real-host.cjs'

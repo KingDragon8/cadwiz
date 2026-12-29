@@ -89,7 +89,7 @@ jobs:
       - name: Native helper integrity, packaged launcher, discovery, read-only call and restart
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"
-          "$CADWIZ_TEST_FREECAD_PYTHON" CADWiz/src/integrations/cadwiz_plugin/offline_launcher.py --check
+          "$CADWIZ_TEST_FREECAD_PYTHON" freecad/CADWiz/integrations/cadwiz_plugin/offline_launcher.py --check
           python -m pytest tests/test_dual_desktop_launcher.py --junitxml="$RUNNER_TEMP/native-launcher-mcp.xml"
           python -m pytest tests/test_extension_stream_transport.py --junitxml="$RUNNER_TEMP/embedded-stream-transport.xml"
           python -m pytest tests/test_extension_platform_paths.py --junitxml="$RUNNER_TEMP/extension-platform-paths.xml"

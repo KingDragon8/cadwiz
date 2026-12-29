@@ -20,8 +20,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from integrations.cadwiz_plugin import slim_panel
-from integrations.cadwiz_plugin.session import PluginSession, show_and_frame, visible_in_file
+from CADWiz.integrations.cadwiz_plugin import slim_panel
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession, show_and_frame, visible_in_file
 
 
 def _object_data(name: str, visible: bool) -> str:
@@ -171,7 +171,7 @@ def test_the_newest_render_reaches_the_slim_panel(session, tmp_path) -> None:
 
 def test_the_panel_display_skips_labels_the_slim_panel_does_not_have() -> None:
     # The old assistant panel is not part of the open-source release (ORDER-2026-10-21-01).
-    QtWorkbenchPanel = pytest.importorskip("integrations.freecad_native.workbench_ui").QtWorkbenchPanel
+    QtWorkbenchPanel = pytest.importorskip("CADWiz.integrations.freecad_native.workbench_ui").QtWorkbenchPanel
 
     dock = SimpleNamespace(show=lambda: None, raise_=lambda: None)
     panel = QtWorkbenchPanel.__new__(QtWorkbenchPanel)

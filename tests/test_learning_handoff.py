@@ -1,7 +1,7 @@
 from types import SimpleNamespace as NS
 import pytest
-from integrations.cadwiz_plugin.learning import LearningPanel,STYLES
-from integrations.cadwiz_plugin.slim_panel import _Panel as SlimPanel
+from CADWiz.integrations.cadwiz_plugin.learning import LearningPanel,STYLES
+from CADWiz.integrations.cadwiz_plugin.slim_panel import _Panel as SlimPanel
 
 
 def learning_fixture(shared=True,clipboard_error=False):

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import zipfile
 
-from ai_freecad_core.export_check import check_print_file
+from CADWiz.ai_freecad_core.export_check import check_print_file
 
 GOOD_HEAD = """;FLAVOR:Marlin
 ;TIME:119255

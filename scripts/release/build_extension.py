@@ -6,10 +6,10 @@ import zipfile
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    source = root / "CADWiz/Resources/claude-extension"
+    source = root / "freecad/CADWiz/Resources/claude-extension"
     manifest = json.loads((source / "manifest.json").read_text(encoding="utf8"))
     assert manifest["server"]["entry_point"] == "launcher.cjs"
-    output = root / "CADWiz/Resources/CADWiz.mcpb"
+    output = root / "freecad/CADWiz/Resources/CADWiz.mcpb"
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in ("launcher.cjs", "manifest.json"):
             info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import pytest
-from integrations.cadwiz_plugin.free_ai import capacity_label, qualification_blockers, GUIDES
+from CADWiz.integrations.cadwiz_plugin.free_ai import capacity_label, qualification_blockers, GUIDES
 
 
 @pytest.mark.parametrize('limit,used', [(None,None),(0,0),(100,-1),(float('nan'),2),(100,float('inf')),(True,0)])

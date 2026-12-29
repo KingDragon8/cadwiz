@@ -19,16 +19,14 @@ import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "CADWiz" / "src"
-VENDOR = ROOT / "CADWiz" / "vendor" / "robust-mcp" / "src"
+SRC = ROOT / "freecad"
 FREECAD_ONLY = {"FreeCAD", "FreeCADGui", "Part", "PartDesign", "Sketcher", "Mesh", "MeshPart", "TechDraw", "Draft",
                 "PySide", "PySide2", "PySide6", "pivy", "BasicShapes", "bpy", "bmesh", "mathutils", "pymeshlab"}
 #: Programs CADWiz starts as their own process (FreeCAD without a window, Blender,
 #: a separate Python). Importing them would run them, so they are compiled instead.
-ENTRY_POINTS = {"integrations.ai_master.worker", "integrations.cadwiz_plugin.drawing_job",
-                "integrations.cadwiz_plugin.geometry_job", "integrations.cadwiz_plugin.mesh_job",
-                "integrations.mcp_tools.collision_worker", "integrations.mcp_tools.exec_worker",
-                "integrations.mcp_tools.probe_runner"}
+ENTRY_POINTS = {"CADWiz.integrations.ai_master.worker", "CADWiz.integrations.cadwiz_plugin.drawing_job",
+                "CADWiz.integrations.cadwiz_plugin.geometry_job", "CADWiz.integrations.cadwiz_plugin.mesh_job",
+                "CADWiz.init_gui"}          # adds the workbench: only FreeCAD's window may run it
 
 
 def modules() -> list[str]:
@@ -42,7 +40,7 @@ def modules() -> list[str]:
 
 
 def main() -> int:
-    for path in (str(SRC), str(VENDOR)):
+    for path in (str(SRC),):
         if path not in sys.path:
             sys.path.insert(0, path)
     inside_freecad = "FreeCAD" in sys.modules or importlib.util.find_spec("FreeCAD") is not None

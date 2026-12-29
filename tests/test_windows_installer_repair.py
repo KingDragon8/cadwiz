@@ -17,15 +17,24 @@ spec.loader.exec_module(installer)
 @pytest.fixture
 def area(tmp_path):
     root = tmp_path / "Jonny Miskelly [test] O'Neil"
-    source = root / 'Extracted Package/CADWiz'
-    (source / 'src/integrations/cadwiz_plugin').mkdir(parents=True)
-    (source / 'InitGui.py').write_text('from integrations.cadwiz_plugin.addon import register\n')
-    (source / 'src/integrations/cadwiz_plugin/addon.py').write_text('# fixture\n')
-    (source / 'important.txt').write_text('fixture package')
+    source = root / 'Extracted Package'
+    (source / 'freecad/CADWiz/integrations/cadwiz_plugin').mkdir(parents=True)
+    (source / 'freecad/CADWiz/init_gui.py').write_text('from .integrations.cadwiz_plugin.addon import register\n')
+    (source / 'freecad/CADWiz/integrations/cadwiz_plugin/addon.py').write_text('# fixture\n')
+    (source / 'README.md').write_text('fixture package')
+    (source / 'tests').mkdir(); (source / 'tests/not-installed.py').write_text('only what FreeCAD needs is installed')
     profile = root / 'Roaming/FreeCAD/v1-1'; mod = profile / 'Mod'
     data = root / 'Local/CADWiz'
     info = {'version': '1.1.4', 'user_data': str(profile), 'mod_dir': str(mod)}
     return SimpleNamespace(root=root, source=source, mod=mod, data=data, info=info)
+
+
+def before_1_2_0(folder):
+    """The folder shape CADWiz had up to 1.1.3."""
+    (folder / 'src/integrations/cadwiz_plugin').mkdir(parents=True)
+    (folder / 'InitGui.py').write_text('from integrations.cadwiz_plugin.addon import register\n')
+    (folder / 'src/integrations/cadwiz_plugin/addon.py').write_text('# fixture\n')
+    (folder / 'important.txt').write_text('older package')
 
 
 def install(area, **kwargs):
@@ -86,13 +95,13 @@ def test_manual_fallback_requires_real_freecad_config(area):
 def test_repeated_install_keeps_prior_addon_outside_mod(area):
     first = install(area)
     (area.mod / 'CADWiz/owner-model.FCStd').write_bytes(b'owner fixture')
-    (area.source / 'important.txt').write_text('new fixture package')
+    (area.source / 'README.md').write_text('new fixture package')
     second = install(area)
     assert first['installation_id'] != second['installation_id']
     backup = Path(second['backup'])
     assert area.mod not in backup.parents
     assert (backup / 'owner-model.FCStd').read_bytes() == b'owner fixture'
-    assert (area.mod / 'CADWiz/important.txt').read_text() == 'new fixture package'
+    assert (area.mod / 'CADWiz/README.md').read_text() == 'new fixture package'
     assert len([p for p in area.mod.iterdir() if p.is_dir()]) == 1
 
 
@@ -102,15 +111,20 @@ def test_legacy_target_can_upgrade_but_foreign_or_duplicate_is_preserved(area):
     with pytest.raises(installer.SetupError, match='unrecognized'): install(area)
     assert (target / 'InitGui.py').read_text() == 'unrelated startup'
     shutil.rmtree(target)
-    shutil.copytree(area.source, area.mod / 'AI-FreeCAD')
+    before_1_2_0(area.mod / 'AI-FreeCAD')
     with pytest.raises(installer.SetupError, match='Another CADWiz'): install(area)
     assert (area.mod / 'AI-FreeCAD/important.txt').is_file()
 
 
 def test_legacy_addon_without_receipt_is_backed_up(area):
-    shutil.copytree(area.source, area.mod / 'CADWiz')
+    before_1_2_0(area.mod / 'CADWiz')
+    (area.mod / 'CADWiz/owner-model.FCStd').write_bytes(b'owner fixture')
     receipt = install(area)
-    assert Path(receipt['backup']).is_dir()
+    backup, target = Path(receipt['backup']), area.mod / 'CADWiz'
+    assert (backup / 'owner-model.FCStd').read_bytes() == b'owner fixture' and area.mod not in backup.parents
+    # One copy only: nothing of the older shape is left where FreeCAD would also start it.
+    assert (target / 'freecad/CADWiz/init_gui.py').is_file()
+    assert not (target / 'InitGui.py').exists() and not (target / 'src').exists() and not (target / 'tests').exists()
 
 
 def test_prerequisite_failure_leaves_existing_installation_untouched(area):
@@ -125,14 +139,14 @@ def test_prerequisite_failure_leaves_existing_installation_untouched(area):
 def test_commit_failure_restores_old_addon_record_and_manager(area):
     receipt = install(area); original = (area.data / 'install.json').read_bytes()
     helper = (area.data / 'windows_installer.py').read_bytes()
-    (area.source / 'important.txt').write_text('changed fixture')
+    (area.source / 'README.md').write_text('changed fixture')
     def fail(source, target):
         if Path(target).name == 'uninstall_windows.ps1': raise OSError('fixture copy failure')
         os.replace(source, target)
     with pytest.raises(OSError, match='fixture'):
         install(area, replace=fail)
     assert installer.owned_addon(area.mod / 'CADWiz', receipt['installation_id'])
-    assert (area.mod / 'CADWiz/important.txt').read_text() == 'fixture package'
+    assert (area.mod / 'CADWiz/README.md').read_text() == 'fixture package'
     assert (area.data / 'install.json').read_bytes() == original
     assert (area.data / 'windows_installer.py').read_bytes() == helper
 
@@ -168,12 +182,12 @@ def test_tampered_uninstall_record_fails_closed(area, tamper):
     else: receipt['shortcuts'] = [str(area.root / 'unrelated.txt')]
     (area.data / 'install.json').write_text(json.dumps(receipt))
     with pytest.raises(installer.SetupError): installer.uninstall(area.data, running=lambda: False)
-    assert (area.mod / 'CADWiz/important.txt').is_file()
+    assert (area.mod / 'CADWiz/README.md').is_file()
 
 
 def test_helper_command_failure_is_a_prerequisite_error(area, monkeypatch):
     monkeypatch.setattr(installer.subprocess, 'run', lambda *a, **k: SimpleNamespace(returncode=1, stderr='fixture helper error', stdout=''))
-    with pytest.raises(installer.SetupError, match='helper could not be verified'):
+    with pytest.raises(installer.SetupError, match='could not be verified'):
         installer.check_helper(area.source)
 
 
@@ -233,7 +247,7 @@ def test_wizard_registration_is_undone_if_receipt_cannot_commit(area, monkeypatc
 
 def test_addon_manager_nested_installation_is_backed_up(area):
     target = area.mod / 'CADWiz'; target.mkdir(parents=True)
-    shutil.copytree(area.source, target / 'CADWiz')
+    before_1_2_0(target / 'CADWiz')
     (target / 'owner-model.FCStd').write_bytes(b'owner fixture')
     receipt = install(area)
     assert (Path(receipt['backup']) / 'owner-model.FCStd').read_bytes() == b'owner fixture'
@@ -302,16 +316,14 @@ def test_storage_failure_preserves_old_installation(area, monkeypatch, failure):
     manager = (area.data / 'windows_installer.py').read_bytes()
     (area.mod / 'CADWiz/owner-model.FCStd').write_bytes(b'private model')
     prefs = area.data / 'preferences.json'; prefs.write_bytes(b'private preferences')
-    (area.source / 'important.txt').write_text('replacement package')
-    copytree, copy2 = installer.shutil.copytree, installer.shutil.copy2
-    def staged(source, dest, *args, **kwargs):
-        if failure == 'disk-full': raise OSError(errno.ENOSPC, 'simulated disk full')
-        result = copytree(source, dest, *args, **kwargs)
-        if failure == 'corrupt-stage' and (Path(dest) / 'important.txt').exists():
-            (Path(dest) / 'important.txt').write_bytes(b'corrupt copy')
-        return result
+    (area.source / 'README.md').write_text('replacement package')
+    copy2 = installer.shutil.copy2
     def copied(source, dest, *args, **kwargs):
+        staging = '.cadwiz-stage-' in str(dest)
+        if staging and failure == 'disk-full': raise OSError(errno.ENOSPC, 'simulated disk full')
         result = copy2(source, dest, *args, **kwargs)
+        if staging and failure == 'corrupt-stage' and Path(dest).name == 'README.md':
+            Path(dest).write_bytes(b'corrupt copy')
         if failure == 'corrupt-backup' and Path(dest).name.startswith('file-'):
             Path(dest).write_bytes(b'corrupt backup')
         return result
@@ -319,11 +331,10 @@ def test_storage_failure_preserves_old_installation(area, monkeypatch, failure):
         if Path(dest).name == 'uninstall_windows.ps1' and failure in {'access-denied', 'file-locked'}:
             raise PermissionError(errno.EACCES, 'simulated sharing violation or access denied')
         os.replace(source, dest)
-    monkeypatch.setattr(installer.shutil, 'copytree', staged)
     monkeypatch.setattr(installer.shutil, 'copy2', copied)
     with pytest.raises((OSError, installer.SetupError)): install(area, replace=replace)
     assert installer.owned_addon(area.mod / 'CADWiz', first['installation_id'])
-    assert (area.mod / 'CADWiz/important.txt').read_text() == 'fixture package'
+    assert (area.mod / 'CADWiz/README.md').read_text() == 'fixture package'
     assert (area.mod / 'CADWiz/owner-model.FCStd').read_bytes() == b'private model'
     assert (area.data / 'install.json').read_bytes() == record
     assert (area.data / 'windows_installer.py').read_bytes() == manager
@@ -333,8 +344,8 @@ def test_storage_failure_preserves_old_installation(area, monkeypatch, failure):
 @pytest.mark.parametrize('broken', ['missing-init', 'missing-addon', 'invalid-receipt'])
 def test_bad_package_or_record_preserves_working_install(area, broken):
     first = install(area)
-    if broken == 'missing-init': (area.source / 'InitGui.py').unlink()
-    elif broken == 'missing-addon': (area.source / 'src/integrations/cadwiz_plugin/addon.py').unlink()
+    if broken == 'missing-init': (area.source / 'freecad/CADWiz/init_gui.py').unlink()
+    elif broken == 'missing-addon': (area.source / 'freecad/CADWiz/integrations/cadwiz_plugin/addon.py').unlink()
     else: (area.data / 'install.json').write_bytes(b'{interrupted record')
     record = (area.data / 'install.json').read_bytes()
     with pytest.raises(installer.SetupError): install(area)

@@ -12,10 +12,10 @@ if sys.platform in {'darwin','linux'}:
     modules=[p for p in resources.rglob('FreeCAD*.so') if p.name=='FreeCAD.so' or p.name.startswith('FreeCAD.cpython-')]
     if len(modules)!=1:raise RuntimeError('Expected one native FreeCAD module')
     sys.path.insert(0,str(modules[0].parent))
-sys.path.insert(0,str(ROOT/'CADWiz/src'))
+sys.path.insert(0,str(ROOT/'freecad'))
 import FreeCAD  # noqa: F401
 from PySide import QtWidgets as W,QtGui as G
-from integrations.cadwiz_plugin.slim_panel import _Panel,style_sheet,FOUNDER_BLUE
+from CADWiz.integrations.cadwiz_plugin.slim_panel import _Panel,style_sheet,FOUNDER_BLUE
 
 app=W.QApplication.instance() or W.QApplication([])
 for name in ['arial.ttf','arialbd.ttf']:

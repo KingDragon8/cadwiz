@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from integrations.cadwiz_plugin import addon, connection_control, runtime_control, slim_panel
-from integrations.cadwiz_plugin.bridge import Bridge
+from CADWiz.integrations.cadwiz_plugin import addon, connection_control, runtime_control, slim_panel
+from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
 
 
 @pytest.fixture
@@ -113,8 +113,8 @@ def test_the_connectors_own_check_in_door_has_the_same_lock(area):
 
 
 def test_the_advice_never_suggests_always_allowing_code():
-    from integrations.cadwiz_plugin.panel_pages import APPROVAL_ADVICE
-    from integrations.cadwiz_plugin.server import build_server
+    from CADWiz.integrations.cadwiz_plugin.panel_pages import APPROVAL_ADVICE
+    from CADWiz.integrations.cadwiz_plugin.server import build_server
 
     titles = {tool.title: tool for tool in build_server().tools.values()}
     safe, _, rest = APPROVAL_ADVICE.partition('Leave the others on Ask')

@@ -15,7 +15,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $helper=Join-Path $PSScriptRoot 'windows_installer.py'
-$source=Join-Path (Split-Path -Parent $PSScriptRoot) 'CADWiz'
+$source=Split-Path -Parent $PSScriptRoot
 function Ask([string]$text) { if($Yes){return $true}; return (Read-Host ($text+' [y/N]')) -match '^(y|yes)$' }
 function Invoke-Setup([string[]]$Arguments) {
     $output=[IO.Path]::GetTempFileName()
@@ -35,7 +35,7 @@ function Invoke-Setup([string[]]$Arguments) {
 }
 try {
     Write-Host 'CADWiz Windows installer - offline, reversible setup' -ForegroundColor Cyan
-    if(-not (Test-Path -LiteralPath $helper) -or -not (Test-Path -LiteralPath (Join-Path $source 'InitGui.py'))){
+    if(-not (Test-Path -LiteralPath $helper) -or -not (Test-Path -LiteralPath (Join-Path $source 'freecad\CADWiz\init_gui.py'))){
         throw 'The package is incomplete. Right-click the downloaded ZIP, choose Extract All, then run install_windows.bat from the extracted folder.'
     }
     if($SourceOnly){throw 'SourceOnly no longer changes assistant settings. Use -CheckOnly for discovery, or install normally and connect from CADWiz Setup.'}
@@ -72,12 +72,12 @@ try {
     if(-not (Ask ('Install CADWiz into '+$ModDir+'? Existing verified CADWiz files will be backed up.'))){Write-Host 'Cancelled. Nothing installed.';exit 1}
     $target=Join-Path $ModDir 'CADWiz'
     $specs=@(
-        @{path=(Join-Path $StartMenuDir 'CADWiz.lnk'); target=(Join-Path $FreeCADBin 'pythonw.exe'); arguments=('"'+(Join-Path $target 'src\integrations\cadwiz_plugin\launch.py')+'"'); description='Open FreeCAD with CADWiz'; working_directory=$FreeCADBin},
+        @{path=(Join-Path $StartMenuDir 'CADWiz.lnk'); target=(Join-Path $FreeCADBin 'pythonw.exe'); arguments=('"'+(Join-Path $target 'freecad\CADWiz\integrations\cadwiz_plugin\launch.py')+'"'); description='Open FreeCAD with CADWiz'; working_directory=$FreeCADBin},
         @{path=(Join-Path $StartMenuDir 'Uninstall CADWiz.lnk'); target=(Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'); arguments=('-NoProfile -ExecutionPolicy Bypass -File "'+(Join-Path $DataDir 'uninstall_windows.ps1')+'" -DataDir "'+$DataDir+'"'); description='Uninstall CADWiz; keep models and preferences'; working_directory=$DataDir}
     )
     if(-not $NoDesktop -and (Ask 'Add a CADWiz desktop shortcut?')){
         if(-not $DesktopDir){throw 'Windows did not report a Desktop folder. Retry with -NoDesktop.'}
-        $specs+=@{path=(Join-Path $DesktopDir 'CADWiz.lnk'); target=(Join-Path $FreeCADBin 'pythonw.exe'); arguments=('"'+(Join-Path $target 'src\integrations\cadwiz_plugin\launch.py')+'"'); description='Open FreeCAD with CADWiz'; working_directory=$FreeCADBin}
+        $specs+=@{path=(Join-Path $DesktopDir 'CADWiz.lnk'); target=(Join-Path $FreeCADBin 'pythonw.exe'); arguments=('"'+(Join-Path $target 'freecad\CADWiz\integrations\cadwiz_plugin\launch.py')+'"'); description='Open FreeCAD with CADWiz'; working_directory=$FreeCADBin}
     }
     $plan=[IO.Path]::GetTempFileName()
     try {

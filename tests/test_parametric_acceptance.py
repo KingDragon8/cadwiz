@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 from types import SimpleNamespace
-from ai_freecad_core.ai_master.fact_layer import FactReport, finish_report
-from ai_freecad_core.ai_master.editability import EditabilityLevel
-from ai_freecad_core.ai_master.design_contract import DesignContract
-from ai_freecad_core.ai_master.project_store import safe_name
-from ai_freecad_core.cadwiz_screen.preferences import FounderPreferences
-from integrations.cadwiz_plugin import preferences_store
-from integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.ai_freecad_core.ai_master.fact_layer import FactReport, finish_report
+from CADWiz.ai_freecad_core.ai_master.editability import EditabilityLevel
+from CADWiz.ai_freecad_core.ai_master.design_contract import DesignContract
+from CADWiz.ai_freecad_core.ai_master.project_store import safe_name
+from CADWiz.ai_freecad_core.cadwiz_screen.preferences import FounderPreferences
+from CADWiz.integrations.cadwiz_plugin import preferences_store
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 
 
 def test_body_and_spreadsheet_alone_cannot_claim_native_editability():
@@ -60,11 +60,11 @@ def test_old_project_version_stores_remain_bound_after_root_change(tmp_path,monk
 
 def test_an_edit_worker_never_launches_the_freecad_gui(tmp_path,monkeypatch):
     from pathlib import Path
-    from integrations.ai_master.executor import AIMasterExecutor,WorkerFailed
+    from CADWiz.integrations.ai_master.executor import AIMasterExecutor,WorkerFailed
     import pytest
     holder=SimpleNamespace(freecadcmd=Path('FreeCAD.exe'))
     def forbidden(*args,**kwargs):
         raise AssertionError('The GUI executable must never be launched as an edit worker')
-    monkeypatch.setattr('integrations.ai_master.executor.subprocess.Popen',forbidden)
+    monkeypatch.setattr('CADWiz.integrations.ai_master.executor.subprocess.Popen',forbidden)
     with pytest.raises(WorkerFailed,match='will not launch another FreeCAD'):
         AIMasterExecutor._run_worker(holder,{})

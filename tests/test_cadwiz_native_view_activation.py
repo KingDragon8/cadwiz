@@ -1,7 +1,7 @@
 """A cached document view must never masquerade as the visible CAD window."""
 from types import SimpleNamespace
 
-from integrations.cadwiz_plugin import view_link
+from CADWiz.integrations.cadwiz_plugin import view_link
 
 
 def test_cached_model_does_not_count_as_a_visible_native_model():

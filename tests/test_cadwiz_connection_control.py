@@ -4,12 +4,12 @@ import urllib.request
 import pytest
 from types import SimpleNamespace
 
-from integrations.cadwiz_plugin import connection_control as control
+from CADWiz.integrations.cadwiz_plugin import connection_control as control
 
 
 def test_other_assistant_cannot_satisfy_selected_reconnect():
     import time
-    from integrations.cadwiz_plugin.slim_panel import _Panel, AMBER
+    from CADWiz.integrations.cadwiz_plugin.slim_panel import _Panel, AMBER
     class Connector:
         app = "chatgpt"
         busy = True
@@ -23,7 +23,7 @@ def test_other_assistant_cannot_satisfy_selected_reconnect():
 
 
 def test_button_requests_real_reconnect_before_launching(monkeypatch):
-    from integrations.cadwiz_plugin.connect_claude import Connector
+    from CADWiz.integrations.cadwiz_plugin.connect_claude import Connector
     calls = []
     monkeypatch.setattr(control, "reconnect", lambda app: calls.append(app) or True)
     connector = Connector(app="chatgpt", ask=lambda app: pytest.fail("app launch was unnecessary"))
@@ -33,7 +33,7 @@ def test_button_requests_real_reconnect_before_launching(monkeypatch):
 
 
 def test_explicit_host_identity_overrides_ambiguous_launcher(monkeypatch):
-    from integrations.cadwiz_plugin import server
+    from CADWiz.integrations.cadwiz_plugin import server
     monkeypatch.setenv("CADWIZ_CLIENT_APP", "chatgpt")
     assert server.client_name() == "ChatGPT (Codex app)"
 

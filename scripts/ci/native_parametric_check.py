@@ -4,15 +4,15 @@ from pathlib import Path
 import sys, tempfile, json, os, hashlib
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-sys.path.insert(0,str(ROOT/'CADWiz/src'))
+sys.path.insert(0,str(ROOT/'freecad'))
 
 def run():
     work=Path(tempfile.mkdtemp(prefix='cadwiz-native-086-'))
     os.environ['CADWIZ_SETTINGS_FILE']=str(work/'settings.json')
     os.environ['LOCALAPPDATA']=str(work/'local')
     import FreeCAD as A, Part, Sketcher
-    from integrations.ai_master.parametric_checks import verify_saved,native_evidence,STATUS,broken,remember_references
-    from integrations.ai_master.freecad_facts import measure_document
+    from CADWiz.integrations.ai_master.parametric_checks import verify_saved,native_evidence,STATUS,broken,remember_references
+    from CADWiz.integrations.ai_master.freecad_facts import measure_document
     from native_fixtures import plate
 
     results={}

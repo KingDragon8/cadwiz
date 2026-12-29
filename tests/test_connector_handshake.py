@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Steve Gregerson / WizLabs
 """The connector Claude Desktop starts answers a real MCP handshake.
 
-Starts `CADWiz/src/integrations/cadwiz_plugin/server.py` as its own process --
+Starts `freecad/CADWiz/integrations/cadwiz_plugin/server.py` as its own process --
 exactly as Claude Desktop does -- and talks to it with the MCP SDK's own client
 over stdio: initialize, then list the tools. No FreeCAD, no network, no AI.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-SERVER = Path(__file__).resolve().parents[1] / "CADWiz" / "src" / "integrations" / "cadwiz_plugin" / "server.py"
+SERVER = Path(__file__).resolve().parents[1] / "freecad" / "CADWiz" / "integrations" / "cadwiz_plugin" / "server.py"
 
 
 def test_the_connector_answers_an_mcp_handshake_and_lists_its_tools() -> None:

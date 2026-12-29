@@ -1,5 +1,5 @@
 import pytest
-from integrations.cadwiz_plugin.freeze_compat import freeze_frame
+from CADWiz.integrations.cadwiz_plugin.freeze_compat import freeze_frame
 
 
 def test_legacy_session_keeps_references_on_shared_frame():

@@ -3,8 +3,8 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import sys,time,subprocess,json
 import pytest
-from integrations.ai_master import executor
-from integrations.cadwiz_plugin.engineering_control import ControlError
+from CADWiz.integrations.ai_master import executor
+from CADWiz.integrations.cadwiz_plugin.engineering_control import ControlError
 
 
 def fixture(tmp_path,monkeypatch):

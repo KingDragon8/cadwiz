@@ -28,16 +28,16 @@ if sys.platform in ('linux', 'darwin'):
     native = str(modules[0].parent)
     sys.path.insert(0, native)
     os.environ['PYTHONPATH'] = native + (os.pathsep + os.environ['PYTHONPATH'] if os.environ.get('PYTHONPATH') else '')
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'CADWiz/src'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'freecad'))
 import FreeCAD as App  # noqa: E402
 import Part  # noqa: E402
 import Sketcher  # noqa: E402
 from PySide import QtWidgets  # noqa: E402
-from integrations.cadwiz_plugin.engineering_control import (  # noqa: E402
+from CADWiz.integrations.cadwiz_plugin.engineering_control import (  # noqa: E402
     ControlError, DocumentAuthority, document_revision, file_hash, geometry_reference, resolve_reference,
 )
-from integrations.cadwiz_plugin.annular_verification import execute, prepare, verify  # noqa: E402
-from integrations.cadwiz_plugin.session import PluginSession  # noqa: E402
+from CADWiz.integrations.cadwiz_plugin.annular_verification import execute, prepare, verify  # noqa: E402
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession  # noqa: E402
 
 QT = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 REPORT = {'suite': 'CADWIZ-PULLEY-CONTROLS-001', 'fixture': 'representative; Customer original pulley files unavailable',
@@ -114,8 +114,8 @@ class Cases(unittest.TestCase):
         self.variant();r=self.session.call('edit_object',{'document':self.b.Name,'parameters':{'BasePad.Length':20}});self.assertFalse(r['ok']);self.assertEqual(r['verification_status'],'TARGET UNRESOLVED')
 
     def test_T04_native_selected_face_reference(self):
-        from ai_freecad_core.visual_communications.anchored import Camera
-        from integrations.cadwiz_plugin.view_link import ray_hit
+        from CADWiz.ai_freecad_core.visual_communications.anchored import Camera
+        from CADWiz.integrations.cadwiz_plugin.view_link import ray_hit
         camera=Camera('orthographic',(0,0,100),(0,0,0,1),height=100)
         u,v=camera.project((22,0,8),1)
         anchor=ray_hit(camera,u,v,1,[self.a.Pulley])
@@ -123,8 +123,8 @@ class Cases(unittest.TestCase):
         r=geometry_reference(self.a,self.a.Pulley,anchor.element);self.assertEqual(r['resolution'],'GEOMETRY RESOLVED')
 
     def test_T05_native_highlight_reference(self):
-        from ai_freecad_core.visual_communications.anchored import ModelAnchor
-        from integrations.cadwiz_plugin.view_link import face_outline
+        from CADWiz.ai_freecad_core.visual_communications.anchored import ModelAnchor
+        from CADWiz.integrations.cadwiz_plugin.view_link import face_outline
         r=intent(self.a)['reference']
         outline=face_outline(self.a,ModelAnchor((20,0,9),'Pulley',r['element'],True))
         self.assertGreater(len(outline),4);self.assertTrue(all(p.element==r['element'] for p in outline))
@@ -213,7 +213,7 @@ class Cases(unittest.TestCase):
 
     def test_T22_ambiguous_names(self):
         self.a.Label=self.b.Label='Pulley'
-        from integrations.cadwiz_plugin.session import PlainError
+        from CADWiz.integrations.cadwiz_plugin.session import PlainError
         with self.assertRaises(PlainError):self.session._document('Pulley')
 
     def test_T23_multi_step_authority(self):
@@ -272,7 +272,7 @@ class Cases(unittest.TestCase):
 
     def test_T35_native_transaction_rolls_back_reversed_mutator(self):
         from unittest.mock import patch
-        from integrations.cadwiz_plugin import annular_verification as module
+        from CADWiz.integrations.cadwiz_plugin import annular_verification as module
         before=document_revision(self.a);original=module.circle_parameter
         def incorrect(sketch,index,radius):original(sketch,index,20.8 if index==0 else radius)
         with patch.object(module,'circle_parameter',incorrect):
@@ -342,7 +342,7 @@ class Cases(unittest.TestCase):
 
 
     def test_T43_zero_constraint_native_history_and_ordinary_edit(self):
-        from integrations.ai_master.parametric_checks import native_evidence
+        from CADWiz.integrations.ai_master.parametric_checks import native_evidence
         for sketch in (self.a.BaseSketch,self.a.AnnularSketch):
             for index in reversed(range(sketch.ConstraintCount)):sketch.delConstraint(index)
         self.a.recompute();self.a.save()

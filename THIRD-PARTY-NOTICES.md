@@ -9,7 +9,7 @@ includes, uses or runs alongside the following. Each keeps its own licence.
 |---|---|---|---|
 | freecad-ai (vendored, unmodified) | `CADWiz/vendor/freecad-ai/freecad_ai` | LGPL-2.1 (`CADWiz/vendor/freecad-ai/LICENSE-CODE`) | Upstream commit `8542eae4ac1a83560d187c24f7972463b3363e83`. Its icons (CC0 1.0) are not included. |
 | freecad-robust-mcp (vendored, unmodified) | `CADWiz/vendor/robust-mcp/src/freecad_mcp` | MIT (`CADWiz/vendor/robust-mcp/LICENSE-CODE`) | Upstream commit `d9a37118a8331e8739ad45fd97d027437984296f`. Its icons are licensed CC BY-NC-SA 4.0 and are **not** included. |
-| CADWiz logo and Wiz character artwork | `CADWiz/src/integrations/freecad_native/resources/`, `CADWiz/src/integrations/cadwiz_plugin/resources/` | **Not licensed** -- trademarks of Steve Gregerson / WizLabs | Made for CADWiz. See [TRADEMARK.md](TRADEMARK.md). Forks must replace them. |
+| CADWiz logo and Wiz character artwork | `freecad/CADWiz/integrations/freecad_native/resources/`, `freecad/CADWiz/integrations/cadwiz_plugin/resources/` | **Not licensed** -- trademarks of Steve Gregerson / WizLabs | Made for CADWiz. See [TRADEMARK.md](TRADEMARK.md). Forks must replace them. |
 | Contributor Covenant 2.1 | `CODE_OF_CONDUCT.md` | CC BY 4.0 | contributor-covenant.org |
 
 ## Needed at run time, installed separately (not included)

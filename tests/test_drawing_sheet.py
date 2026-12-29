@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from xml.etree import ElementTree
 
-from ai_freecad_core.drawings import sheet
+from CADWiz.ai_freecad_core.drawings import sheet
 
 
 def _rect(u0: float, u1: float, v0: float, v1: float) -> list[list[tuple[float, float]]]:

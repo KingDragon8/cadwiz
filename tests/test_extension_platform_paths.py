@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from integrations.cadwiz_plugin import install_setup, aiwiz
+from CADWiz.integrations.cadwiz_plugin import install_setup, aiwiz
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,9 +32,9 @@ def test_extension_finds_normal_user_runtime_and_relays_protocol(tmp_path, platf
         base = Path(env['LOCALAPPDATA'])/'CADWiz'
     base.mkdir(parents=True)
     addon = tmp_path/'addon'
-    plugin = addon/'src/integrations/cadwiz_plugin'
+    plugin = addon/'integrations/cadwiz_plugin'
     plugin.mkdir(parents=True)
-    extension = ROOT/'CADWiz/Resources/claude-extension'
+    extension = ROOT/'freecad/CADWiz/Resources/claude-extension'
     manifest = json.loads((extension/'manifest.json').read_text())
     (addon/'Resources/claude-extension').mkdir(parents=True)
     (addon/'Resources/claude-extension/manifest.json').write_text(json.dumps(manifest))
@@ -83,7 +83,7 @@ def test_linux_python_and_extension_agree_on_user_data_path(tmp_path, monkeypatc
 
 def test_linux_claude_route_is_available_in_candidate_and_manifest():
     assert aiwiz.desktop_route('claude', 'linux')[2] is True
-    manifest=json.loads((ROOT/'CADWiz/Resources/claude-extension/manifest.json').read_text())
+    manifest=json.loads((ROOT/'freecad/CADWiz/Resources/claude-extension/manifest.json').read_text())
     assert 'linux' in manifest['compatibility']['platforms']
 
 

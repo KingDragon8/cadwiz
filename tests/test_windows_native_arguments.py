@@ -20,8 +20,8 @@ def test_native_shell_preserves_script_and_profile_paths(tmp_path, shell):
         pytest.skip('shell unavailable')
     package = tmp_path / "Extracted [package] O'Neil"
     (package / 'scripts').mkdir(parents=True)
-    (package / 'CADWiz').mkdir()
-    (package / 'CADWiz/InitGui.py').touch()
+    (package / 'freecad/CADWiz').mkdir(parents=True)
+    (package / 'freecad/CADWiz/init_gui.py').touch()
     for name in ['install_windows.ps1', 'windows_installer.py']:
         shutil.copy2(ROOT / 'scripts' / name, package / 'scripts' / name)
     (package / 'scripts/FreeCAD.py').write_text(

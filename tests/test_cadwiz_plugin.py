@@ -17,10 +17,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_freecad_core.conversation.founder_words import findings
-from integrations.cadwiz_plugin import server as plugin_server
-from integrations.cadwiz_plugin.bridge import Bridge
-from integrations.cadwiz_plugin.session import TOOL_NAMES, PluginSession
+from CADWiz.ai_freecad_core.conversation.founder_words import findings
+from CADWiz.integrations.cadwiz_plugin import server as plugin_server
+from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
+from CADWiz.integrations.cadwiz_plugin.session import TOOL_NAMES, PluginSession
 
 
 class _Store:
@@ -182,7 +182,7 @@ def test_open_and_save_stay_inside_the_cad_folders(session, tmp_path) -> None:
 
 
 def test_native_open_falls_back_when_gui_loader_does_not_open(session, tmp_path, monkeypatch) -> None:
-    from integrations.cadwiz_plugin import session as module
+    from CADWiz.integrations.cadwiz_plugin import session as module
     path = tmp_path / "cad" / "Native.FCStd"
     path.write_bytes(b"native")
     attempts = []
@@ -194,7 +194,7 @@ def test_native_open_falls_back_when_gui_loader_does_not_open(session, tmp_path,
 
 
 def test_verified_native_variant_uses_existing_instance_without_gui_import_dialog(session, tmp_path, monkeypatch) -> None:
-    from integrations.cadwiz_plugin import session as module
+    from CADWiz.integrations.cadwiz_plugin import session as module
     path = tmp_path / 'cad' / 'NativeCopy.FCStd'
     path.write_bytes(b'native copy')
     session.gui = SimpleNamespace(open=lambda p: pytest.fail('A verified variant must not enter the GUI import dialog route'))
@@ -204,7 +204,7 @@ def test_verified_native_variant_uses_existing_instance_without_gui_import_dialo
 
 
 def test_native_geometry_identity_tolerates_serialization_noise_but_rejects_real_changes() -> None:
-    from integrations.cadwiz_plugin.engineering_control import geometry_matches, geometry_signature
+    from CADWiz.integrations.cadwiz_plugin.engineering_control import geometry_matches, geometry_signature
     original = {'kind': 'Plane', 'area': 500.0, 'center': [-0.0, 0.0, 8.0], 'normal': [0.0, -0.0, 1.0]}
     reopened = {**original, 'area': 500.0000000001, 'center': [0.0, 0.0, 8.00000000001]}
     assert geometry_signature(original) == geometry_signature(reopened)
@@ -320,7 +320,7 @@ def test_running_code_is_kept_apart_from_looking_and_resizing(monkeypatch) -> No
 # ---- the slim panel (Part 4) ---------------------------------------------------------------
 
 def test_the_slim_panel_lines(session) -> None:
-    from integrations.cadwiz_plugin import slim_panel
+    from CADWiz.integrations.cadwiz_plugin import slim_panel
 
     assert slim_panel.panel_lines(None)["connection"] == slim_panel.NO_BRIDGE
     session.call("build_model", {"code": "doc.getObject('Cone').Radius1 = 35"})

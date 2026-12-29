@@ -25,7 +25,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = (ROOT / "CADWiz" / "src",)
+SOURCES = (ROOT / "freecad" / "CADWiz",)
 ALLOWLIST = ROOT / "config" / "egress_allowlist.toml"
 
 #: Callables that can open a network connection.

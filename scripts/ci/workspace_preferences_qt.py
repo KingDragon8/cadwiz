@@ -31,16 +31,16 @@ except ImportError:
         sys.modules['PySide.' + name] = value
 
 root = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('workspace_panel_host', root / 'CADWiz/src/integrations/cadwiz_plugin/panel_host.py')
+spec = importlib.util.spec_from_file_location('workspace_panel_host', root / 'freecad/CADWiz/integrations/cadwiz_plugin/panel_host.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 saved = []
-slim = ModuleType('integrations.cadwiz_plugin.slim_panel')
+slim = ModuleType('CADWiz.integrations.cadwiz_plugin.slim_panel')
 slim._save_settings = lambda settings: saved.append(json.loads(json.dumps(settings)))
-view = ModuleType('integrations.cadwiz_plugin.view_link')
+view = ModuleType('CADWiz.integrations.cadwiz_plugin.view_link')
 editing = False
 view.sketch_in_edit = lambda gui: editing
-for name in ('integrations', 'integrations.cadwiz_plugin'):
+for name in ('integrations', 'CADWiz.integrations.cadwiz_plugin'):
     sys.modules[name] = ModuleType(name)
 sys.modules[slim.__name__] = slim
 sys.modules[view.__name__] = view

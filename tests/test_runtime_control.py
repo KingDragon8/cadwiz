@@ -1,6 +1,6 @@
 import importlib
 import pytest
-from integrations.cadwiz_plugin import runtime_control as control
+from CADWiz.integrations.cadwiz_plugin import runtime_control as control
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def test_corrupt_control_is_fail_closed_and_preserved(area):
 
 
 def test_bridge_refuses_tools_after_disconnect(area):
-    from integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
     calls=[];bridge=Bridge(lambda *args:calls.append(args) or {'ok':True},info_path=area.parent/'bridge.json')
     try:
         control.set_state(assistant_access=False)
@@ -50,7 +50,7 @@ def test_bridge_refuses_tools_after_disconnect(area):
 
 def test_queued_work_is_rejected_on_disconnect_and_not_replayed_after_enable(area):
     import threading
-    from integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
     calls=[];bridge=Bridge(lambda *args:calls.append(args) or {'ok':True},run_on_gui=lambda fn:None,info_path=area.parent/'bridge.json')
     box={};done=threading.Event()
     bridge._jobs.put(('build_model',{},box,done))
@@ -66,8 +66,8 @@ def test_queued_work_is_rejected_on_disconnect_and_not_replayed_after_enable(are
 
 def test_cancelled_connector_does_not_launch_an_assistant_after_discovery(area,monkeypatch):
     import threading
-    from integrations.cadwiz_plugin.connect_claude import Connector
-    from integrations.cadwiz_plugin import connection_control
+    from CADWiz.integrations.cadwiz_plugin.connect_claude import Connector
+    from CADWiz.integrations.cadwiz_plugin import connection_control
     entered=threading.Event();release=threading.Event();opened=[]
     monkeypatch.setattr(connection_control,'reconnect',lambda _:False)
     def discover(_):
@@ -81,7 +81,7 @@ def test_cancelled_connector_does_not_launch_an_assistant_after_discovery(area,m
 
 def test_real_bridge_heartbeat_is_denied_and_listener_is_closed_on_stop(area):
     import json,socket,urllib.request,urllib.error
-    from integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
     bridge=Bridge(lambda *_:{'ok':True},info_path=area.parent/'bridge.json').start()
     port=bridge.port
     try:

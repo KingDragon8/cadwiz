@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_freecad_core.cadwiz_screen.concepts import ConceptCard, ConceptHistory
-from integrations.cadwiz_plugin.design_handoff import wait_for_action
-from integrations.cadwiz_plugin.session import PluginSession
-from integrations.cadwiz_plugin import server
+from CADWiz.ai_freecad_core.cadwiz_screen.concepts import ConceptCard, ConceptHistory
+from CADWiz.integrations.cadwiz_plugin.design_handoff import wait_for_action
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.integrations.cadwiz_plugin import server
 
 
 @pytest.fixture
@@ -128,7 +128,7 @@ def test_wait_is_bounded_and_bad_timeout_cannot_poll(timeout):
 def test_atomic_save_failure_preserves_previous_history(session, monkeypatch):
     before = session.screen.concepts_file.read_bytes()
     session.screen.concepts.pick(1, 2)
-    from integrations.cadwiz_plugin import screen
+    from CADWiz.integrations.cadwiz_plugin import screen
     monkeypatch.setattr(screen.os, 'replace', lambda *args: (_ for _ in ()).throw(OSError('locked')))
     with pytest.raises(OSError):
         session.screen.save_concepts(strict=True)
@@ -143,7 +143,7 @@ def test_one_use_build_token_rejects_replay_without_touching_geometry(session):
     ident = result['action']['id']
     session._consume_design_action(ident)
     assert session.screen.concepts.started_action == ident
-    from integrations.cadwiz_plugin.session import PlainError
+    from CADWiz.integrations.cadwiz_plugin.session import PlainError
     with pytest.raises(PlainError):
         session._consume_design_action(ident)
     reopened = ConceptHistory.from_dict(json.loads(session.screen.concepts_file.read_text()))
@@ -157,7 +157,7 @@ def test_changed_selection_after_receipt_cannot_start_the_old_build(session):
     snap, invoke = waiter(session)
     ident = wait_for_action(invoke, snap['project_id'], snap['round_token'], 1)['action']['id']
     session.screen.concepts.pick(1, 2)
-    from integrations.cadwiz_plugin.session import PlainError
+    from CADWiz.integrations.cadwiz_plugin.session import PlainError
     with pytest.raises(PlainError, match='selected design changed'):
         session._consume_design_action(ident)
     assert not session.screen.concepts.started_action
@@ -167,7 +167,7 @@ def test_selection_only_receipt_never_creates_a_build_token(session):
     session.screen.concepts.pick(1, 1)
     snap, invoke = waiter(session)
     ident = wait_for_action(invoke, snap['project_id'], snap['round_token'], 1)['action']['id']
-    from integrations.cadwiz_plugin.session import PlainError
+    from CADWiz.integrations.cadwiz_plugin.session import PlainError
     with pytest.raises(PlainError):
         session._consume_design_action(ident)
 

@@ -19,12 +19,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_freecad_core.ai_master.adopted import AdoptedStore
-from ai_freecad_core.visual_communications.anchored import Camera, ModelAnchor
-from ai_freecad_core.visual_communications.contracts import VisualMarkAuthor
-from integrations.cadwiz_plugin import server as plugin_server
-from integrations.cadwiz_plugin.screen import NOTHING_SHOWN
-from integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.ai_freecad_core.ai_master.adopted import AdoptedStore
+from CADWiz.ai_freecad_core.visual_communications.anchored import Camera, ModelAnchor
+from CADWiz.ai_freecad_core.visual_communications.contracts import VisualMarkAuthor
+from CADWiz.integrations.cadwiz_plugin import server as plugin_server
+from CADWiz.integrations.cadwiz_plugin.screen import NOTHING_SHOWN
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 
 
 class V:

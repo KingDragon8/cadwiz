@@ -1,5 +1,5 @@
 import pytest
-from integrations.cadwiz_plugin.diagnostics import status_intent, status_report
+from CADWiz.integrations.cadwiz_plugin.diagnostics import status_intent, status_report
 
 
 @pytest.mark.parametrize('question',['Am I connected?','What is my AI status?','Is FreeCAD connected?','connection status'])

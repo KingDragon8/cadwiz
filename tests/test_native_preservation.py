@@ -1,4 +1,4 @@
-from integrations.ai_master.native_preservation import failures, requires_e3
+from CADWiz.integrations.ai_master.native_preservation import failures, requires_e3
 
 
 def model(*, geometry=('LineSegment','ArcOfCircle'), constrained=False):

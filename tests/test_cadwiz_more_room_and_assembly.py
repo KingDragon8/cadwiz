@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from integrations.cadwiz_plugin import slim_panel, view_link
+from CADWiz.integrations.cadwiz_plugin import slim_panel, view_link
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,6 +44,6 @@ def test_the_folded_headings_say_what_is_inside() -> None:
 
 def test_the_header_is_smaller_and_assembly_sits_beside_cut_away() -> None:
     assert slim_panel.HEADER_WIZ_PX < 64 and slim_panel.WORDMARK_PX < 34
-    source = (ROOT / "CADWiz/src/integrations/cadwiz_plugin/slim_panel.py").read_text(encoding="utf-8")
+    source = (ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/slim_panel.py").read_text(encoding="utf-8")
     assert source.index('"Cut-away"') < source.index('"Assembly"') < source.index('"Model"')
     assert '_button(QtWidgets, "collapse", bar)' in source              # on the Creating/Printing/Setup row now

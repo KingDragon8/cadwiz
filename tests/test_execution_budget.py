@@ -1,5 +1,5 @@
 import zipfile
-from integrations.ai_master.execution_budget import seconds_for, saved_pattern_instances
+from CADWiz.integrations.ai_master.execution_budget import seconds_for, saved_pattern_instances
 
 
 def fixture(tmp_path, text):

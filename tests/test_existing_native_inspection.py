@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 
 
 def function(name, namespace):
-    path=Path(__file__).resolve().parents[1]/'CADWiz/src/integrations/ai_master/worker.py'
+    path=Path(__file__).resolve().parents[1]/'freecad/CADWiz/integrations/ai_master/worker.py'
     node=next(n for n in ast.parse(path.read_text(encoding='utf8')).body if isinstance(n,ast.FunctionDef) and n.name==name)
     exec(compile(ast.Module(body=[node],type_ignores=[]),str(path),'exec'),namespace)
     return namespace[name]

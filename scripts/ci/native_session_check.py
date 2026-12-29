@@ -4,16 +4,16 @@ from pathlib import Path
 import sys,tempfile,os,json,hashlib
 root=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-sys.path.insert(0,str(root/'CADWiz/src'))
+sys.path.insert(0,str(root/'freecad'))
 
 def run():
     work=Path(tempfile.mkdtemp(prefix='cadwiz-086-session-'))
     os.environ['LOCALAPPDATA']=str(work/'local')
     os.environ['CADWIZ_SETTINGS_FILE']=str(work/'settings.json')
     import FreeCAD as A
-    from integrations.cadwiz_plugin.session import PluginSession
-    from integrations.ai_master.adopted_executor import AdoptedExecutor
-    from integrations.ai_master.parametric_checks import STATUS
+    from CADWiz.integrations.cadwiz_plugin.session import PluginSession
+    from CADWiz.integrations.ai_master.adopted_executor import AdoptedExecutor
+    from CADWiz.integrations.ai_master.parametric_checks import STATUS
     session=PluginSession(app=A,project_root=work,executor_factory=lambda p,n,f,**hooks:AdoptedExecutor(p,n,f,freecadcmd=Path(sys.executable),**hooks))
     import inspect
     from native_fixtures import plate
@@ -52,7 +52,7 @@ def run():
     assert not result.get('ok'),result
     assert hashlib.sha256(Path(filename).read_bytes()).hexdigest()==digest
     # Direct-solid results require a persisted, visible exception, never a silent fallback.
-    from integrations.cadwiz_plugin.document_actions import user_document_operation
+    from CADWiz.integrations.cadwiz_plugin.document_actions import user_document_operation
     assert user_document_operation(session,{'mode':'new','target_path':str(session.project.folder/'DirectRejected.FCStd')})['ok']
     result=session.call('build_model',{'document':A.ActiveDocument.Name,'code':"import Part; o=doc.addObject('Part::Feature','Solid'); o.Shape=Part.makeBox(10,20,3)"})
     assert not result.get('ok'),result

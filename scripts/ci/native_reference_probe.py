@@ -9,9 +9,9 @@ assert os.environ.get('CI') == 'true', 'Disposable CI fixtures only'
 source=Path(sys.argv[1]).resolve();output=Path(sys.argv[2]).resolve()
 assert source.name in ('Working.FCStd','WorkerSnapshot.FCStd') and source.parent.name=='pulley-gui'
 assert output.parent==source.parent
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'CADWiz/src'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'freecad'))
 import FreeCAD as App  # noqa: E402
-from integrations.cadwiz_plugin.engineering_control import geometry_reference,document_revision  # noqa: E402
+from CADWiz.integrations.cadwiz_plugin.engineering_control import geometry_reference,document_revision  # noqa: E402
 
 document=App.openDocument(str(source))
 try:

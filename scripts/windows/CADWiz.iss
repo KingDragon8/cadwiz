@@ -30,7 +30,7 @@ CloseApplications=no
 RestartApplications=no
 OutputDir={#OutputPath}
 OutputBaseFilename=CADWiz-Setup-{#AppVersion}
-SetupIconFile={#SourceRoot}\CADWiz\Resources\icons\cadwiz.ico
+SetupIconFile={#SourceRoot}\freecad\CADWiz\Resources\icons\cadwiz.ico
 Compression=lzma2
 SolidCompression=yes
 SetupLogging=yes
@@ -50,7 +50,11 @@ Source: "{#SourceRoot}\scripts\windows_installer.py"; DestDir: "{tmp}\payload\sc
 Source: "{#SourceRoot}\scripts\windows_wizard.py"; DestDir: "{tmp}\payload\scripts"; Flags: dontcopy
 Source: "{#SourceRoot}\scripts\windows_shortcuts.ps1"; DestDir: "{tmp}\payload\scripts"; Flags: dontcopy
 Source: "{#SourceRoot}\scripts\uninstall_windows.ps1"; DestDir: "{tmp}\payload\scripts"; Flags: dontcopy
-Source: "{#SourceRoot}\CADWiz\*"; DestDir: "{tmp}\payload\CADWiz"; Excludes: "__pycache__,*.pyc,*.pyo"; Flags: dontcopy recursesubdirs createallsubdirs
+Source: "{#SourceRoot}\package.xml"; DestDir: "{tmp}\payload"; Flags: dontcopy
+Source: "{#SourceRoot}\LICENSE"; DestDir: "{tmp}\payload"; Flags: dontcopy
+Source: "{#SourceRoot}\README.md"; DestDir: "{tmp}\payload"; Flags: dontcopy
+Source: "{#SourceRoot}\THIRD-PARTY-NOTICES.md"; DestDir: "{tmp}\payload"; Flags: dontcopy
+Source: "{#SourceRoot}\freecad\*"; DestDir: "{tmp}\payload\freecad"; Excludes: "__pycache__,*.pyc,*.pyo"; Flags: dontcopy recursesubdirs createallsubdirs
 
 [Run]
 Filename: "{code:GetFreeCADExe}"; Parameters: """{code:GetManager}"" --open"; WorkingDir: "{code:GetFreeCADDirectory}"; Description: "Open FreeCAD with CADWiz"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: CanOpenFreeCAD
@@ -168,9 +172,9 @@ begin
   if MenuFolder = '' then MenuFolder := ExpandConstant('{userprograms}\CADWiz');
   DesktopFolder := ExpandConstant('{param:DESKTOPDIR|}');
   if DesktopFolder = '' then DesktopFolder := ExpandConstant('{userdesktop}');
-  Extra := '--source ' + Quoted(ExpandConstant('{tmp}\payload\CADWiz')) + ' --start-menu ' + Quoted(MenuFolder);
+  Extra := '--source ' + Quoted(ExpandConstant('{tmp}\payload')) + ' --start-menu ' + Quoted(MenuFolder);
   if DesktopChoice.Checked then Extra := Extra + ' --desktop ' + Quoted(DesktopFolder);
-  WizardForm.StatusLabel.Caption := 'Verifying the offline connector and installing CADWiz...';
+  WizardForm.StatusLabel.Caption := 'Verifying the connector and installing CADWiz...';
   if RunHelper('install', Extra) then Installed := True
   else Result := GetIniString('result', 'message', 'Setup stopped. Keep the setup log for support; your recovery copies are preserved.', ResultFile);
 end;

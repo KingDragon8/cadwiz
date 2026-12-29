@@ -2,12 +2,12 @@
 from types import SimpleNamespace as NS
 import pytest
 
-from integrations.ai_master.editability_report import inspect_parts, parameter_preflight, plain_report, preserve_presentation
-from integrations.ai_master.native_preservation import failures, requires_e3, snapshot
+from CADWiz.integrations.ai_master.editability_report import inspect_parts, parameter_preflight, plain_report, preserve_presentation
+from CADWiz.integrations.ai_master.native_preservation import failures, requires_e3, snapshot
 
 
 def test_unchanged_mesh_check_includes_global_assembly_placement():
-    from integrations.ai_master.editability_report import _geometry
+    from CADWiz.integrations.ai_master.editability_report import _geometry
     mesh=NS(Name='Mesh',TypeId='Mesh::Feature',Mesh=NS(Topology=([NS(x=0,y=0,z=0)], [])))
     matrix=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
     mesh.getGlobalPlacement=lambda:NS(toMatrix=lambda:NS(A=matrix[:]))
@@ -67,7 +67,7 @@ def test_exact_internal_name_wins_over_a_different_parts_display_label():
 
 
 def test_session_cannot_apply_a_different_parts_parameters_to_the_selected_mesh():
-    from integrations.cadwiz_plugin.session import PluginSession, PlainError
+    from CADWiz.integrations.cadwiz_plugin.session import PluginSession, PlainError
     doc,*_=fixture(); calls=[]
     session=PluginSession.__new__(PluginSession)
     session._document=lambda _document:doc

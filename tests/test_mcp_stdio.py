@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from integrations.cadwiz_plugin.mcp_stdio import MAX_MESSAGE_BYTES, Image, Server
+from CADWiz.integrations.cadwiz_plugin.mcp_stdio import MAX_MESSAGE_BYTES, Image, Server
 
 
 def make():

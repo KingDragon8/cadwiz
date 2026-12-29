@@ -5,9 +5,9 @@ import sys,math,json,os
 import FreeCAD as A,Part
 from pivy import coin
 sys.path.insert(0,str(Path(A.getHomePath())/'Mod/PartDesign'))
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'CADWiz/src'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'freecad'))
 import InvoluteGearFeature
-from integrations.cadwiz_plugin import general_motion as gm,motion_preview as mp
+from CADWiz.integrations.cadwiz_plugin import general_motion as gm,motion_preview as mp
 file=Path(json.loads(Path(os.environ.get('CADWIZ_GEARBOX_REPORT','herringbone-report.json')).read_text(encoding='utf-8'))['model'])
 d=A.openDocument(str(file))
 objects=[]

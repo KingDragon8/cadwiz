@@ -53,10 +53,10 @@ def worker(folder,host_python=False,production_first=False):
             listener.server_close()
     if not production_first:
         stdlib_control()
-    from integrations.cadwiz_plugin import session, server, connection_control
+    from CADWiz.integrations.cadwiz_plugin import session, server, connection_control
     session.plugin_data_dir=lambda:folder/'plugin'
     connection_control.directory=lambda:folder/'connectors'
-    from integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
     bridge=Bridge(lambda *_args:{'ok':True},info_path=folder/'plugin/bridges/probe.json').start()
     try:
         phase('04-production-bridge-start')
@@ -76,7 +76,7 @@ def worker(folder,host_python=False,production_first=False):
         # Run the known problematic stdlib control only AFTER observing the
         # production transport in an untouched first-run permission state.
         stdlib_control()
-    from integrations.cadwiz_plugin.offline_launcher import prepare
+    from CADWiz.integrations.cadwiz_plugin.offline_launcher import prepare
     prepare(ROOT/'CADWiz')
     import mcp
     phase('07-mcp-import', module=mcp.__file__)
@@ -101,7 +101,7 @@ def main():
         modules=[p for p in resources.rglob('FreeCAD*.so') if p.name=='FreeCAD.so' or p.name.startswith('FreeCAD.cpython-')]
         assert len(modules)==1
         extra.append(str(modules[0].parent))
-    env=dict(os.environ,PYTHONPATH=os.pathsep.join(extra+[str(ROOT/'CADWiz/src'),str(ROOT/'scripts/ci/network_audit')]),
+    env=dict(os.environ,PYTHONPATH=os.pathsep.join(extra+[str(ROOT/'freecad'),str(ROOT/'scripts/ci/network_audit')]),
              CADWIZ_NETWORK_AUDIT_DIR=str(args.output/'network-audit'),CADWIZ_SETUP_DIR=str(args.output/'helper'))
     with (args.output/'worker.log').open('w') as log:
         command=[sys.executable if args.host_python else str(args.python),str(Path(__file__)), '--worker','--output',str(args.output)]

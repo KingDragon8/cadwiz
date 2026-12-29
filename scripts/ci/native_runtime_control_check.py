@@ -6,7 +6,7 @@ os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
 work=Path(os.environ.get('CADWIZ_RUNTIME_CONTROL_EVIDENCE','runtime-control-evidence')).resolve()
 work.mkdir(parents=True,exist_ok=False)
 os.environ['LOCALAPPDATA']=str(work/'local')
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'CADWiz/src'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'freecad'))
 sys.path.insert(0,str(Path(sys.executable).resolve().parent.parent/'lib'))
 if sys.platform in ('darwin','linux'):
     resources=Path(sys.executable).resolve().parent.parent
@@ -15,7 +15,7 @@ if sys.platform in ('darwin','linux'):
     sys.path.insert(0,str(modules[0].parent))
 import FreeCAD  # Initializes the supported PySide compatibility module; no GUI.
 from PySide import QtWidgets,QtCore
-from integrations.cadwiz_plugin import runtime_control as control,addon
+from CADWiz.integrations.cadwiz_plugin import runtime_control as control,addon
 app=QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 window=QtWidgets.QMainWindow();window.resize(1000,700)
 dock=QtWidgets.QDockWidget('CADWiz',window);dock.setObjectName(addon.DOCK_OBJECT_NAME)

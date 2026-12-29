@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 from pathlib import Path
 import pytest
-from integrations.cadwiz_plugin import connect_claude as connect, launch
+from CADWiz.integrations.cadwiz_plugin import connect_claude as connect, launch
 
 
 @pytest.mark.parametrize('platform',['darwin','linux'])

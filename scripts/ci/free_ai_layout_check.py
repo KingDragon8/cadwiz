@@ -9,13 +9,13 @@ from types import SimpleNamespace
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 os.environ['LOCALAPPDATA'] = tempfile.mkdtemp(prefix='cadwiz-free-ai-ui-test-')
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, os.environ.get('CADWIZ_QA_SOURCE', str(ROOT / 'CADWiz/src')))
+sys.path.insert(0, os.environ.get('CADWIZ_QA_SOURCE', str(ROOT / 'freecad')))
 import FreeCAD
 sys.path.insert(0, str(Path(FreeCAD.getHomePath()) / 'Ext'))
 from PySide import QtCore, QtGui, QtWidgets
-from integrations.cadwiz_plugin.free_ai import FreeAIPage
-from integrations.cadwiz_plugin.slim_panel import _Panel
-from integrations.cadwiz_plugin import free_ai_enrollment as enrollment
+from CADWiz.integrations.cadwiz_plugin.free_ai import FreeAIPage
+from CADWiz.integrations.cadwiz_plugin.slim_panel import _Panel
+from CADWiz.integrations.cadwiz_plugin import free_ai_enrollment as enrollment
 import time
 import threading
 

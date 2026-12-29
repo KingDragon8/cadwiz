@@ -5,9 +5,9 @@ import urllib.error
 import urllib.request
 
 import pytest
-from integrations.cadwiz_plugin import connection_control, server
-from integrations.cadwiz_plugin.bridge import Bridge
-from integrations.cadwiz_plugin.loopback_http import LoopbackHTTPServer, opener
+from CADWiz.integrations.cadwiz_plugin import connection_control, server
+from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
+from CADWiz.integrations.cadwiz_plugin.loopback_http import LoopbackHTTPServer, opener
 from http.server import BaseHTTPRequestHandler
 
 
@@ -76,7 +76,7 @@ def test_local_authentication_request_cannot_follow_redirect():
 
 @pytest.mark.parametrize('port',[0,65536,True,'80@external.invalid',None])
 def test_bridge_endpoint_rejects_invalid_registry_port_before_network(port,monkeypatch):
-    from integrations.cadwiz_plugin import loopback_http
+    from CADWiz.integrations.cadwiz_plugin import loopback_http
     monkeypatch.setattr(loopback_http,'opener',lambda:pytest.fail('Invalid endpoint reached networking'))
     with pytest.raises(ValueError,match='endpoint'):
         server._send({'port':port,'token':'private'},'hello',{},5)

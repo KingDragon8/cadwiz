@@ -4,7 +4,7 @@
 assistant app together -- never a second FreeCAD, never closing anything."""
 from __future__ import annotations
 
-from integrations.cadwiz_plugin import launch
+from CADWiz.integrations.cadwiz_plugin import launch
 from pathlib import Path
 
 

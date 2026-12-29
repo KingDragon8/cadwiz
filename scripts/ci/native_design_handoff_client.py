@@ -28,7 +28,7 @@ def main():
         return json.loads(next(c.text for c in result.content if c.type == 'text'))
     async def run():
         env = dict(os.environ, CADWIZ_CLIENT_APP='codex_cli')
-        launcher = args.root / 'CADWiz/src/integrations/cadwiz_plugin/offline_launcher.py'
+        launcher = args.root / 'freecad/CADWiz/integrations/cadwiz_plugin/offline_launcher.py'
         async with stdio_client(StdioServerParameters(command=args.python, args=[str(launcher)], env=env)) as (read, write):
             async with ClientSession(read, write) as client:
                 await client.initialize()

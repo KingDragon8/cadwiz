@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from integrations.cadwiz_plugin import motion_preview, slim_panel, view_link
+from CADWiz.integrations.cadwiz_plugin import motion_preview, slim_panel, view_link
 
 
 class Field:

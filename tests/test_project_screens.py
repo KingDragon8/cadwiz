@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from ai_freecad_core.cadwiz_screen.concepts import ConceptCard
-from integrations.cadwiz_plugin.screen import ProjectScreens
+from CADWiz.ai_freecad_core.cadwiz_screen.concepts import ConceptCard
+from CADWiz.integrations.cadwiz_plugin.screen import ProjectScreens
 
 
 def add_design(screen, title):

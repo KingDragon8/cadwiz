@@ -2,7 +2,7 @@
 from types import SimpleNamespace as NS
 import sys
 
-from integrations.cadwiz_plugin import view_link
+from CADWiz.integrations.cadwiz_plugin import view_link
 
 
 class Point:

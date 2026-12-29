@@ -7,8 +7,8 @@ from uuid import uuid4
 
 import pytest
 
-from integrations.cadwiz_plugin import codex_cli, secure_store as credentials, preferences_store
-from integrations.cadwiz_plugin.free_ai_connection import ConnectionFailure
+from CADWiz.integrations.cadwiz_plugin import codex_cli, secure_store as credentials, preferences_store
+from CADWiz.integrations.cadwiz_plugin.free_ai_connection import ConnectionFailure
 
 
 def test_linux_secret_is_piped_and_never_in_arguments_or_errors():
@@ -88,7 +88,7 @@ def test_connection_and_cad_readiness_are_distinct():
 
 def test_cli_settings_identity_survives_startup_repair(tmp_path, monkeypatch):
     import tomllib
-    from integrations.cadwiz_plugin import install_setup as setup
+    from CADWiz.integrations.cadwiz_plugin import install_setup as setup
     monkeypatch.setenv('CADWIZ_SETUP_DIR', str(tmp_path / 'private'))
     path = tmp_path / 'config.toml'
     monkeypatch.setattr(setup, 'config_path', lambda: path)
@@ -119,8 +119,8 @@ def test_native_os_vault_roundtrip():
 
 
 def test_actual_bridge_requires_a_successful_cad_operation_for_readiness(tmp_path):
-    from integrations.cadwiz_plugin.bridge import Bridge
-    from integrations.cadwiz_plugin.server import _send
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.server import _send
     def call(tool, args):
         return {'ok': True, 'document': 'Fixture', 'objects': [{'name': 'Body'}]} if tool == 'inspect_document' else {'ok': True}
     bridge = Bridge(call, info_path=tmp_path/'bridge.json').start()

@@ -4,18 +4,18 @@ from types import SimpleNamespace as NS
 import sys
 import types
 
-from integrations.ai_master.adopted_executor import AdoptedExecutor
-from ai_freecad_core.ai_master.adopted import measured_diff
-from integrations.cadwiz_plugin.session import PluginSession
-from integrations.cadwiz_plugin.build_progress import MODEL_TOOLS
+from CADWiz.integrations.ai_master.adopted_executor import AdoptedExecutor
+from CADWiz.ai_freecad_core.ai_master.adopted import measured_diff
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.integrations.cadwiz_plugin.build_progress import MODEL_TOOLS
 
 ROOT=Path(__file__).resolve().parents[1]
 
 def worker_function(name, extra=None):
-    tree=ast.parse((ROOT/'CADWiz/src/integrations/ai_master/worker.py').read_text(encoding='utf8'))
+    tree=ast.parse((ROOT/'freecad/CADWiz/integrations/ai_master/worker.py').read_text(encoding='utf8'))
     node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name==name)
-    ns={'__builtins__':__builtins__,**(extra or {})}
-    exec(compile(ast.Module(body=[node],type_ignores=[]),str(ROOT/'CADWiz/src/integrations/ai_master/worker.py'),'exec'),ns)
+    ns={'__builtins__':__builtins__,'__name__':'CADWiz.integrations.ai_master.worker','__package__':'CADWiz.integrations.ai_master',**(extra or {})}
+    exec(compile(ast.Module(body=[node],type_ignores=[]),str(ROOT/'freecad/CADWiz/integrations/ai_master/worker.py'),'exec'),ns)
     return ns[name]
 
 def test_b1_empty_document_remeasurement_is_normal(tmp_path):
@@ -44,22 +44,23 @@ def test_b3_volume_only_change_has_cubic_units():
 
 def test_b4_render_has_real_activity_feedback():
     assert 'render' in MODEL_TOOLS
-    from integrations.cadwiz_plugin.build_progress import ProgressState
+    from CADWiz.integrations.cadwiz_plugin.build_progress import ProgressState
     state=ProgressState()
     assert state.sample(NS(active_tool='render',active_started=20),'project',25)==('Working in FreeCAD',5,True)
 
 def test_b5_script_stdout_is_returned_even_when_geometry_is_rejected(monkeypatch):
     # Actual worker function and actual script exec; isolate CAD libraries and the
     # one-job sandbox so this regression does not launch a GUI or touch a model.
-    for name in ['FreeCAD','Part','cadwiz_sandbox','matplotlib','matplotlib.pyplot','mpl_toolkits','mpl_toolkits.mplot3d','mpl_toolkits.mplot3d.art3d']:
+    for name in ['FreeCAD','Part','CADWiz.integrations.mcp_tools.cadwiz_sandbox','matplotlib','matplotlib.pyplot','mpl_toolkits','mpl_toolkits.mplot3d','mpl_toolkits.mplot3d.art3d']:
         monkeypatch.setitem(sys.modules,name,types.ModuleType(name))
     sys.modules['FreeCAD'].setActiveDocument=lambda _:None
     sys.modules['matplotlib'].use=lambda _:None
     sys.modules['mpl_toolkits.mplot3d.art3d'].Poly3DCollection=object
-    sandbox=sys.modules['cadwiz_sandbox'];sandbox.SandboxPolicy=lambda _:None
+    import CADWiz.integrations.mcp_tools as tools_package
+    sandbox=sys.modules['CADWiz.integrations.mcp_tools.cadwiz_sandbox'];monkeypatch.setattr(tools_package,'cadwiz_sandbox',sandbox,raising=False);sandbox.SandboxPolicy=lambda _:None
     sandbox.make_sandbox_globals=lambda *args:{'__builtins__':__builtins__}
     sandbox.harden_process=lambda _:True
-    import integrations.ai_master.parametric_checks as checks
+    import CADWiz.integrations.ai_master.parametric_checks as checks
     monkeypatch.setattr(checks,'final_shapes',lambda _: {})
     monkeypatch.setattr(checks,'native_evidence',lambda _: {'functional_tree':False})
     doc=NS(Name='Draft',Objects=[],getObject=lambda _:None,recompute=lambda:None)
@@ -108,7 +109,7 @@ def test_b6_never_retargets_or_overwrites_work(tmp_path):
 
 
 def test_b5_stdout_is_bounded_and_restored_on_failure():
-    from integrations.ai_master.script_output import ScriptOutput
+    from CADWiz.integrations.ai_master.script_output import ScriptOutput
     import pytest
     previous=sys.stdout
     with pytest.raises(ValueError):
@@ -128,6 +129,6 @@ def test_b6_external_file_changes_block_draft_reuse(tmp_path):
 
 
 def test_b2_dense_heuristic_does_not_claim_solid_throughout():
-    from integrations.ai_master.freecad_facts import _hollow_and_wall
+    from CADWiz.integrations.ai_master.freecad_facts import _hollow_and_wall
     shape=NS(Volume=40000,Area=10000,Shells=[object()])
     assert _hollow_and_wall(shape,(70,40,15))==(None,None)

@@ -1,9 +1,9 @@
-# Approved network calls in CADWiz's code. Every outbound call under CADWiz/src must
+# Approved network calls in CADWiz's code. Every outbound call under freecad/CADWiz must
 # be listed here with what it sends; scripts/ci/check_egress_allowlist.py fails the
 # build on anything not listed. Adding an entry is a deliberate act.
 
 [[allowed]]
-path = "CADWiz/src/integrations/cadwiz_plugin/free_ai_connection.py"
+path = "freecad/CADWiz/integrations/cadwiz_plugin/free_ai_connection.py"
 purpose = "Explicit user-initiated direct-provider enrollment; verify a Groq API key without inference"
 sends = "Only the user-entered API key as HTTPS Authorization to the fixed Groq models endpoint. No CAD data, prompts, pictures, dimensions or inference requests. Explicit consent required at the request boundary."
 receives = "A bounded available-model list or sanitized connection error; no content is executed"
@@ -12,7 +12,7 @@ user_initiated = true
 justification = "The November 19 founder request authorizes implementing the Free AI onboarding. This enrollment check is a GET only; redirects are disabled, timeout/body size are bounded, and the OS stores credentials. A connected API is not a qualified CAD route or verified free billing."
 
 [[allowed]]
-path = "CADWiz/src/ai_freecad_core/ai/spend_guard.py"
+path = "freecad/CADWiz/ai_freecad_core/ai/spend_guard.py"
 purpose = "The automated-spend guard: wraps urllib's urlopen so an automated run cannot reach a paid AI service (founder ruling 2026-10-06, ORDER-2026-10-06-02)"
 sends = "Nothing of its own. It forwards a request to the ORIGINAL urlopen only after deciding the caller may make it; for an automated run asking for a paid AI host it refuses before anything is sent"
 receives = "Whatever the forwarded request returns, unchanged"
@@ -27,7 +27,7 @@ no request itself.
 """
 
 [[allowed]]
-path = "CADWiz/src/integrations/cadwiz_plugin/loopback_http.py"
+path = "freecad/CADWiz/integrations/cadwiz_plugin/loopback_http.py"
 purpose = "Shared numeric loopback transport for authenticated FreeCAD bridge calls and connector check-ins"
 sends = "Local tool arguments or a hello/reconnect request plus a local authentication token, exclusively to numeric 127.0.0.1 HTTP endpoints"
 receives = "Authenticated local bridge results and connector check-in confirmations"
@@ -43,7 +43,7 @@ retried; only the idempotent reconnect hello may repeat after a lost response.
 """
 
 [[allowed]]
-path = "CADWiz/src/integrations/cadwiz_plugin/fetch.py"
+path = "freecad/CADWiz/integrations/cadwiz_plugin/fetch.py"
 purpose = "ORDER-2026-10-18-02: fetch the one picture (a concept card) or model file (STL/3MF/OBJ/STEP) the founder asked for in his Claude conversation"
 sends = "A plain HTTPS GET for that one address, with a fixed CADWiz user-agent; no cookies, tokens, model, geometry or anything of his"
 receives = "One picture (up to 15 MB) or one model file (up to 250 MB), saved in the plug-in's project folder under a new name"
@@ -59,7 +59,7 @@ runs on a background thread so FreeCAD's window keeps answering.
 """
 
 [[allowed]]
-path = "CADWiz/src/integrations/cadwiz_plugin/feedback.py"
+path = "freecad/CADWiz/integrations/cadwiz_plugin/feedback.py"
 purpose = "ORDER-2026-10-21-01 (open-source release, Addendum One Part B): Claude as CADWiz's help desk -- read the project's known-issues list, and file a bug, idea or question the user asked Claude to send"
 sends = "Known issues: a plain GET, nothing of the user's. Confirmed feedback: previewed title/text, error code, recent steps and versions, scrubbed of paths, user names and key-like strings; a supported private viewport screenshot may be previewed and included. FreeCAD model files and legacy whole-window screenshots are refused. Includes the cadwiz.app session token from the user's sign-in."
 receives = "The known-issues list (status.json); the new thread's id, status and link; a sign-in link and session token"

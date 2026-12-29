@@ -14,6 +14,9 @@ import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 
+#: What an installation holds, out of everything in the release package.
+PAYLOAD = ('freecad', 'package.xml', 'LICENSE', 'README.md', 'THIRD-PARTY-NOTICES.md')
+PLUGIN = 'freecad/CADWiz/integrations/cadwiz_plugin/'
 MARKER = '.cadwiz-install.json'
 PRODUCT = 'CADWiz'
 LEGACY_UNINSTALL_SHA = 'b66cfbaca1e146b1f45673a946f1403cd94251f82c94913ecde351066b4eb050'
@@ -114,7 +117,12 @@ def owned_addon(path, installation_id=None):
             return False
     if installation_id is not None:
         return False
-    # Recognize the actual legacy public add-on without executing its startup.
+    # Recognize the actual public add-on without executing its startup: the current
+    # layout, then the one CADWiz used before 1.2.0.
+    init = path / 'freecad/CADWiz/init_gui.py'
+    if (not linked(init) and init.is_file() and (path / PLUGIN / 'addon.py').is_file() and
+            'integrations.cadwiz_plugin.addon' in init.read_text(encoding='utf8', errors='replace')):
+        return True
     for candidate in (path, path / 'CADWiz'):
         init = candidate / 'InitGui.py'
         if (not linked(candidate) and init.is_file() and
@@ -161,14 +169,14 @@ def running_freecad():
 
 
 def check_helper(addon):
-    # Verification uses a disposable private cache: no pip, network or account settings.
+    # Uses a disposable settings folder: no pip, network or account settings.
     with tempfile.TemporaryDirectory(prefix='cadwiz-offline-check-') as temp:
         env = dict(os.environ, CADWIZ_SETUP_DIR=temp, PYTHONUTF8='1')
-        result = subprocess.run([sys.executable, str(addon / 'src/integrations/cadwiz_plugin/offline_launcher.py'), '--check'],
+        result = subprocess.run([sys.executable, str(addon / PLUGIN / 'offline_launcher.py'), '--check'],
                                 env=env, capture_output=True, text=True, encoding='utf8', errors='replace', timeout=180,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if result.returncode:
-            raise SetupError('The bundled assistant helper could not be verified. No installation was replaced.\n'
+            raise SetupError('The connector your AI app uses could not be verified. No installation was replaced.\n'
                              + (result.stderr or result.stdout)[-1600:])
 
 
@@ -191,7 +199,14 @@ def shortcut_stage(specs, stage, helper):
 
 def source_hashes(addon):
     values = {}
-    for path in addon.rglob('*'):
+    paths = []
+    for name in PAYLOAD:
+        path = addon / name
+        if linked(path) or path.is_file():
+            paths.append(path)
+        elif path.is_dir():
+            paths += path.rglob('*')
+    for path in paths:
         if linked(path):
             raise SetupError('The package contains a linked file. Extract a fresh release ZIP.')
         if path.is_file() and '__pycache__' not in path.parts and not path.name.endswith(('.pyc', '.pyo')):
@@ -213,7 +228,7 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
     source = absolute(source); data = absolute(data); mod = destination(info, mod)
     if running():
         raise SetupError('FreeCAD is open. Save your work and close FreeCAD before installing. Nothing installed.')
-    if not (source / 'InitGui.py').is_file() or not (source / 'src/integrations/cadwiz_plugin/addon.py').is_file():
+    if not (source / 'freecad/CADWiz/init_gui.py').is_file() or not (source / PLUGIN / 'addon.py').is_file():
         raise SetupError('The CADWiz package is incomplete. Extract the whole ZIP, then double-click install_windows.bat.')
     target = mod / 'CADWiz'
     if source == target or target in source.parents or source in target.parents or mod == data or mod in data.parents:
@@ -258,7 +273,8 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
         if linked(path):
             raise SetupError('A linked setup file was preserved: ' + str(path))
         if path.exists() and (expected is None or not path.is_file() or sha(path) != expected):
-            identities = [str(target / 'src/integrations/cadwiz_plugin/launch.py'),
+            identities = [str(target / 'src/integrations/cadwiz_plugin/launch.py'),     # before 1.2.0
+                          str(target / PLUGIN / 'launch.py'),
                           str(data / 'uninstall_windows.ps1'), str(data / 'windows_wizard.py')]
             if old.get('installation_id'):
                 identities.append(old['installation_id'])
@@ -285,7 +301,9 @@ def install(source, info, mod, data, specs=(), *, prerequisite=check_helper, mak
     transaction.mkdir()
     changed_files = []; earlier = None; installed = False; undo_commit = None
     try:
-        shutil.copytree(source, addon_stage, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.pyo'))
+        for name in original:
+            (addon_stage / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / name, addon_stage / name)
         if source_hashes(addon_stage) != original:
             raise SetupError('Package copy verification failed. The previous installation was preserved.')
         write_json(addon_stage / MARKER, {'schema': 1, 'product': PRODUCT, 'installation_id': installation_id})

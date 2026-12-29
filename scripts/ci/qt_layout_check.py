@@ -6,13 +6,13 @@ from types import SimpleNamespace
 os.environ['QT_QPA_PLATFORM']='offscreen'
 os.environ['LOCALAPPDATA']=tempfile.mkdtemp(prefix='cadwiz-qt-086-')
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'CADWiz/src'))
+sys.path.insert(0,str(ROOT/'freecad'))
 import FreeCAD
 sys.path.insert(0,str(Path(FreeCAD.getHomePath())/'Ext'))
 from PySide import QtCore,QtGui,QtWidgets
-from integrations.cadwiz_plugin.panel_pages import SetupPage
-from integrations.cadwiz_plugin.panel_host import PanelHost
-from ai_freecad_core.cadwiz_screen.preferences import FounderPreferences
+from CADWiz.integrations.cadwiz_plugin.panel_pages import SetupPage
+from CADWiz.integrations.cadwiz_plugin.panel_host import PanelHost
+from CADWiz.ai_freecad_core.cadwiz_screen.preferences import FounderPreferences
 app=QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 if Path('C:/Windows/Fonts/arial.ttf').exists():QtGui.QFontDatabase.addApplicationFont('C:/Windows/Fonts/arial.ttf')
 app.setFont(QtGui.QFont('Arial',11))

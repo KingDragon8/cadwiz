@@ -5,7 +5,7 @@ from urllib.error import HTTPError, URLError
 from uuid import uuid4
 
 import pytest
-from integrations.cadwiz_plugin.free_ai_connection import (
+from CADWiz.integrations.cadwiz_plugin.free_ai_connection import (
     ConnectionFailure, WindowsCredentialStore, check_groq_key, check_provider_key, validate_key, _NoRedirect,
 )
 

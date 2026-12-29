@@ -24,8 +24,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from integrations.cadwiz_plugin import problems_watch
-from integrations.cadwiz_plugin.session import visible_in_file
+from CADWiz.integrations.cadwiz_plugin import problems_watch
+from CADWiz.integrations.cadwiz_plugin.session import visible_in_file
 
 
 # ---- 1. the pairwise check leaves the window thread ------------------------------------------

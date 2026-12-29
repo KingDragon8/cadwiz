@@ -2,8 +2,8 @@
 import threading
 import time
 from types import SimpleNamespace as NS
-from integrations.cadwiz_plugin import annotation_job as jobs
-from ai_freecad_core.visual_communications.anchored import ModelAnchor
+from CADWiz.integrations.cadwiz_plugin import annotation_job as jobs
+from CADWiz.ai_freecad_core.visual_communications.anchored import ModelAnchor
 
 
 def test_slow_geometry_does_not_block_constructor_or_access_live_document(monkeypatch):

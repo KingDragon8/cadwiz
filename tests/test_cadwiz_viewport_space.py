@@ -1,7 +1,7 @@
 """Saved panel geometry must not hide the native CAD viewport."""
 from types import SimpleNamespace
 
-from integrations.cadwiz_plugin.panel_host import PanelHost, usable_dock_width
+from CADWiz.integrations.cadwiz_plugin.panel_host import PanelHost, usable_dock_width
 
 
 def test_stale_wide_panel_is_bounded_and_normal_width_is_preserved():

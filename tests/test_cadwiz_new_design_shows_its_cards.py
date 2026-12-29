@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from ai_freecad_core.cadwiz_screen.concepts import ConceptCard, ConceptHistory
-from integrations.cadwiz_plugin.panel_pages import ConceptsView
+from CADWiz.ai_freecad_core.cadwiz_screen.concepts import ConceptCard, ConceptHistory
+from CADWiz.integrations.cadwiz_plugin.panel_pages import ConceptsView
 
 
 def _cards(*titles: str) -> list[ConceptCard]:

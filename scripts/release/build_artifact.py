@@ -44,10 +44,10 @@ def main() -> None:
             assert not any(p in {".git", ".env", ".secrets", "__pycache__"} for p in parts), name
             assert not name.lower().endswith((".fcstd", ".fcstd1")), name
         for module in ["learning.py", "motion_preview.py", "general_motion.py", "gear_quality.py", "offline_launcher.py"]:
-            assert prefix + "CADWiz/src/integrations/cadwiz_plugin/" + module in names, module
-        for platform in ["win32-x86_64-cp311", "darwin-arm64-cp311", "darwin-x86_64-cp311", "linux-x86_64-cp311"]:
-            assert any(platform in name and name.endswith(".whl") for name in names), platform
-        (args.output / "CADWiz.mcpb").write_bytes(package.read(prefix + "CADWiz/Resources/CADWiz.mcpb"))
+            assert prefix + "freecad/CADWiz/integrations/cadwiz_plugin/" + module in names, module
+        assert prefix + "freecad/CADWiz/init_gui.py" in names
+        assert not any(name.endswith((".whl", ".so", ".pyd", ".dll", ".dylib")) or "/vendor/" in name for name in names), "No bundled packages"
+        (args.output / "CADWiz.mcpb").write_bytes(package.read(prefix + "freecad/CADWiz/Resources/CADWiz.mcpb"))
     files = [archive, args.output / "CADWiz.mcpb"]
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in files)
     (args.output / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")

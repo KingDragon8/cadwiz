@@ -81,7 +81,7 @@ def registry_commit(receipt):
         'DisplayName': 'CADWiz', 'DisplayVersion': VERSION, 'Publisher': 'WizLabs',
         'UninstallString': command, 'QuietUninstallString': command + ' --yes',
         'InstallLocation': receipt['addon'], 'CADWizManaged': str(manager),
-        'DisplayIcon': str(Path(receipt['addon']) / 'Resources/icons/cadwiz.ico'),
+        'DisplayIcon': str(Path(receipt['addon']) / 'freecad/CADWiz/Resources/icons/cadwiz.ico'),
         'URLInfoAbout': 'https://cadwiz.app'}.items()}
     values.update({'NoModify': (1, winreg.REG_DWORD), 'NoRepair': (1, winreg.REG_DWORD)})
     if previous:
@@ -155,7 +155,7 @@ def perform(args):
     if not (bin_dir / 'pythonw.exe').is_file():
         raise RuntimeError('FreeCAD pythonw.exe is missing. Repair FreeCAD, then try again.')
     manager = data / 'windows_wizard.py'
-    icon = str(mod / 'CADWiz/Resources/icons/cadwiz.ico') + ',0'
+    icon = str(mod / 'CADWiz/freecad/CADWiz/Resources/icons/cadwiz.ico') + ',0'
     command = '"' + str(manager) + '" --remove'
     menu = Path(args.start_menu)
     specs = [dict(path=str(menu / 'CADWiz.lnk'), target=str(bin_dir / 'pythonw.exe'), arguments='"' + str(manager) + '" --open',

@@ -62,4 +62,4 @@ else
   selected="${matches[0]}"
   case "$selected" in *.app/*) export PYTHONPATH="${original_pythonpath:-}"; prepare_app "${selected%%.app/*}.app" ;; esac
 fi
-exec "$selected" "$REPO/CADWiz/src/integrations/cadwiz_plugin/installation.py" --source "$REPO/CADWiz" "$@"
+exec "$selected" "$REPO/freecad/CADWiz/integrations/cadwiz_plugin/installation.py" --source "$REPO" "$@"

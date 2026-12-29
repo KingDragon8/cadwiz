@@ -1,4 +1,4 @@
-<p align="center"><img src="CADWiz/Resources/icons/cadwiz-256.png" width="128" alt="CADWiz logo"></p>
+<p align="center"><img src="freecad/CADWiz/Resources/icons/cadwiz-256.png" width="128" alt="CADWiz logo"></p>
 
 # CADWiz
 
@@ -51,7 +51,7 @@ Automatic editing checkpoints for an existing model go in `CADWiz History/<model
 ## Offline help and installation checks
 
 Open **Setup → CADWiz Doctor** for read-only checks, or run
-`python CADWiz/src/integrations/cadwiz_plugin/doctor.py` if the workbench cannot load.
+`python freecad/CADWiz/integrations/cadwiz_plugin/doctor.py` if the workbench cannot load.
 Use **Copy instructions for my assistant** for version-matched help.
 See [the support guide](CADWiz/docs/CADWIZ-SUPPORT.md) and [0.8.8 changes](docs/RELEASE-NOTES-0.8.8.md).
 

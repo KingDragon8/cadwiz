@@ -26,7 +26,7 @@ def test_desktop_launch_path_is_real_mcp_with_private_helpers(app, tmp_path):
     from mcp.client.stdio import StdioServerParameters, stdio_client
     setup = tmp_path / "private"
     setup.mkdir()
-    (setup / "runtime.json").write_text(json.dumps({"version": json.loads((ROOT / "CADWiz/Resources/claude-extension/manifest.json").read_text())["version"], "python": python, "addon": str(ROOT / "CADWiz")}))
+    (setup / "runtime.json").write_text(json.dumps({"version": json.loads((ROOT / "freecad/CADWiz/Resources/claude-extension/manifest.json").read_text())["version"], "python": python, "addon": str(ROOT / "CADWiz")}))
     env = dict(os.environ, CADWIZ_SETUP_DIR=str(setup), LOCALAPPDATA=str(tmp_path / "local"), CADWIZ_CLIENT_APP=app)
     # Codex sanitizes these variables; runtime selection must not depend on them.
     # Explicit empty values override the SDK client's inherited defaults.
@@ -35,15 +35,15 @@ def test_desktop_launch_path_is_real_mcp_with_private_helpers(app, tmp_path):
     command = shutil.which("node") if app == "claude" else python
     if app == "claude":
         extracted = tmp_path / "packaged-extension"
-        with zipfile.ZipFile(ROOT / "CADWiz/Resources/CADWiz.mcpb") as archive:
+        with zipfile.ZipFile(ROOT / "freecad/CADWiz/Resources/CADWiz.mcpb") as archive:
             assert set(archive.namelist()) == {"launcher.cjs", "manifest.json"}
             for name in archive.namelist():
-                source = (ROOT / "CADWiz/Resources/claude-extension" / name).read_bytes().replace(b"\r\n", b"\n")
+                source = (ROOT / "freecad/CADWiz/Resources/claude-extension" / name).read_bytes().replace(b"\r\n", b"\n")
                 assert archive.read(name).replace(b"\r\n", b"\n") == source
             archive.extractall(extracted)
         args = [str(extracted / "launcher.cjs")]
     else:
-        args = [str(ROOT / "CADWiz/src/integrations/cadwiz_plugin/offline_launcher.py")]
+        args = [str(ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/offline_launcher.py")]
     async def run():
         async with stdio_client(StdioServerParameters(command=command, args=args, env=env)) as (read, write):
             async with ClientSession(read, write) as client:

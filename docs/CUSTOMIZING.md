@@ -7,7 +7,7 @@ of your own. You only need a text editor.
 The file is:
 
 ```
-CADWiz/src/integrations/cadwiz_plugin/slim_panel.py
+freecad/CADWiz/integrations/cadwiz_plugin/slim_panel.py
 ```
 
 (after installing, it is in FreeCAD's `Mod\CADWiz` folder; on Windows that is

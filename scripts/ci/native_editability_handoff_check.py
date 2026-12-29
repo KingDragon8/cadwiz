@@ -8,7 +8,7 @@ import sys
 root = Path(__file__).resolve().parents[2]
 work = Path(os.environ.get('CADWIZ_HANDOFF_EVIDENCE', 'editability-handoff-evidence')).resolve()
 work.mkdir(parents=True, exist_ok=False)
-sys.path.insert(0, str(root/'CADWiz/src'))
+sys.path.insert(0, str(root/'freecad'))
 if sys.platform in ('darwin', 'linux'):
     modules = [p for p in Path(sys.executable).resolve().parent.parent.rglob('FreeCAD*.so')
                if p.name == 'FreeCAD.so' or p.name.startswith('FreeCAD.cpython-')]
@@ -18,8 +18,8 @@ import FreeCAD as App
 import Part
 import Sketcher
 import MeshPart
-from integrations.ai_master.editability_report import inspect_parts, verify_handoff, parameter_preflight, _geometry
-from integrations.ai_master.native_preservation import snapshot, failures
+from CADWiz.integrations.ai_master.editability_report import inspect_parts, verify_handoff, parameter_preflight, _geometry
+from CADWiz.integrations.ai_master.native_preservation import snapshot, failures
 
 doc = App.newDocument('MixedHandoff')
 sheet = doc.addObject('Spreadsheet::Sheet', 'Params')
@@ -50,7 +50,7 @@ source = work/'Original.FCStd';doc.saveAs(str(source))
 source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
 report = inspect_parts(doc)
 assert report['counts']['native_history'] == 2 and report['counts']['mesh'] == 1, report
-from integrations.ai_master.parametric_checks import drivers
+from CADWiz.integrations.ai_master.parametric_checks import drivers
 assert 'Params.Derived' not in [item[4] for item in drivers(doc)], 'A derived formula must not become a mutable input'
 assert 'MotorPad.Length2' not in [item[4] for item in drivers(doc)], 'An inactive/read-only property is not a working input'
 assert parameter_preflight(doc, 'Motor')['counts']['native_history'] == 2
@@ -76,7 +76,7 @@ App.closeDocument(primitive.Name)
 App.setActiveDocument(doc.Name)
 
 # Exercise the public session, real worker and export result, not just the helper.
-from integrations.cadwiz_plugin.session import PluginSession
+from CADWiz.integrations.cadwiz_plugin.session import PluginSession
 os.environ['PYTHONPATH'] = os.pathsep.join(sys.path)
 session = PluginSession(app=App, project_root=work/'projects', log_path=work/'calls.jsonl')
 App.setActiveDocument(doc.Name)

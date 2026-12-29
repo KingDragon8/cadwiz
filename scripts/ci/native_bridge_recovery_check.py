@@ -6,7 +6,7 @@ Never starts a GUI or touches the owner's bridge directory/documents.
 from pathlib import Path
 import json, os, subprocess, sys, tempfile, time, traceback
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'CADWiz/src'))
+sys.path.insert(0,str(ROOT/'freecad'))
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 
@@ -21,8 +21,8 @@ def worker(config):
         sys.path.insert(0,str(modules[0].parent))
     import FreeCAD as A
     from native_fixtures import plate
-    from integrations.cadwiz_plugin.bridge import Bridge
-    from integrations.cadwiz_plugin.session import PluginSession
+    from CADWiz.integrations.cadwiz_plugin.bridge import Bridge
+    from CADWiz.integrations.cadwiz_plugin.session import PluginSession
     folder=Path(config['folder']); model=folder/'part.FCStd'
     d=A.openDocument(str(model)) if model.exists() else plate('RecoveryPlate')
     d.recompute();d.saveAs(str(model))
@@ -63,7 +63,7 @@ def run():
     os.environ['CADWIZ_CLIENT_APP']='chatgpt'
     os.environ['CADWIZ_SETTINGS_FILE']=str(folder/'settings.json')
     os.environ['LOCALAPPDATA']=str(folder/'local')
-    from integrations.cadwiz_plugin import server,session
+    from CADWiz.integrations.cadwiz_plugin import server,session
     session.plugin_data_dir=lambda:folder
     processes=[]
     def launch(select):

@@ -5,7 +5,7 @@ Read this before changing code.
 ## What this is
 
 A FreeCAD 1.1 addon (`CADWiz/`) plus an MCP server that Claude Desktop starts
-(`CADWiz/src/integrations/cadwiz_plugin/server.py`). The server forwards Claude's
+(`freecad/CADWiz/integrations/cadwiz_plugin/server.py`). The server forwards Claude's
 tool calls to a small local bridge inside FreeCAD (127.0.0.1 only, secret token),
 which runs them on FreeCAD's window thread (`session.py`).
 
@@ -19,13 +19,13 @@ which runs them on FreeCAD's window thread (`session.py`).
 - **The window must keep answering.** Nothing slow on FreeCAD's window thread
   (about 2 seconds at most). Slow work runs in another process or thread, and
   Cancel must work.
-- **No hidden network calls.** Every outbound call in `CADWiz/src` must be in
+- **No hidden network calls.** Every outbound call in `freecad/CADWiz` must be in
   `config/egress_allowlist.toml` with what it sends
   (`scripts/ci/check_egress_allowlist.py`). The help desk sends nothing without the
   user's yes; this is enforced in code (`feedback.py`: no confirm, no request).
 - **No test may call a paid AI service.** Use stand-ins.
-- **Layering:** `CADWiz/src/ai_freecad_core` has no FreeCAD, vendor or network
-  imports; FreeCAD-aware code lives in `CADWiz/src/integrations`. Vendored code in
+- **Layering:** `freecad/CADWiz/ai_freecad_core` has no FreeCAD, vendor or network
+  imports; FreeCAD-aware code lives in `freecad/CADWiz/integrations`. Vendored code in
   `CADWiz/vendor` is never edited in place.
 
 ## Definition of done for a change

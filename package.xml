@@ -11,7 +11,7 @@
   <url type="bugtracker">https://cadwiz.app/feedback</url>
   <url type="website">https://cadwiz.app</url>
   <url type="readme">https://github.com/KingDragon8/cadwiz/blob/main/README.md</url>
-  <icon>CADWiz/Resources/icons/cadwiz.svg</icon>
+  <icon>freecad/CADWiz/Resources/icons/cadwiz.svg</icon>
   <freecadmin>1.1.0</freecadmin>
   <pythonmin>3.11</pythonmin>
   <tag>3D printing</tag>
@@ -23,8 +23,7 @@
     <workbench>
       <name>CADWiz</name>
       <classname>CADWizWorkbench</classname>
-      <subdirectory>CADWiz</subdirectory>
-      <icon>Resources/icons/cadwiz.svg</icon>
+      <icon>freecad/CADWiz/Resources/icons/cadwiz.svg</icon>
       <freecadmin>1.1.0</freecadmin>
     </workbench>
   </content>
