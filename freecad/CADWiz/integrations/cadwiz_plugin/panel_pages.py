@@ -516,7 +516,15 @@ class PrintingPage:
 
             subprocess.Popen([slicer, self.last_export])  # noqa: S603 - his own slicer, on his own file
         else:
-            self.panel.QtGui.QDesktopServices.openUrl(self.panel.QtCore.QUrl.fromLocalFile(self.last_export))
+            from . import claude_app
+
+            kind = Path(self.last_export).suffix
+            url = self.panel.QtCore.QUrl.fromLocalFile(self.last_export)
+            # Windows would ask the user to pick an app and report success (FM-10)
+            if not claude_app.takes_file(kind) or not self.panel.QtGui.QDesktopServices.openUrl(url):
+                self.export_result.setText(f"This computer doesn't know which app opens {kind[1:].upper()} files. Open your slicer and drag "
+                                           f"{Path(self.last_export).name} onto it. Open the folder, above, shows you where it is.")
+                return
         self.export_result.setText(f"Opened {Path(self.last_export).name} in your slicer.")
 
 

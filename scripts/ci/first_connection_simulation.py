@@ -426,11 +426,20 @@ def run():
          and panel.ai_choice.combo.currentText() == 'Codex app')
     play('Codex, already connected', press, ['OK'])
     play('Undo Codex', panel.undo_connection, ['OK'])
-    QtGui.QDesktopServices = real
+    print_file = OUT / 'part.3mf'
+    print_file.write_bytes(b'')
+    panel.printing.last_export = str(print_file)
+    for linked in (False, True):
+        opened.clear()
+        app.update(takes_file=linked)
+        play('Open in slicer, ' + ('an app is linked' if linked else 'no app is linked'), panel.printing.open_in_slicer, [],
+             lambda linked=linked: bool(opened) == linked and ("doesn't know" in panel.printing.export_result.text()) != linked)
+    panel.printing.last_export = ''
     keeps_unsaved_work(panel)
     no_false_alarm(panel)
     if not os.environ.get('CADWIZ_SIM_QUICK'):
         press_everything(panel)
+    QtGui.QDesktopServices = real
 
 
 def keeps_unsaved_work(panel):

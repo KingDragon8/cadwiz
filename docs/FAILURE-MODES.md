@@ -21,6 +21,7 @@ problem and PASS on the fix.
 | FM-13 | Words and buttons were cut off on the right until the panel was dragged wide. | The panel could be made narrower than its contents, some rows could not wrap, and a Windows folder name counts as one unbreakable word. | Pages were looked at in one width only, and only on Linux. | Simulation: every page at three widths; nothing may leave the panel or its own box | 0.9.6 or earlier | 1.2.3 |
 | FM-14 | In the Talk to list, every choice but the current one was invisible in the dark theme. | The list took its background from FreeCAD's theme and its words from CADWiz. | No list was ever opened. | Simulation: "every drop-down list opened and read" | 1.2.2 or earlier | 1.2.3 |
 | FM-15 | The first line on the Communication screen was half cut off. | The Creating page opened partly scrolled down. | Text scrolled out of sight was skipped, on purpose, even at the top of a page. | Simulation: the Creating page opens at its beginning, first line whole | 1.2.2 or earlier | 1.2.3 |
+| FM-16 | Found by the Windows simulation, before release: Open in slicer said "Opened" while Windows asked which app to use. | The same as FM-10, for print files. | The simulation had never pressed this button on Windows. | Simulation, press everything, with no app linked to print files | 1.2.2 or earlier | 1.2.3 |
 
 ## Before any release
 
