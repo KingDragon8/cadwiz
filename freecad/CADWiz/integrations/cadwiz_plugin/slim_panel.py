@@ -1183,9 +1183,9 @@ class _Panel:
         self.mark_toolbar.setVisible(index == 0 and not self.strip.isVisible())
         self.header_details_toggle.setChecked(index != 0 and not getattr(self, "_was_connected", False))
         self.working_button.setVisible(index == 0)
-        # The page shown decides the height; a taller page behind it only added a second scroll bar.
+        # Creating scrolls with the panel; the other pages scroll themselves, so they ask for no height.
         for i in range(self.pages.count()):
-            self.pages.widget(i).setSizePolicy(*[self.QtWidgets.QSizePolicy.Preferred if i == index else self.QtWidgets.QSizePolicy.Ignored] * 2)
+            self.pages.widget(i).setSizePolicy(*[self.QtWidgets.QSizePolicy.Preferred if i == index == 0 else self.QtWidgets.QSizePolicy.Ignored] * 2)
         self.pages.updateGeometry()
         if index == 0:
             self.QtCore.QTimer.singleShot(0, lambda: self.full_scroll.verticalScrollBar().setValue(0))
