@@ -1,4 +1,4 @@
-# CADWiz support — 1.2.3
+# CADWiz support — 1.2.4
 
 ## Get help from the home panel
 

@@ -316,7 +316,7 @@ def run():
     # Windows' own file windows cannot be read or closed from here
     QtCore.QCoreApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs)
     os.startfile = lambda *_a, **_k: None
-    from freecad.CADWiz.integrations.cadwiz_plugin import claude_app, codex_cli, install_setup as setup, runtime_control
+    from freecad.CADWiz.integrations.cadwiz_plugin import claude_app, codex_app, codex_cli, connection_control, install_setup as setup, runtime_control
     FreeCADGui.activateWorkbench('CADWizWorkbench') if 'CADWizWorkbench' in FreeCADGui.listWorkbenches() else None
     spin(1500)
     from freecad.CADWiz.integrations.cadwiz_plugin import addon
@@ -344,6 +344,25 @@ def run():
         return app['closes']
     claude_app.close = close
     codex_cli.find_command = lambda **_k: None
+    codex = {'link': True, 'running': True, 'closes': True, 'closed': 0, 'connected': False, 'settings_when_closed': None}
+    codex_app.takes_link = lambda: codex['link']
+    codex_app.running = lambda: codex['running']
+    connection_control.reconnect = lambda _app: codex['connected']
+
+    def close_codex():
+        codex['closed'] += 1
+        codex['settings_when_closed'] = setup.codex_has(setup.runtime())
+        return codex['closes']
+    codex_app.close = close_codex
+
+    def codex_is(**state):
+        setup.config_path().unlink(missing_ok=True)
+        (setup.data_dir() / 'codex-undo.json').unlink(missing_ok=True)
+        opened.clear()
+        codex.update({'link': True, 'running': True, 'closes': True, 'closed': 0, 'connected': False, 'settings_when_closed': None}, **state)
+
+    def codex_new_chat():
+        return len(opened) == 1 and opened[0].startswith('codex://threads/new?prompt=') and setup.codex_has(setup.runtime())
 
     def claude_has(entry):
         config.write_text(json.dumps({'mcpServers': {'cadwiz': entry, 'other': {'command': 'keep'}}} if entry else {}))
@@ -421,10 +440,27 @@ def run():
     play('Claude could not be closed', press, ['Continue', 'OK'], lambda: installer_opened() and 'cadwiz' not in left())
     claude_has(None)
     choose('codex_cli')
-    play('Codex app user picked the terminal version', press, ['Use the Codex app', 'Yes', 'OK'],
-         lambda: panel.prefs.ai_app == 'chatgpt' and setup.config_path().is_file()
-         and panel.ai_choice.combo.currentText() == 'Codex app')
-    play('Codex, already connected', press, ['OK'])
+    codex_is()
+    play('Codex app user picked the terminal version', press, ['Use the Codex app', 'Continue'],
+         lambda: panel.prefs.ai_app == 'chatgpt' and codex_new_chat() and panel.ai_choice.combo.currentText() == 'Codex app')
+    codex_is()
+    play('Codex is open: CADWiz restarts it', press, ['Continue'],
+         lambda: codex['closed'] == 1 and codex['settings_when_closed'] is False and codex_new_chat() and panel.connector.app == 'chatgpt')
+    opened.clear()
+    play('Codex has the settings but was not restarted', press, ['Continue'], lambda: codex['closed'] == 2 and codex_new_chat())
+    codex.update(connected=True)
+    opened.clear()
+    play('Codex, already connected', press, ['OK'], lambda: codex['closed'] == 2 and not opened)
+    codex_is(running=False)
+    play('Codex is not open', press, ['Continue'], lambda: codex['closed'] == 0 and codex_new_chat())
+    codex_is()
+    play('Codex, user cancels', press, ['Cancel'], lambda: codex['closed'] == 0 and not opened and not setup.config_path().exists())
+    codex_is(running=False, link=False)
+    play('Codex is not on this computer', press, ['Get Codex'], lambda: len(opened) == 1 and opened[0].startswith('https://') and not setup.config_path().exists())
+    codex_is(link=False)
+    play('Codex cannot be opened by CADWiz', press, ['Continue', 'OK'], lambda: codex['closed'] == 1 and not opened and setup.codex_has(setup.runtime()))
+    codex_is(closes=False)
+    play('Codex could not be closed', press, ['Continue', 'OK'], lambda: setup.codex_has(setup.runtime()))
     play('Undo Codex', panel.undo_connection, ['OK'])
     print_file = OUT / 'part.3mf'
     print_file.write_bytes(b'')

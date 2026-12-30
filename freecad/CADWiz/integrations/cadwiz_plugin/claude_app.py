@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Callable
 
 DOWNLOAD = "https://claude.ai/download"
 
@@ -85,18 +86,26 @@ def _end_windows_process(pid: int) -> None:
 
 
 def close(wait_s: float = 8.0) -> bool:
-    """Close the Claude app, so it starts again without the old connection. True when it is
-    not running afterwards; False when that failed or cannot be told. Closing its window is
-    not enough: Claude stays running beside the clock."""
+    """Close the Claude app, so it starts again without the old connection."""
+    return close_app(is_the_app, "Claude", wait_s)
+
+
+def running_on_windows(is_mine: Callable[[str], bool]) -> list[int]:
+    return [pid for pid, path in _windows_processes() if is_mine(path)]
+
+
+def close_app(is_mine: Callable[[str], bool], mac_name: str, wait_s: float = 8.0) -> bool:
+    """True when the app is not running afterwards; False when that failed or cannot be told.
+    Closing its window is not enough: these apps stay running beside the clock."""
     try:
         if sys.platform == "win32":
             def running():
-                return [pid for pid, path in _windows_processes() if is_the_app(path)]
+                return running_on_windows(is_mine)
             def stop():
                 for pid in running():
                     _end_windows_process(pid)
         elif sys.platform == "darwin":
-            mine = ["-U", str(os.getuid()), "-x", "Claude"]
+            mine = ["-U", str(os.getuid()), "-x", mac_name]
             def running():
                 return subprocess.run(["/usr/bin/pgrep", *mine], capture_output=True, check=False, timeout=5).stdout.split()
             def stop():

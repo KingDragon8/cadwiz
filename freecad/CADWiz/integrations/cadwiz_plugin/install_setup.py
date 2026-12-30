@@ -16,7 +16,7 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "1.2.3"
+VERSION = "1.2.4"
 
 
 def plain(error: object) -> tuple[str, str]:
@@ -166,6 +166,13 @@ def connect(info: dict, path: Path | None = None) -> Path:
     return target
 
 
+def codex_has(info: dict) -> bool:
+    """Whether Codex's settings already hold exactly this CADWiz."""
+    path = config_path()
+    saved = tomllib.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+    return saved.get("mcp_servers", {}).get("cadwiz") == server_values(info)
+
+
 def disconnect() -> None:
     receipt_path = data_dir() / "codex-undo.json"
     receipt = json.loads(receipt_path.read_text())
@@ -196,7 +203,7 @@ def check(info: dict) -> dict:
         if existing and existing.get('env', {}).get('CADWIZ_CLIENT_APP') == 'codex_cli' and 'client_app' not in info:
             expected_info['client_app'] = 'codex_cli'
         if existing and existing != server_values(expected_info):
-            status.update(code="CW-SETUP-PATH", message="The saved OpenAI connection needs an update. Press Connect Codex; a backup and undo are included.")
+            status.update(code="CW-SETUP-PATH", message="The saved OpenAI connection needs an update. Open Connect your AI and press Connect the Codex app.")
     except (OSError, ValueError, KeyError) as error:
         status.update(code="CW-SETUP-CHECK", message=plain(error)[0])
     status["elapsed_ms"] = round((time.monotonic() - started) * 1000, 2)
@@ -229,7 +236,7 @@ def repair_owned(info: dict, pause=time.sleep) -> dict:
         if (target.read_text(encoding="utf-8-sig") if target.exists() else "") != text:
             continue
         connect(info, target)
-        return {"code": "CW-SETUP-RESTART", "message": "CADWiz repaired its saved connection. Backup and Undo are available. Fully quit and reopen Codex."}
+        return {"code": "CW-SETUP-RESTART", "message": "CADWiz repaired its saved connection. To finish, open Connect your AI and press Connect the Codex app."}
     return {"code": "CW-SETUP-STOPPED", "message": "Settings are still changing. Automatic repair stopped. Use Connect or Get help."}
 
 

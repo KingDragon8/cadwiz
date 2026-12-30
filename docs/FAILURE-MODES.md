@@ -22,6 +22,7 @@ problem and PASS on the fix.
 | FM-14 | In the Talk to list, every choice but the current one was invisible in the dark theme. | The list took its background from FreeCAD's theme and its words from CADWiz. | No list was ever opened. | Simulation: "every drop-down list opened and read" | 1.2.2 or earlier | 1.2.3 |
 | FM-15 | The first line on the Communication screen was half cut off. | The Creating page opened partly scrolled down. | Text scrolled out of sight was skipped, on purpose, even at the top of a page. | Simulation: the Creating page opens at its beginning, first line whole | 1.2.2 or earlier | 1.2.3 |
 | FM-16 | Found by the Windows simulation, before release: Open in slicer said "Opened" while Windows asked which app to use. | The same as FM-10, for print files. | The simulation had never pressed this button on Windows. | Simulation, press everything, with no app linked to print files | 1.2.2 or earlier | 1.2.3 |
+| FM-17 | With Codex open, the user pressed Connect the Codex app and nothing connected. Codex said it had no CADWiz tool. | Codex reads its connections only when it starts, and a chat keeps the tools it began with. CADWiz saved the setting and left the restart to the user. | FM-11 was fixed for Claude only; nobody asked whether Codex had the same fault. The simulation took "setting saved" as "connected". | Simulation: nine Codex scenes, starting with "Codex is open"; `tests/test_codex_app.py` on real Windows. The real Codex app is still a check by hand. | 1.2.3 | 1.2.4 |
 
 ## Before any release
 
@@ -36,6 +37,8 @@ problem and PASS on the fix.
 8. Someone looks at the pictures the simulation saves (look-*, list-*, press-*) before release.
 9. A stand-in in a test may only have what the real FreeCAD has. Anything that protects the user's work is tested in the
    real FreeCAD.
+
+10. When a fault is fixed for one AI app, the same fault is looked for in every other one.
 
 ## What the simulation does not cover
 

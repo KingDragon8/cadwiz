@@ -151,8 +151,10 @@ class AIWizPage:
             here = route == 'claude' and sys.platform in ('win32', 'darwin') and claude_app.installed()
             self.download.setVisible(not here)
             steps = [*([] if here else ['If you don’t have ' + name + ' yet, get it with the button below.']),
-                     'Open ' + name + ' and sign in to your own account.', 'Press Connect ' + name + ' and approve the setup.',
-                     'Ask it: “What’s open in FreeCAD?”']
+                     'Open ' + name + ' and sign in to your own account.',
+                     *(['Press Connect Codex app, then Continue. CADWiz restarts Codex for you.',
+                        'Codex opens on a new chat with a question typed in. Press Enter.'] if route == 'chatgpt' else
+                       ['Press Connect ' + name + ' and approve the setup.', 'Ask it: “What’s open in FreeCAD?”'])]
             self.detail_text.setText('\n'.join(f'{n}. {step}' for n, step in enumerate(steps, 1)) + '\n\n'
                                      'The connection status updates only after the assistant checks in. '
                                      'No AI account is assigned by CADWiz.' +

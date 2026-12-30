@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.4 — Codex connects without a manual restart
+
+See [release notes](docs/RELEASE-NOTES-1.2.4.md).
+
 ## v1.2.3 — a tidier panel
 
 See [release notes](docs/RELEASE-NOTES-1.2.3.md).

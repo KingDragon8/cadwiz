@@ -92,6 +92,59 @@ def connect_claude_app(panel, bundle) -> None:
                                    "That clears the old connection.")
 
 
+def connect_codex_app(panel, info) -> None:
+    """CADWiz adds itself, restarts Codex and opens a new chat. The user presses Continue, then Enter."""
+    from . import codex_app
+    from .connect_claude import Connector
+    from .connection_control import reconnect
+    qt = panel.QtWidgets
+    if setup.codex_has(info) and reconnect("chatgpt"):
+        qt.QMessageBox.information(panel.content, "Codex is connected",
+                                   "Codex can see FreeCAD. Start a new chat in Codex and ask: " + codex_app.QUESTION)
+        return
+    link = codex_app.takes_link()
+    if not link and not codex_app.running():
+        picked = ask(panel, "Connect Codex", "CADWiz can't find the Codex app on this computer.\n\nIf you don't have it, get it and sign in. "
+                     "Then come back here and press Connect the Codex app again.\n\nIf you do have it, choose Connect anyway.",
+                     "Get Codex", "Connect anyway")
+        if picked == "Get Codex":
+            from .aiwiz import desktop_route
+            panel.QtGui.QDesktopServices.openUrl(panel.QtCore.QUrl(desktop_route("chatgpt")[1]))
+        if picked != "Connect anyway":
+            return
+    busy = codex_app.running()
+    text = ("CADWiz will close Codex, connect to it and open it again. If Codex is busy with something, let it finish first."
+            if busy else "CADWiz will connect to Codex and open it.")
+    if ask(panel, "Connect Codex", text + "\n\nCodex opens on a new chat with a question already typed in. Press Enter to send it.\n\n"
+           "Your chats, models and other Codex settings are kept.", "Continue") != "Continue":
+        return
+    closed = codex_app.close() if busy else True      # first, so Codex cannot write its settings over ours
+    try:
+        setup.connect(info)
+    finally:
+        opened = link and panel.QtGui.QDesktopServices.openUrl(panel.QtCore.QUrl(codex_app.NEW_CHAT, panel.QtCore.QUrl.StrictMode))
+    if not closed:
+        qt.QMessageBox.information(panel.content, "Connect Codex", "Codex is still running with its old settings. Restart this computer, "
+                                   "open FreeCAD and Codex, and start a new chat.")
+    elif not opened:
+        qt.QMessageBox.information(panel.content, "Connect Codex", "CADWiz is connected. Now open Codex, start a new chat and ask: " + codex_app.QUESTION)
+    else:
+        panel.connector = Connector(app="chatgpt", ask=lambda _app: {"running": True, "appid": ""})   # shows the progress
+
+
+def connect_codex_terminal(panel, info) -> None:
+    qt = panel.QtWidgets
+    after = "Start Codex again in the terminal, then ask: What's open in FreeCAD?"
+    if setup.codex_has(info):
+        qt.QMessageBox.information(panel.content, "Connect Codex", "CADWiz is already set up in Codex. " + after)
+        return
+    if ask(panel, "Connect Codex", "Add CADWiz to Codex in the terminal?\n\nYour other Codex settings and your models are kept, "
+           "and Undo connection takes it out again.", "Continue") != "Continue":
+        return
+    setup.connect(info)
+    qt.QMessageBox.information(panel.content, "Connect Codex", "CADWiz is added. " + after)
+
+
 def connect(panel) -> None:
     qt = panel.QtWidgets
     app = str(getattr(panel.prefs, "ai_app", "claude"))
@@ -126,23 +179,7 @@ def connect(panel) -> None:
                 raise ValueError("CW-SETUP-BUNDLE: A CADWiz file that Claude needs is missing. Install CADWiz again, then press Add to Claude.")
             connect_claude_app(panel, bundle)
         else:
-            values = setup.server_values(info)
-            # Retain beta.4's authenticated reconnect for an already-correct entry.
-            import tomllib
-            path = setup.config_path()
-            existing = tomllib.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
-            if existing.get("mcp_servers", {}).get("cadwiz") == values:
-                qt.QMessageBox.information(panel.content, "Codex connection configured", "Open Codex and ask: What’s open in FreeCAD? If it was already open, fully quit and reopen it to load the CADWiz connection. Your existing configuration was kept.")
-                return
-            text = ("Add CADWiz to Codex on this computer?\n\n"
-                    "Only CADWiz’s own connection settings will change. A backup and Undo connection are included. "
-                    "Other assistant settings and your models are kept.\n\n"
-                    "After approving, fully quit and reopen Codex, then ask what is open in FreeCAD.")
-            answer = qt.QMessageBox.question(panel.content, "Connect Codex", text, qt.QMessageBox.Yes | qt.QMessageBox.No)
-            if answer != qt.QMessageBox.Yes:
-                return
-            setup.connect(info)
-            qt.QMessageBox.information(panel.content, "Connection saved", "Fully quit and reopen Codex, then ask: What's open in FreeCAD? The light turns green after that assistant checks in.")
+            connect_codex_app(panel, info) if app == "chatgpt" else connect_codex_terminal(panel, info)
     except Exception as error:
         show_problem(panel, "CADWiz connection", error)
 
@@ -158,7 +195,7 @@ def undo(panel) -> None:
             panel.QtWidgets.QMessageBox.information(panel.content, "Old Claude connector restored", "The previous CADWiz entry was restored. Uninstall the new CADWiz extension in Claude before restarting Claude to avoid duplicate connections. Other connectors and models were kept.")
             return
         setup.disconnect()
-        panel.QtWidgets.QMessageBox.information(panel.content, "Connection undone", "CADWiz's previous OpenAI entry was restored. Other settings and models were kept. Fully quit and reopen the assistant.")
+        panel.QtWidgets.QMessageBox.information(panel.content, "Connection undone", "CADWiz's previous OpenAI entry was restored. Other settings and models were kept. Codex follows the next time it starts.")
     except Exception as error:
         show_problem(panel, "Undo connection", error)
 
