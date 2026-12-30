@@ -89,6 +89,12 @@ def ai_lights(bridge: Any, choice: str) -> list[dict[str, str]]:
     return lights or [claude]
 
 
+def wrapping_path(path: Any) -> str:
+    """A folder's name that can continue on the next line. Windows' own is one unbroken word
+    to Qt, and pushed the whole Settings page off the panel (FM-13)."""
+    return str(path).replace("\\", "\\\u200b")
+
+
 class AiChoice:
     """Top of the Creating page: which AI app he talks to -- Claude, ChatGPT, or
     whichever he has open -- and a light per app. Saved in his preferences."""
@@ -871,7 +877,7 @@ class SetupPage:
         current = self.panel.document()
         folder = str(getattr(current, "FileName", "") or "not saved yet")
         configured = prefs.project_folder or str(default_projects_root())
-        self.folder.setText(f"Current file: {folder}\nNew project root: {configured}")
+        self.folder.setText(wrapping_path(f"Current file: {folder}\nNew project root: {configured}"))
         self._folder = prefs.project_folder
         document = self.panel.document()
         from ..ai_master.parametric_checks import REFERENCE_TYPES
@@ -940,7 +946,7 @@ class SetupPage:
         chosen = self.panel.QtWidgets.QFileDialog.getExistingDirectory(self.page, "Project folder", self._folder or str(Path.home()))
         if chosen:
             self._folder = chosen
-            self.folder.setText(f"Project folder: {chosen}")
+            self.folder.setText(wrapping_path(f"Project folder: {chosen}"))
 
     def _show_cad_folders(self) -> None:
         from .session import listed_cad_folders

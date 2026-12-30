@@ -360,6 +360,7 @@ def run():
     assert (ground.lightness() < 110) == ('Dark' in THEME), f'{THEME} was not applied: {ground.name()}'
     probe.deleteLater()
 
+    panel.prefs.project_folder = r'C:\\Users\\Somebody\\Documents\\CADWiz Projects\\A folder with a long name'.replace('\\\\', '\\')
     lists_can_be_read(panel)
     looks_right(panel, dock)
     # The panel's own pages, as they stand
