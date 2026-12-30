@@ -811,7 +811,7 @@ class _Panel:
         setup_actions = _make_flow_layout(self.QtCore, QtWidgets)(actions_widget, 6)
         setup_actions.addWidget(self.connect_button)
         setup_actions.addWidget(self.undo_connection_button)
-        info.addWidget(actions_widget)
+        self.actions_widget = actions_widget            # below the details, so a short screen never hides the button
         row.addStretch(1)
         for key, press in (("pop_out", lambda: self.host.toggle_floating()), ("collapse", lambda: self.host.collapse())):
             button = _button(QtWidgets, key, header)
@@ -828,6 +828,7 @@ class _Panel:
         self.header_details_toggle.toggled.connect(self._show_details)
         status_row.addWidget(self.header_details_toggle, 0, QtCore.Qt.AlignTop)
         header_column.addWidget(self.header_details)
+        header_column.addWidget(self.actions_widget)
         return header
 
     def _build_page_bar(self) -> Any:
@@ -1181,7 +1182,8 @@ class _Panel:
     def open_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
         self.mark_toolbar.setVisible(index == 0 and not self.strip.isVisible())
-        self.header_details_toggle.setChecked(index != 0 and not getattr(self, "_was_connected", False))
+        self.header_details_toggle.setChecked(index == 3 and not getattr(self, "_was_connected", False))
+        self.actions_widget.setVisible(index != 0)
         self.working_button.setVisible(index == 0)
         # Creating scrolls with the panel; the other pages scroll themselves, so they ask for no height.
         for i in range(self.pages.count()):
@@ -1260,21 +1262,23 @@ class _Panel:
         self.fit_details()
 
     def fit_details(self) -> None:
-        """As tall as its words, and at most 45% of the panel."""
-        width = self.header_details.width() - 2
+        """As tall as its words, and at most 35% of the panel."""
+        width = self.header_details.viewport().width()
         layout = self.details_inner.layout()
         layout.activate()
         words = layout.heightForWidth(width) if layout.hasHeightForWidth() else layout.sizeHint().height()
-        height = min(words + 2, max(96, self.content.height() * 45 // 100))
+        if self.details_inner.minimumHeight() != words:
+            self.details_inner.setMinimumHeight(words)      # every line whole, scrolled if need be
+        height = min(words + 2, max(96, self.content.height() * 35 // 100))
         if self.header_details.height() != height or self.header_details.minimumHeight() != height:
             self.header_details.setFixedHeight(height)
 
     def _details_when_needed(self, connected: bool) -> None:
-        """Open while there is something to do, away once connected and on the Creating page, where the
-        picture needs the room. The user's own click stands until the state or the page changes."""
+        """Open on Connect your AI until connected; elsewhere the page has the room and only the
+        button stays. The user's own click stands until the state or the page changes."""
         if getattr(self, "_was_connected", None) is not connected:
             self._was_connected = connected
-            self.header_details_toggle.setChecked(not connected and self.pages.currentIndex() != 0)
+            self.header_details_toggle.setChecked(not connected and self.pages.currentIndex() == 3)
 
     def undo_connection(self) -> None:
         from .setup_panel import undo

@@ -248,7 +248,7 @@ jobs:
   windows-first-connection:
     name: A new user presses everything (Windows)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

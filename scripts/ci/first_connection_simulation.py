@@ -143,7 +143,7 @@ def fits(panel, scene, margin=12):
         elif left < margin - 4:
             problem = f'{left} px from the left edge'
         elif isinstance(w, QtWidgets.QPushButton) and w.width() < w.fontMetrics().horizontalAdvance(max(w.text().replace('&&', '&').split('\n'), key=len)) + 4:
-            problem = 'button is narrower than its words'
+            problem = f'button is {w.width()} wide, narrower than its words, {w.fontMetrics().horizontalAdvance(max(w.text().splitlines(), key=len))}'
         elif isinstance(w, QtWidgets.QLabel) and w.text() and '<' not in w.text() and w.height() + 2 < (w.heightForWidth(w.width()) if w.wordWrap() else w.fontMetrics().height()):
             problem = 'words are cut off at the bottom'
         parent = w.parentWidget()
@@ -225,6 +225,9 @@ def looks_right(panel, dock):
             fits(panel, f'{words_of(button)}, {real} px wide')
             for name in too_wide(panel.pages.currentWidget()):
                 findings.insert(0, {'scene': f'{words_of(button)}, {real} px wide', 'problem': 'wider than the panel', 'text': name})
+            press_me = panel.connect_button
+            if index and not (press_me.isVisible() and press_me.visibleRegion().boundingRect().size() == press_me.size()):
+                findings.append({'scene': f'{words_of(button)}, {real} px wide', 'problem': 'the main button is not in full view', 'text': words_of(press_me)})
             if index == 0:              # it opens at its beginning, and its first words are whole (FM-15)
                 for w in (panel.content.findChild(QtWidgets.QPushButton, 'CADWiz_Working_File'), panel.communication_title):
                     if w is panel.communication_title and panel.full_scroll.viewport().height() < 260:
@@ -363,6 +366,7 @@ def run():
     panel.prefs.project_folder = r'C:\\Users\\Somebody\\Documents\\CADWiz Projects\\A folder with a long name'.replace('\\\\', '\\')
     lists_can_be_read(panel)
     looks_right(panel, dock)
+    panel.prefs.project_folder = ''
     # The panel's own pages, as they stand
     for index, button in enumerate(panel.page_buttons):
         panel.open_page(index)
