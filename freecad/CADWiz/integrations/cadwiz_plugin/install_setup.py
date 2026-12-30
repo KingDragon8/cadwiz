@@ -16,7 +16,7 @@ import time
 import tomllib
 from pathlib import Path
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 
 
 def plain(error: object) -> tuple[str, str]:

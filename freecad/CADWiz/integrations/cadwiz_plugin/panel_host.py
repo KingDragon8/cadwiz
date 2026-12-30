@@ -66,7 +66,7 @@ class PanelHost:
         self.auto_collapsed = False
         self.width_before = int(self.settings.get("docked_width") or 0)
         self.window = dock.parent()
-        getattr(panel, "full_scroll", panel.full).setMinimumWidth(FULL_MIN_WIDTH)
+        self._keep_contents_visible(True)
         dock.setFeatures(dock.features() | self.QtWidgets.QDockWidget.DockWidgetFloatable | self.QtWidgets.QDockWidget.DockWidgetMovable
                          | self.QtWidgets.QDockWidget.DockWidgetClosable)
         dock.topLevelChanged.connect(self._top_level_changed)
@@ -100,6 +100,15 @@ class PanelHost:
     def move_tasks_left(self) -> bool:
         """Compatibility entry point: native dock placement belongs to FreeCAD."""
         return False
+
+    def _keep_contents_visible(self, full: bool) -> None:
+        """The whole panel, not only its scrolling part, refuses to be narrower than its words;
+        otherwise the edge of the window cut off the right side (FM-13)."""
+        width = FULL_MIN_WIDTH if full else 0
+        getattr(self.panel, "full_scroll", self.panel.full).setMinimumWidth(width)
+        content = getattr(self.panel, "content", None)
+        if content is not None and hasattr(content, "setMinimumWidth"):
+            content.setMinimumWidth(width or 120)
 
     # ---- remembered size and place -----------------------------------------------------------
     def restore(self) -> None:
@@ -286,7 +295,7 @@ class PanelHost:
             self.width_before = int(self.dock.width())
             self.settings["docked_width"] = self.width_before
         self.collapsed, self.auto_collapsed = True, auto
-        getattr(self.panel, "full_scroll", self.panel.full).setMinimumWidth(0)
+        self._keep_contents_visible(False)
         self.panel.show_collapsed(True)
         self.dock.setMaximumWidth(STRIP_WIDTH + 16)
         if self.dock.isFloating():
@@ -312,7 +321,7 @@ class PanelHost:
             self.dock.resize(int(geometry[2]), self.dock.height())
         else:
             self._resize_docked(self.width_before or 860)
-        getattr(self.panel, "full_scroll", self.panel.full).setMinimumWidth(FULL_MIN_WIDTH)
+        self._keep_contents_visible(True)
         self.panel.show_collapsed(False)
         self.dock.show()
         if not self.dock.isFloating():

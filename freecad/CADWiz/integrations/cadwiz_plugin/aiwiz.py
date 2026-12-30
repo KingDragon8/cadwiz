@@ -48,7 +48,7 @@ class AIWizPage:
         self.page = qt.QTabWidget(panel.full)
         self.page.setObjectName('CADWiz_AIWiz')
         # Tabs and boxes take the panel's look (style_sheet), whatever FreeCAD's theme is.
-        self.page.setStyleSheet('QPushButton {padding: 9px 12px; min-height: 24px; border-radius: 7px; '
+        self.page.setStyleSheet('QPushButton {padding: 6px 12px; min-height: 24px; border-radius: 7px; '
                                 'border: 1px solid #a8bfd8; background: #edf4fc; color: #174a78;} '
                                 'QPushButton:hover {background: #dceaf9;} '
                                 'QPushButton:focus {border: 2px solid #175fa8;}')
@@ -77,7 +77,7 @@ class AIWizPage:
             layout = qt.QVBoxLayout(group)
             self.label(layout, description)
             action = qt.QPushButton(button, group)
-            action.setMinimumHeight(40)
+            action.setMinimumHeight(34)
             action.setObjectName('CADWiz_AIWiz_Choose_' + key)
             action.clicked.connect(lambda _checked=False, route=key: self.choose(route))
             layout.addWidget(action)
@@ -90,12 +90,12 @@ class AIWizPage:
         self.details.addWidget(back)
         self.detail_title = self.label(self.details, '', heading=True)
         self.detail_text = self.label(self.details, '')
-        self.download = qt.QPushButton('Get the desktop app', detail)
-        self.download.clicked.connect(self.open_download)
-        self.details.addWidget(self.download)
         self.connect = qt.QPushButton('Connect', detail)
         self.connect.clicked.connect(self.connect_chosen)
         self.details.addWidget(self.connect)
+        self.download = qt.QPushButton('Get the desktop app', detail)
+        self.download.clicked.connect(self.open_download)
+        self.details.addWidget(self.download)
         self.other = qt.QComboBox(detail)
         self.other.addItems(['Gemini', 'Grok', 'DeepSeek', 'Qwen', 'Mistral', 'Another AI'])
         self.other.currentTextChanged.connect(self.explain_other)
@@ -120,7 +120,7 @@ class AIWizPage:
         label = self.panel.QtWidgets.QLabel(text)
         label.setWordWrap(True)
         if heading:
-            label.setStyleSheet('font-size: 21px; font-weight: 700; color: #174a78;')
+            label.setStyleSheet('font-size: 19px; font-weight: 700; color: #174a78;')
         layout.addWidget(label)
         return label
 
@@ -147,10 +147,13 @@ class AIWizPage:
                 self.check_cli()
             name, _url, supported = desktop_route(route)
             self.detail_title.setText('Let’s set up ' + name)
-            self.detail_text.setText('1. If needed, get ' + name + ' from the official page below.\n'
-                                     '2. Open it and sign in to your own account.\n'
-                                     '3. Press Connect below and approve the setup.\n'
-                                     '4. Ask your assistant: “What’s open in FreeCAD?”\n\n'
+            from . import claude_app
+            here = route == 'claude' and sys.platform in ('win32', 'darwin') and claude_app.installed()
+            self.download.setVisible(not here)
+            steps = [*([] if here else ['If you don’t have ' + name + ' yet, get it with the button below.']),
+                     'Open ' + name + ' and sign in to your own account.', 'Press Connect ' + name + ' and approve the setup.',
+                     'Ask it: “What’s open in FreeCAD?”']
+            self.detail_text.setText('\n'.join(f'{n}. {step}' for n, step in enumerate(steps, 1)) + '\n\n'
                                      'The connection status updates only after the assistant checks in. '
                                      'No AI account is assigned by CADWiz.' +
                                      (' ChatGPT and Codex are different apps; this route configures Codex.'
@@ -166,7 +169,7 @@ class AIWizPage:
                     '4. Start or restart Codex in the terminal, then ask: What is open in FreeCAD?\n\n'
                     'No desktop app is required. Authentication does not prove CAD readiness. '
                     'CADWiz does not run paid inference during discovery or setup.')
-            self.download.setText('Get ' + name)
+            self.download.setText('I don’t have it: get ' + name)
             self.connect.setText('Connect ' + name)
         else:
             self.detail_title.setText('Which AI do you use?')

@@ -325,6 +325,7 @@ class PrintingPage:
         inner = QtWidgets.QWidget(scroll)
         column = QtWidgets.QVBoxLayout(inner)
         column.setSpacing(10)
+        column.setContentsMargins(0, 0, 8, 0)       # in line with the top of the panel
 
         check, c_col = panel._section(inner, "Will it print?", "CADWiz_Will_It_Print")
         button = QtWidgets.QPushButton("Check now", check)
@@ -523,17 +524,20 @@ class SetupPage:
         self.page.setObjectName("CADWiz_Setup_Page")
         scroll = QtWidgets.QScrollArea(self.page)
         scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
         inner = QtWidgets.QWidget(scroll)
         column = QtWidgets.QVBoxLayout(inner)
         column.setSpacing(10)
+        column.setContentsMargins(0, 0, 8, 0)       # in line with the top of the panel
 
         link, l_col = panel._section(inner, "Connection")
         self.light = QtWidgets.QLabel(link)
         self.light.setObjectName("CADWiz_Setup_Light")
         self.tools = QtWidgets.QLabel(link)
         self.tools.setObjectName("CADWiz_Setup_Tool_Count")
+        self.light.setWordWrap(True)
+        self.tools.setWordWrap(True)
         steps = QtWidgets.QLabel(
             "The AI connection is off until you turn it on. CADWiz remembers your choice.\n"
             "When the light is red:\n"
@@ -568,13 +572,8 @@ class SetupPage:
             button.clicked.connect(handler)
             controls.addWidget(button)
         l_col.addLayout(controls)
-        # Other cards need more room than a docked panel has; the connection steps and
-        # permission advice are read in full, so this card keeps to the visible width.
         self.scroll, self.link = scroll, link
-        beside = QtWidgets.QHBoxLayout()          # keeps each paragraph's full height at this width
-        beside.addWidget(link)
-        beside.addStretch(1)
-        column.addLayout(beside)
+        column.addWidget(link)
 
         shop, s_col = panel._section(inner, "My workshop", "CADWiz_My_Workshop")
         form = QtWidgets.QFormLayout()
@@ -590,7 +589,8 @@ class SetupPage:
         form.addRow("Printers", printers_row)
         self.printer_name = QtWidgets.QLineEdit(shop)
         self.bed = [QtWidgets.QDoubleSpinBox(shop) for _ in range(3)]
-        bed_row = QtWidgets.QHBoxLayout()
+        from .slim_panel import _make_flow_layout
+        bed_row = _make_flow_layout(QtCore, QtWidgets)(None, 6)
         for spin in self.bed:
             spin.setRange(10, 2000)
             spin.setSuffix(" mm")
@@ -638,13 +638,12 @@ class SetupPage:
         m_col.addLayout(models_form)
         self.licences = self._combo(models, LICENCE_CHOICES, "CADWiz_Setup_Licences")
         models_form.addRow("Downloaded models", self.licences)
-        sites = QtWidgets.QHBoxLayout()
+        sites = _make_flow_layout(QtCore, QtWidgets)(None, 10)
         self.sites = {}
         for site in MODEL_SITES:
             box = QtWidgets.QCheckBox(site, models)
             sites.addWidget(box)
             self.sites[site] = box
-        sites.addStretch(1)
         models_form.addRow("Sites to search for models", sites)
         column.addWidget(models)
 
@@ -699,6 +698,7 @@ class SetupPage:
         save.setProperty("role", "primary")
         save.clicked.connect(self.save)
         self.saved = QtWidgets.QLabel(inner)
+        self.saved.setWordWrap(True)
         save_row.addWidget(save)
         save_row.addWidget(self.saved, 1)
         column.addLayout(save_row)
@@ -779,7 +779,6 @@ class SetupPage:
         get_help.clicked.connect(self.get_help)
         self.last_report_id = ""
         x_col.addWidget(self.report_note)
-        from .slim_panel import _make_flow_layout
         buttons = _make_flow_layout(self.panel.QtCore, QtWidgets)(None, 6)
         buttons.addWidget(report)
         buttons.addWidget(get_help)
@@ -797,7 +796,7 @@ class SetupPage:
         ai_help.setObjectName("CADWiz_Copy_AI_Help")
         ai_help.clicked.connect(self.copy_ai_help)
         x_col.addWidget(ai_help)
-        recovery = QtWidgets.QHBoxLayout()
+        recovery = _make_flow_layout(self.panel.QtCore, QtWidgets)(None, 6)
         health = QtWidgets.QPushButton("Check part editability / prepare handoff", help_box)
         health.setObjectName("CADWiz_Check_Model_Health")
         health.clicked.connect(self.check_model_health)
@@ -824,6 +823,7 @@ class SetupPage:
 
         self.build = QtWidgets.QLabel(_build_line(), inner)
         self.build.setObjectName("CADWiz_Build")
+        self.build.setWordWrap(True)
         self.build.setStyleSheet("color: #5F6368;")
         column.addWidget(self.build)
         column.addStretch(1)
@@ -841,7 +841,6 @@ class SetupPage:
 
     def refresh(self) -> None:
         prefs: FounderPreferences = self.panel.prefs
-        self.link.setFixedWidth(max(320, self.scroll.viewport().width() - 22))
         from .session import TOOL_NAMES
 
         lights = ai_lights(self.panel.bridge(), prefs.ai_app)

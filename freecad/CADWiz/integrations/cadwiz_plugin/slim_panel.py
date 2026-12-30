@@ -58,7 +58,9 @@ FOUNDER_BLUE = "#1565C0"
 CLAUDE_ORANGE = "#E8710A"
 BROKEN_RED = "#D93025"
 INK = "#162331"
-TEXT_PX = 18                        # docs/UI-LAYOUT-STANDARD.md: normal content at least 18 px
+TEXT_PX = 16                        # ordinary words
+SCREEN_PX = 18                      # the Creating page: read at a glance while modelling
+EDGE = 16                           # the same clear margin left and right of everything
 
 CONNECTED = "Assistant connector detected"
 # ORDER-2026-10-20-01: "It's not connected open in the Claude app. I don't know what
@@ -176,13 +178,13 @@ LOWER_MAX_SHARE = 0.4
 THUMB_SIZE = (80, 60)
 # More room for the picture (ORDER-2026-10-19-05): a smaller header, and the two
 # sections under the picture folded to one line each until he opens them.
-HEADER_WIZ_PX = 44
+HEADER_WIZ_PX = 48
 # Windows gives every button a least width of about 100 px on his screen, so
 # "Top" took the room of "Highlight" and the marking buttons wrapped into four
 # rows (FreeCAD's own theme sets that least width; CADWiz's style lifts it for
 # these buttons). View and marking buttons are sized to their own words instead.
 SNUG_PAD = 9
-WORDMARK_PX = 26
+WORDMARK_PX = 28
 FOLDS = {"problems": "Problems and fixes", "versions": "Model History"}
 
 EXAMPLE_SENTENCES = (
@@ -432,6 +434,21 @@ DROWSY_AFTER_S = 180.0
 SLEEP_AFTER_S = 300.0
 
 
+def _rounded(picture: Any, QtCore: Any, QtGui: Any) -> Any:
+    """The approved picture as it is, on a card with round corners."""
+    card = QtGui.QPixmap(picture.size())
+    card.fill(QtCore.Qt.transparent)
+    painter = QtGui.QPainter(card)
+    painter.setRenderHint(QtGui.QPainter.Antialiasing)
+    outline = QtGui.QPainterPath()
+    radius = picture.width() / 5
+    outline.addRoundedRect(QtCore.QRectF(card.rect()), radius, radius)
+    painter.setClipPath(outline)
+    painter.drawPixmap(0, 0, picture)
+    painter.end()
+    return card
+
+
 class WizPlayer:
     """Plays the approved eye animation (resources/wiz-eyes-strip.png: every frame
     of approved-originals/cadwiz-eye-wake-blink-sleep-original.gif, cropped to its
@@ -451,7 +468,7 @@ class WizPlayer:
             strip = QtGui.QPixmap(str(RESOURCES / "wiz-eyes-strip.png"))
             side = int(manifest["frame_size"])
             if not strip.isNull():
-                self.frames = [strip.copy(i * side, 0, side, side).scaled(size, size, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
+                self.frames = [_rounded(strip.copy(i * side, 0, side, side).scaled(size, size, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation), QtCore, QtGui)
                                for i in range(int(manifest["frames"]))]
                 self.durations = [int(d) for d in manifest["durations_ms"]]
                 self.segments = {k: list(v) for k, v in manifest["segments"].items()}
@@ -576,7 +593,7 @@ class _Panel:
         self.full_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
         self.full_scroll.setWidget(self.full)
         column = QtWidgets.QVBoxLayout(self.full)
-        column.setContentsMargins(14, 10, 14, 10)
+        column.setContentsMargins(EDGE, 12, EDGE, 12)
         column.setSpacing(8)
         self.header_widget = self._build_header()
         self.page_bar = self._build_page_bar()
@@ -589,6 +606,7 @@ class _Panel:
         from .document_actions import choose_working_file
         working_button.clicked.connect(lambda _checked=False: choose_working_file(self))
         column.addWidget(working_button)
+        self.working_button = working_button
         from .panel_pages import PrintingPage, SetupPage
 
         self.pages = QtWidgets.QStackedWidget(self.full)
@@ -610,6 +628,7 @@ class _Panel:
         self.strip = self._build_strip()
         outer.addWidget(self.strip)
         self.strip.hide()
+        fit_width(content, QtCore, QtWidgets)
         dock.setWidget(content)
 
         screen = self.screen()
@@ -714,7 +733,7 @@ class _Panel:
         header = QtWidgets.QFrame(self.full)
         header.setObjectName("CADWiz_Header")
         header_column = QtWidgets.QVBoxLayout(header)
-        header_column.setContentsMargins(0, 0, 0, 0)
+        header_column.setContentsMargins(EDGE, 12, EDGE, 8)
         header_column.setSpacing(6)
         row = QtWidgets.QHBoxLayout()
         row.setSpacing(10)
@@ -725,19 +744,17 @@ class _Panel:
         self.wiz.setFixedSize(HEADER_WIZ_PX, HEADER_WIZ_PX)
         self.wiz.setAccessibleName("the Wiz")
         self.wiz_player = WizPlayer(self.wiz, HEADER_WIZ_PX)
-        row.addWidget(self.wiz, 0, QtCore.Qt.AlignTop)
+        row.addWidget(self.wiz, 0, QtCore.Qt.AlignVCenter)
         wordmark = QtWidgets.QLabel("CADWiz", header)
         wordmark.setObjectName("CADWiz_Wordmark")
-        font = self.QtGui.QFont("Arial")
-        font.setBold(True)
-        font.setPixelSize(WORDMARK_PX)
-        wordmark.setFont(font)
-        wordmark.setStyleSheet(f"color: {WORDMARK_BLUE};")
-        row.addWidget(wordmark, 0, QtCore.Qt.AlignTop)
+        # In the style, not a font: the panel's own QLabel size overrules a font (FM-12).
+        wordmark.setStyleSheet(f"color: {WORDMARK_BLUE}; font-size: {WORDMARK_PX}px; font-weight: 700;")
+        row.addWidget(wordmark, 0, QtCore.Qt.AlignVCenter)
         self.header_details = QtWidgets.QWidget(header)
         info = QtWidgets.QVBoxLayout(self.header_details)
-        info.setContentsMargins(0, 0, 0, 0)
-        info.setSpacing(2)
+        self.header_details.setObjectName("CADWiz_Header_Details")
+        info.setContentsMargins(12, 10, 12, 10)
+        info.setSpacing(8)
         self.light = QtWidgets.QLabel(header)
         self.light.setObjectName("CADWiz_Connection_Light")
         self.light.setToolTip("A connected light confirms a recent authenticated CADWiz heartbeat. It does not verify your AI account, subscription, or a successful model edit. Ask your assistant for connection or account status.")
@@ -758,7 +775,11 @@ class _Panel:
 
         # One row: the light(s) and the Claude/ChatGPT choice, so the header never grows (ORDER-2026-10-19-02).
         self.ai_choice = AiChoice(self, header)
-        header_column.addWidget(self.light)
+        status_row = QtWidgets.QHBoxLayout()
+        status_row.setSpacing(8)
+        self.light.setWordWrap(True)
+        status_row.addWidget(self.light, 1)
+        header_column.addLayout(status_row)
         header_column.addWidget(self.ai_notice)
         self.ai_choice.row.removeWidget(self.ai_choice.second)
         info.addWidget(self.ai_choice.second)
@@ -786,11 +807,20 @@ class _Panel:
         setup_actions.addWidget(self.undo_connection_button)
         info.addWidget(actions_widget)
         row.addStretch(1)
-        self.header_details_toggle = QtWidgets.QPushButton('Connection details', header)
+        for key, press in (("pop_out", lambda: self.host.toggle_floating()), ("collapse", lambda: self.host.collapse())):
+            button = _button(QtWidgets, key, header)
+            button.setProperty("role", "quiet")
+            button.clicked.connect(lambda _c=False, do=press: do())
+            row.addWidget(button, 0, QtCore.Qt.AlignVCenter)
+            setattr(self, {"pop_out": "pop_button", "collapse": "collapse_button"}[key], button)
+        self.header_details_toggle = QtWidgets.QPushButton('Details', header)
+        self.header_details_toggle.setObjectName('CADWiz_Connection_Details')
+        self.header_details_toggle.setProperty("role", "quiet")
+        self.header_details_toggle.setToolTip('Show or hide the connection details')
         self.header_details_toggle.setCheckable(True)
         self.header_details_toggle.setChecked(True)
         self.header_details_toggle.toggled.connect(self.header_details.setVisible)
-        row.addWidget(self.header_details_toggle)
+        status_row.addWidget(self.header_details_toggle, 0, QtCore.Qt.AlignTop)
         header_column.addWidget(self.header_details)
         return header
 
@@ -799,9 +829,8 @@ class _Panel:
         QtWidgets = self.QtWidgets
         bar = QtWidgets.QFrame(self.full)
         bar.setObjectName("CADWiz_Page_Bar")
-        row = _make_flow_layout(self.QtCore, QtWidgets)(bar, 6)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
+        row = _make_flow_layout(self.QtCore, QtWidgets)(bar, 2)
+        row.setContentsMargins(EDGE - 6, 0, EDGE - 6, 0)       # the words, not their padding, line up with the margin
         self.page_buttons = []
         # The names shown; the object names stay as they were ("Setup", "AIWiz").
         shown = {"Setup": "Settings", "AIWiz": "Connect your AI"}
@@ -814,12 +843,6 @@ class _Panel:
             row.addWidget(button)
             self.page_buttons.append(button)
         self.page_buttons[0].setChecked(True)
-        self.pop_button = _button(QtWidgets, "pop_out", bar)
-        self.pop_button.clicked.connect(lambda: self.host.toggle_floating())
-        row.addWidget(self.pop_button)
-        self.collapse_button = _button(QtWidgets, "collapse", bar)
-        self.collapse_button.clicked.connect(lambda: self.host.collapse())
-        row.addWidget(self.collapse_button)
         return bar
 
     # ---- the Visual Communications Screen ---------------------------------------------------
@@ -899,7 +922,7 @@ class _Panel:
         self.communication_title.setObjectName('CADWiz_Communication_Title')
         self.communication_title.setAlignment(QtCore.Qt.AlignCenter)
         title_font = self.QtGui.QFont('Arial')
-        title_font.setPixelSize(TEXT_PX + 4)
+        title_font.setPixelSize(SCREEN_PX + 2)
         title_font.setBold(True)
         self.communication_title.setFont(title_font)
         self.communication_title.setWordWrap(True)
@@ -979,7 +1002,7 @@ class _Panel:
     def snug_buttons(self) -> None:
         """Each view and marking button exactly as wide as its words."""
         font = self.QtGui.QFont("Arial")
-        font.setPixelSize(max(TEXT_PX, int(self.prefs.text_px)))
+        font.setPixelSize(max(TEXT_PX, int(self.prefs.text_px)) + SCREEN_PX - TEXT_PX)
         metrics = self.QtGui.QFontMetrics(font)
         buttons = list(self.view_buttons.values()) + [self.cut_button, self.assembly_button, self.animate_button, self.learn_button, self.show_model_button,
                                                       self.show_concepts_button, self.show_drawing_button] + list(self.tool_buttons.values())
@@ -1051,7 +1074,7 @@ class _Panel:
         bar = QtWidgets.QFrame(parent)
         bar.setObjectName("CADWiz_Mark_Toolbar")
         row = QtWidgets.QVBoxLayout(bar)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(EDGE, 8, EDGE, 12)
         row.setSpacing(8)
         holder = QtWidgets.QWidget(bar)
         flow = _make_flow_layout(QtCore, QtWidgets)(holder, 6)
@@ -1152,9 +1175,14 @@ class _Panel:
     def open_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
         self.mark_toolbar.setVisible(index == 0 and not self.strip.isVisible())
-        self.header_details_toggle.setChecked(index != 0)
+        self.header_details_toggle.setChecked(index != 0 and not getattr(self, "_was_connected", False))
+        self.working_button.setVisible(index == 0)
+        # The page shown decides the height; a taller page behind it only added a second scroll bar.
+        for i in range(self.pages.count()):
+            self.pages.widget(i).setSizePolicy(*[self.QtWidgets.QSizePolicy.Preferred if i == index else self.QtWidgets.QSizePolicy.Ignored] * 2)
+        self.pages.updateGeometry()
         if index == 0:
-            self.QtCore.QTimer.singleShot(0, lambda: self.full_scroll.ensureWidgetVisible(self.canvas, 0, 12))
+            self.QtCore.QTimer.singleShot(0, lambda: self.full_scroll.verticalScrollBar().setValue(0))
         for i, button in enumerate(self.page_buttons):
             button.setChecked(i == index)
         if index == 1:
@@ -1220,6 +1248,13 @@ class _Panel:
             from .setup_panel import connect
             connect(self)
         self.refresh()
+
+    def _details_when_needed(self, connected: bool) -> None:
+        """Open while there is something to do, away once connected and on the Creating page, where the
+        picture needs the room. The user's own click stands until the state or the page changes."""
+        if getattr(self, "_was_connected", None) is not connected:
+            self._was_connected = connected
+            self.header_details_toggle.setChecked(not connected and self.pages.currentIndex() != 0)
 
     def undo_connection(self) -> None:
         from .setup_panel import undo
@@ -1854,6 +1889,7 @@ class _Panel:
         if self.pages.currentIndex() == 3:
             self.free_ai.refresh()
         light = self.light_now()
+        self._details_when_needed(light["light"] == GREEN)
         self.light.setText(f"● {light['line']}")
         self.light.setStyleSheet(f"color: {light['light']}; font-weight: 700;")
         self.todo.setText(light["todo"])
@@ -1931,7 +1967,7 @@ class _Panel:
 
 # ---- small widgets ------------------------------------------------------------------------------
 def style_sheet(text_px: int = TEXT_PX) -> str:
-    """The panel's look; text size from Setup (18 px at the least, UI-LAYOUT-STANDARD)."""
+    """The panel's look; text size from Settings (16 px at the least, the Creating page 2 px more)."""
     px = max(TEXT_PX, int(text_px))
     # Every kind of widget names its own text colour (and inputs their own background):
     # the panel is light whatever FreeCAD's theme is. Under "FreeCAD Dark" the theme's
@@ -1944,12 +1980,12 @@ QWidget#CADWiz_Slim_Panel QCheckBox, QWidget#CADWiz_Slim_Panel QRadioButton {{ f
 QWidget#CADWiz_Slim_Panel QSpinBox, QWidget#CADWiz_Slim_Panel QDoubleSpinBox {{ font-size: {px}px; padding: 2px 4px;
     color: {INK}; background: white; }}
 QWidget#CADWiz_Slim_Panel QScrollArea, QWidget#CADWiz_Slim_Panel QScrollArea > QWidget > QWidget {{ background: #F4F5FD; }}
-QWidget#CADWiz_Slim_Panel QScrollBar:vertical {{ width: 22px; background: #DCE7F7;
-    border: 1px solid #9CB4D9; border-radius: 10px; margin: 0px; }}
-QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical {{ background: {FOUNDER_BLUE};
-    border: 1px solid #0D47A1; border-radius: 8px; min-height: 48px; margin: 2px; }}
+QWidget#CADWiz_Slim_Panel QScrollBar:vertical {{ width: 14px; background: #E8ECF7;
+    border: none; border-radius: 7px; margin: 0px; }}
+QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical {{ background: #7F9CC9;
+    border: none; border-radius: 5px; min-height: 48px; margin: 2px; }}
 QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical:hover,
-QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical:pressed {{ background: #0D47A1; }}
+QWidget#CADWiz_Slim_Panel QScrollBar::handle:vertical:pressed {{ background: {FOUNDER_BLUE}; }}
 QWidget#CADWiz_Slim_Panel QScrollBar::add-line:vertical,
 QWidget#CADWiz_Slim_Panel QScrollBar::sub-line:vertical {{ height: 0px; border: none; }}
 QWidget#CADWiz_Slim_Panel QScrollBar::add-page:vertical,
@@ -1958,14 +1994,28 @@ QWidget#CADWiz_Slim_Panel QAbstractItemView {{ color: {INK}; background: white; 
     selection-color: white; }}
 QWidget#CADWiz_Slim_Panel QTextEdit, QWidget#CADWiz_Slim_Panel QPlainTextEdit {{ color: {INK}; background: white; }}
 QWidget#CADWiz_Slim_Panel QToolButton {{ color: {INK}; }}
+QWidget#CADWiz_Slim_Panel QHeaderView::section {{ background: #E4E8F5; color: {INK}; border: none; padding: 4px 6px; }}
 QWidget#CADWiz_Slim_Panel QPushButton {{ font-size: {px}px; padding: 6px 12px; border: 1px solid #C7CBE8; border-radius: 6px;
     background: white; color: {INK}; min-height: 28px; }}
 QWidget#CADWiz_Slim_Panel QPushButton:hover {{ border-color: {FOUNDER_BLUE}; }}
 QWidget#CADWiz_Slim_Panel QPushButton:checked {{ background: {FOUNDER_BLUE}; color: white; border-color: {FOUNDER_BLUE}; }}
 QWidget#CADWiz_Slim_Panel QPushButton:disabled {{ color: #9AA0A6; }}
-QWidget#CADWiz_Slim_Panel QPushButton[role='primary'] {{ background: {FOUNDER_BLUE}; color: white; font-weight: 700; padding: 10px 18px; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='primary'] {{ background: {FOUNDER_BLUE}; color: white; font-weight: 700; padding: 7px 16px; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='primary']:disabled {{ background: #C9D3E6; color: #4A5568; }}
 QWidget#CADWiz_Slim_Panel QPushButton[role='view'], QWidget#CADWiz_Slim_Panel QPushButton[role='tool'] {{ padding: 6px {SNUG_PAD}px; min-width: 0px; }}
-QWidget#CADWiz_Slim_Panel QPushButton[role='page'] {{ font-weight: 700; padding: 6px 16px; border-radius: 16px; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='page'] {{ font-size: {px - 2}px; font-weight: 600; color: {GREY}; background: transparent;
+    border: none; border-bottom: 3px solid transparent; border-radius: 0px; padding: 5px 6px; min-width: 0px; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='page']:hover {{ color: {FOUNDER_BLUE}; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='page']:checked {{ color: {FOUNDER_BLUE}; background: transparent; border-bottom: 3px solid {FOUNDER_BLUE}; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='page']:focus {{ background: #EDF3FF; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='quiet'] {{ font-size: {px - 2}px; color: {GREY}; padding: 3px 8px; min-height: 22px; min-width: 0px; }}
+QWidget#CADWiz_Slim_Panel QPushButton[role='quiet']:checked {{ background: #EDF3FF; color: {FOUNDER_BLUE}; border-color: #C7CBE8; }}
+QFrame#CADWiz_Header {{ background: white; }}
+QFrame#CADWiz_Page_Bar {{ background: white; border: none; border-bottom: 1px solid #C7CBE8; }}
+QFrame#CADWiz_Header QLabel {{ background: transparent; }}
+QWidget#CADWiz_Header_Details {{ background: #F4F5FD; border: 1px solid #DDE2F2; border-radius: 8px; }}
+QLabel#CADWiz_AI_Notice {{ font-size: {px - 2}px; }}
+QWidget#CADWiz_Screen_Page QLabel, QWidget#CADWiz_Screen_Page QPushButton, QFrame#CADWiz_Mark_Toolbar QPushButton {{ font-size: {px + SCREEN_PX - TEXT_PX}px; }}
 QWidget#CADWiz_Slim_Panel QPushButton[role='link'] {{ border: none; background: transparent; color: {FOUNDER_BLUE};
     text-decoration: underline; padding: 4px 2px; }}
 QWidget#CADWiz_Slim_Panel QLabel[role='title'] {{ font-size: {px + 8}px; font-weight: 700; }}
@@ -1975,6 +2025,10 @@ QWidget#CADWiz_Slim_Panel QLabel[role='heading'] {{ font-weight: 700; border: no
 QFrame[role='section'] QLabel, QFrame[role='problem'] QLabel {{ border: none; background: transparent; }}
 QWidget#CADWiz_Slim_Panel QLineEdit, QWidget#CADWiz_Slim_Panel QComboBox {{ font-size: {px}px; padding: 4px 6px;
     color: {INK}; background: white; border: 1px solid #C7CBE8; border-radius: 4px; }}
+QWidget#CADWiz_Slim_Panel QComboBox QAbstractItemView {{ font-size: {px}px; background: white; color: {INK}; border: 1px solid #C7CBE8; outline: none; }}
+QWidget#CADWiz_Slim_Panel QComboBox QAbstractItemView::item {{ background: white; color: {INK}; min-height: 28px; padding: 2px 8px; }}
+QWidget#CADWiz_Slim_Panel QComboBox QAbstractItemView::item:selected, QWidget#CADWiz_Slim_Panel QComboBox QAbstractItemView::item:hover {{
+    background: {FOUNDER_BLUE}; color: white; }}
 QFrame#CADWiz_Strip {{ background: #F4F5FD; }}
 QWidget#CADWiz_Slim_Panel QGroupBox {{ font-size: {px}px; background: white; color: {INK}; border: 1px solid #C7CBE8; border-radius: 8px;
     margin-top: {px + 18}px; padding: 8px; font-weight: 700; }}
@@ -1982,7 +2036,7 @@ QWidget#CADWiz_Slim_Panel QGroupBox::title {{ subcontrol-origin: margin; subcont
 QWidget#CADWiz_Slim_Panel QGroupBox QLabel {{ background: transparent; font-weight: 400; }}
 QWidget#CADWiz_Slim_Panel QGroupBox QPushButton {{ font-weight: 400; }}
 QWidget#CADWiz_Slim_Panel QTabWidget::pane {{ border: 1px solid #C7CBE8; background: #F4F5FD; }}
-QWidget#CADWiz_Slim_Panel QTabBar::tab {{ font-size: {px - 2}px; background: #E4E8F5; color: {INK}; padding: 10px 12px; border: 1px solid #C7CBE8; }}
+QWidget#CADWiz_Slim_Panel QTabBar::tab {{ font-size: {px - 1}px; background: #E4E8F5; color: {INK}; padding: 7px 12px; border: 1px solid #C7CBE8; }}
 QWidget#CADWiz_Slim_Panel QTabBar::tab:selected {{ background: white; color: {FOUNDER_BLUE}; font-weight: 700; }}
 QWidget#CADWiz_Slim_Panel QDialog {{ background: #F4F5FD; color: {INK}; }}
 QWidget#CADWiz_Slim_Panel QDialog QLabel, QWidget#CADWiz_Slim_Panel QDialog QCheckBox {{ background: transparent; }}
@@ -2048,6 +2102,29 @@ def _heading_of(box: Any, QtWidgets: Any) -> Any:
     return None
 
 
+def fit_width(root: Any, QtCore: Any, QtWidgets: Any) -> None:
+    """Nothing on a page asks for more room than the panel has: labels wrap, a form puts a
+    long field under its name, and choices shrink instead of pushing the page off the edge."""
+    for form in root.findChildren(QtWidgets.QFormLayout):
+        form.setRowWrapPolicy(QtWidgets.QFormLayout.WrapLongRows)
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        form.setLabelAlignment(QtCore.Qt.AlignLeft)
+    for combo in root.findChildren(QtWidgets.QComboBox):
+        # A list of our own: the system's one takes the background of FreeCAD's theme and only
+        # our text colour, dark words on a dark ground (FM-14).
+        combo.setView(QtWidgets.QListView(combo))
+        combo.setMinimumContentsLength(8)
+        combo.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        combo.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+    for spin in root.findChildren(QtWidgets.QAbstractSpinBox):
+        spin.setMinimumWidth(64)
+    for label in root.findChildren(QtWidgets.QLabel):
+        if len(label.text()) > 24:
+            label.setWordWrap(True)
+    for area in root.findChildren(QtWidgets.QScrollArea):
+        area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+
+
 def snug_width(text_width: int) -> int:
     """A view or marking button's width: its words, its padding, its border."""
     return int(text_width) + 2 * SNUG_PAD + 4
@@ -2080,7 +2157,7 @@ def _make_canvas(QtCore: Any, QtGui: Any, QtWidgets: Any) -> Any:
             self.empty_hint.setStyleSheet('QTextBrowser { background: white; color: #5A6270; border: none; }')
             self.empty_hint.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
             hint_font = QtGui.QFont('Arial')
-            hint_font.setPixelSize(TEXT_PX)
+            hint_font.setPixelSize(SCREEN_PX)
             self.empty_hint.setFont(hint_font)
             self.empty_hint.hide()
             self.empty_hint_key = True
@@ -2197,7 +2274,7 @@ def _make_canvas(QtCore: Any, QtGui: Any, QtWidgets: Any) -> Any:
             painter.fillRect(self.rect(), QtGui.QColor("white"))
             panel = self.panel
             font = QtGui.QFont("Arial")
-            font.setPixelSize(TEXT_PX)
+            font.setPixelSize(SCREEN_PX)
             painter.setFont(font)
             compare = panel.compare
             if compare is not None or panel.picture is not None:
@@ -2421,11 +2498,14 @@ def _make_flow_layout(QtCore: Any, QtWidgets: Any) -> Any:
             return True
 
         def heightForWidth(self, width: int) -> int:  # noqa: N802
-            return self._layout(QtCore.QRect(0, 0, width, 0), apply=False)
+            edge = self.contentsMargins()
+            inside = QtCore.QRect(0, 0, width - edge.left() - edge.right(), 0)
+            return self._layout(inside, apply=False) + edge.top() + edge.bottom()
 
         def setGeometry(self, rect: Any) -> None:  # noqa: N802
             super().setGeometry(rect)
-            self._layout(rect, apply=True)
+            edge = self.contentsMargins()
+            self._layout(rect.adjusted(edge.left(), edge.top(), -edge.right(), -edge.bottom()), apply=True)
 
         def sizeHint(self) -> Any:  # noqa: N802
             return self.minimumSize()

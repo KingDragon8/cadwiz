@@ -19,7 +19,7 @@ from CADWiz.ai_freecad_core.cadwiz_screen.problems import Problem, from_print_no
 
 def test_defaults_are_his_known_choices_and_become_rules_for_claude() -> None:
     prefs = FounderPreferences()
-    assert (prefs.inches_first, prefs.text_px, prefs.explanations, prefs.questions, prefs.big_changes) == (True, 18, "short", "few", "ask")
+    assert (prefs.inches_first, prefs.text_px, prefs.explanations, prefs.questions, prefs.big_changes) == (True, 16, "short", "few", "ask")
     rules = " ".join(prefs.rules_for_claude())
     for words in ("short and plain", "at most three", "wait for their yes", "inches first", "My printer", "Printables"):
         assert words in rules, words
@@ -34,7 +34,7 @@ def test_each_choice_changes_what_claude_is_told() -> None:
 
 def test_bad_values_are_refused_and_a_hand_edited_file_falls_back_per_field() -> None:
     with pytest.raises(ValueError):
-        FounderPreferences(text_px=12)                       # under the 18 px standard
+        FounderPreferences(text_px=12)                       # under the least size
     with pytest.raises(ValueError):
         FounderPreferences(explanations="lecture")
     with pytest.raises(ValueError):
@@ -42,8 +42,11 @@ def test_bad_values_are_refused_and_a_hand_edited_file_falls_back_per_field() ->
     prefs = FounderPreferences.from_dict({"text_px": 99, "explanations": "teach", "unknown": 1,
                                           "printers": [{"name": "Neptune 4 Pro", "bed_x_mm": 225, "bed_y_mm": 225, "bed_z_mm": 265}],
                                           "default_printer": "Neptune 4 Pro"})
-    assert prefs.text_px == 18 and prefs.explanations == "teach" and prefs.printer.name == "Neptune 4 Pro"
+    assert prefs.text_px == 16 and prefs.explanations == "teach" and prefs.printer.name == "Neptune 4 Pro"
     assert FounderPreferences.from_dict(None) == FounderPreferences()
+    assert FounderPreferences.from_dict({"text_px": 18}).text_px == 16                  # the old least size
+    assert FounderPreferences.from_dict(FounderPreferences(text_px=18).to_dict()).text_px == 18    # chosen since
+    assert FounderPreferences.from_dict({"text_px": 22}).text_px == 22
     again = FounderPreferences.from_dict(prefs.to_dict())
     assert again == prefs
 

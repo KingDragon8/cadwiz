@@ -97,7 +97,7 @@ class FreeAIPage:
         inner = qt.QWidget(self.page)
         inner.setObjectName("CADWiz_Free_AI_Inner")
         column = qt.QVBoxLayout(inner)
-        column.setContentsMargins(18, 20, 18, 18)
+        column.setContentsMargins(12, 12, 12, 12)
         column.setSpacing(12)
         self.page.setWidget(inner)
         self.page.setStyleSheet("""
@@ -105,7 +105,7 @@ class FreeAIPage:
             QWidget#CADWiz_Free_AI_Inner QLabel { background: transparent; color: #20354d; }
             QWidget#CADWiz_Free_AI_Inner QPushButton {
                 background: #ffffff; color: #174a78; border: 1px solid #b7c9dc;
-                border-radius: 8px; padding: 11px 14px; font-weight: 600; min-height: 24px;
+                border-radius: 8px; padding: 6px 12px; font-weight: 600; min-height: 24px;
             }
             QWidget#CADWiz_Free_AI_Inner QPushButton:hover { background: #e9f1fa; border-color: #4077ac; }
             QWidget#CADWiz_Free_AI_Inner QPushButton:pressed { background: #d9e8f7; }
@@ -130,7 +130,7 @@ class FreeAIPage:
         cap.setStyleSheet("color: #426a91; font-size: 12px; font-weight: 700;")
         title = label("AI Wiz Management")
         title.setProperty("role", "heading")
-        title.setStyleSheet("color: #174a78; font-size: 27px; font-weight: 700;")
+        title.setStyleSheet("color: #174a78; font-size: 21px; font-weight: 700;")
         label("Desktop connections and provider accounts")
         label("Manage your accounts and preferred order. API enrollment checks access only; direct CAD requests and automatic switching are not enabled in this release.")
         self.overview = label("")

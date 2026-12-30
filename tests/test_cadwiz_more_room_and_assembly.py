@@ -46,4 +46,4 @@ def test_the_header_is_smaller_and_assembly_sits_beside_cut_away() -> None:
     assert slim_panel.HEADER_WIZ_PX < 64 and slim_panel.WORDMARK_PX < 34
     source = (ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/slim_panel.py").read_text(encoding="utf-8")
     assert source.index('"Cut-away"') < source.index('"Assembly"') < source.index('"Model"')
-    assert '_button(QtWidgets, "collapse", bar)' in source              # on the Creating/Printing/Setup row now
+    assert '("collapse", lambda: self.host.collapse())' in source       # beside the name, away from the pages

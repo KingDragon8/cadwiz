@@ -128,6 +128,100 @@ def read(window, scene):
                              'text': words_of(w)[:90]})
 
 
+def fits(panel, scene, margin=12):
+    """Nothing runs off the right, nothing touches the left edge, no button is narrower than its words."""
+    content = panel.content
+    for w in content.findChildren(QtWidgets.QWidget):
+        words = isinstance(w, (QtWidgets.QLabel, QtWidgets.QAbstractButton, QtWidgets.QComboBox, QtWidgets.QAbstractSpinBox, QtWidgets.QLineEdit))
+        if not words or w.window() is not content.window() or not w.isVisible() or not w.width() or w.objectName().startswith('qt_') or isinstance(w.parent(), (QtWidgets.QAbstractSpinBox, QtWidgets.QTabBar, QtWidgets.QComboBox)):
+            continue
+        text = (w.text() if hasattr(w, 'text') else w.currentText() if hasattr(w, 'currentText') else '').replace('\n', ' ')[:80]
+        left = w.mapTo(content, QtCore.QPoint(0, 0)).x()
+        problem = ''
+        if left + w.width() > content.width() - margin + 1:
+            problem = f'runs off the right by {left + w.width() - content.width() + margin}'
+        elif left < margin - 4:
+            problem = f'{left} px from the left edge'
+        elif isinstance(w, QtWidgets.QPushButton) and w.width() < w.fontMetrics().horizontalAdvance(max(w.text().replace('&&', '&').split('\n'), key=len)) + 4:
+            problem = 'button is narrower than its words'
+        elif isinstance(w, QtWidgets.QLabel) and w.text() and '<' not in w.text() and w.height() + 2 < (w.heightForWidth(w.width()) if w.wordWrap() else w.fontMetrics().height()):
+            problem = 'words are cut off at the bottom'
+        parent = w.parentWidget()
+        while not problem and parent is not None and parent is not content:
+            x = w.mapTo(parent, QtCore.QPoint(0, 0)).x()
+            if x + w.width() > parent.width() + 1:
+                problem = f'cut off by its own box, {x + w.width() - parent.width()} px'
+            parent = parent.parentWidget()
+        if problem:
+            findings.append({'scene': scene, 'problem': problem, 'text': text or type(w).__name__})
+
+
+def lists_can_be_read(panel):
+    """Open every drop-down list and read each choice: the plain ones and the one under the mouse."""
+    for index in range(len(panel.page_buttons)):
+        panel.open_page(index)
+        spin(100)
+        for combo in panel.content.findChildren(QtWidgets.QComboBox):
+            if not combo.isVisible() or combo.count() < 2:
+                continue
+            combo.showPopup()
+            spin(250)
+            view = combo.view()
+            popup = view.window()
+            image = popup.grab().toImage()
+            name = combo.objectName() or 'list'
+            rows_read = 0
+            image.save(str(OUT / f'list-{index}-{name}.png'))
+            for row in range(combo.count()):
+                place = view.visualRect(combo.model().index(row, combo.modelColumn())).intersected(view.viewport().rect())
+                if place.height() < 10:
+                    continue            # scrolled out of sight
+                rows_read += 1
+                place.translate(view.viewport().mapTo(popup, QtCore.QPoint(0, 0)))
+                value = contrast_of(image.copy(place.adjusted(12, 4, -12, -4)))
+                if value is not None and value < MIN_CONTRAST:
+                    findings.append({'scene': 'drop-down list ' + name, 'problem': 'choice cannot be read', 'contrast': round(value, 2), 'text': combo.itemText(row)})
+            if not rows_read:
+                findings.append({'scene': 'drop-down list ' + name, 'problem': 'no choice could be read', 'text': ''})
+            combo.hidePopup()
+            spin(50)
+    scenes.append({'scene': 'every drop-down list opened and read', 'ok': True, 'windows': []})
+
+
+def looks_right(panel, dock):
+    """Every page at the narrowest and at ordinary widths (FM-12, FM-13)."""
+    window = FreeCADGui.getMainWindow()
+    mark = panel.content.findChild(QtWidgets.QLabel, 'CADWiz_Wordmark')
+    if mark.font().pixelSize() < 24:
+        findings.append({'scene': 'top of the panel', 'problem': 'the name is smaller than designed', 'text': str(mark.font().pixelSize())})
+    for width in (300, 480, 640):
+        window.resizeDocks([dock], [width], QtCore.Qt.Horizontal)
+        spin(400)
+        for index, button in enumerate(panel.page_buttons):
+            panel.open_page(index)
+            panel.refresh()
+            spin(250)
+            real = panel.content.width()
+            panel.content.grab().save(str(OUT / f'look-{real}-{index}.png'))
+            fits(panel, f'{words_of(button)}, {real} px wide')
+            if index == 0:              # it opens at its beginning, and its first words are whole (FM-15)
+                for w in (panel.content.findChild(QtWidgets.QPushButton, 'CADWiz_Working_File'), panel.communication_title):
+                    if w.visibleRegion().boundingRect().height() < w.height():
+                        findings.append({'scene': f'Creating, {real} px wide', 'problem': 'the top of the page is cut off', 'text': words_of(w)})
+                guide = panel.communication_guidance
+                if guide.isVisible() and (guide.verticalScrollBar().value() or guide.visibleRegion().boundingRect().top() > 0):
+                    findings.append({'scene': f'Creating, {real} px wide', 'problem': 'the first line on the screen is cut off', 'text': guide.toPlainText()[:80]})
+            if index == 4:
+                panel.setup.help_box.show()
+                spin(150)
+                fits(panel, f'Troubleshooting, {real} px wide')
+                panel.setup.help_box.hide()
+            bars = [b for b in panel.content.findChildren(QtWidgets.QScrollBar) if b.isVisible() and b.orientation() == QtCore.Qt.Vertical and b.maximum() > 0]
+            if index and len(bars) > 1:
+                findings.append({'scene': f'{words_of(button)}, {real} px wide', 'problem': 'two scroll bars side by side', 'text': str(len(bars))})
+    scenes.append({'scene': 'every page at three widths', 'ok': True, 'windows': []})
+
+
 def jargon(text, scene):
     found = JARGON.search(text)
     if found:
@@ -180,6 +274,9 @@ def play(name, act, answers, expect=None):
 
 
 def run():
+    # Windows' own file windows cannot be read or closed from here
+    QtCore.QCoreApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs)
+    os.startfile = lambda *_a, **_k: None
     from freecad.CADWiz.integrations.cadwiz_plugin import claude_app, codex_cli, install_setup as setup, runtime_control
     FreeCADGui.activateWorkbench('CADWizWorkbench') if 'CADWizWorkbench' in FreeCADGui.listWorkbenches() else None
     spin(1500)
@@ -239,6 +336,8 @@ def run():
     assert (ground.lightness() < 110) == ('Dark' in THEME), f'{THEME} was not applied: {ground.name()}'
     probe.deleteLater()
 
+    lists_can_be_read(panel)
+    looks_right(panel, dock)
     # The panel's own pages, as they stand
     for index, button in enumerate(panel.page_buttons):
         panel.open_page(index)
@@ -289,6 +388,7 @@ def run():
     QtGui.QDesktopServices = real
     keeps_unsaved_work(panel)
     no_false_alarm(panel)
+    press_everything(panel)
 
 
 def keeps_unsaved_work(panel):
@@ -358,6 +458,133 @@ def no_false_alarm(panel):
         findings.append({'scene': 'only real changes count as unsaved work', 'problem': 'wrong answer', 'text': str([k for k, v in notes.items() if not v])})
 
 
+def press_everything(panel):
+    """Every button, box and choice on every page, with no model and with one, the way a curious
+    person would. Each window that comes up is read, then closed. Nothing may crash, print an
+    error, or leave the panel broken; web pages, email and the internet are recorded, not used."""
+    import subprocess
+    import urllib.request
+    import webbrowser
+    web, errors = [], []
+
+    def offline(*_a, **_k):
+        raise OSError('no internet in this simulation')
+    webbrowser.open = lambda url, *_a, **_k: web.append(url) or True
+    urllib.request.urlopen = offline
+    old_hook, sys.excepthook = sys.excepthook, lambda kind, value, trace: errors.append(''.join(traceback.format_exception(kind, value, trace))[-500:])
+    real_popen = subprocess.Popen
+    skip = {'CADWiz_Disable', 'CADWiz_Collapse', 'CADWiz_Pop_Out'}
+    pressed = set()
+
+    def controls():
+        kinds = (QtWidgets.QPushButton, QtWidgets.QCheckBox, QtWidgets.QComboBox)
+        found = [w for kind in kinds for w in panel.content.findChildren(kind)]
+        return [w for w in found if w.isVisible() and w.isEnabled() and w.objectName() not in skip and not w.objectName().startswith('CADWiz_Page_')]
+
+    def close_windows():
+        # Windows that do not stop the program are read and closed as well
+        for window in QtWidgets.QApplication.topLevelWidgets():
+            if isinstance(window, QtWidgets.QDialog) and window.isVisible() and not window.isModal() and panel.content.isAncestorOf(window):
+                if not getattr(window, 'seen_by_simulation', False):
+                    window.seen_by_simulation = True
+                    read(window, 'window after ' + state['now'])
+                    state['windows'] += 1
+                    window.grab().save(str(OUT / (re.sub(r'\W+', '-', 'press ' + state['now'])[:90] + '.png')))
+                window.close()
+        for _ in range(12):
+            window = QtWidgets.QApplication.activeModalWidget()
+            if window is None:
+                return
+            if not getattr(window, 'seen_by_simulation', False):
+                window.seen_by_simulation = True
+                text = ' '.join(words_of(x) for x in window.findChildren(QtWidgets.QLabel))
+                if not isinstance(window, (QtWidgets.QFileDialog, QtWidgets.QInputDialog)):
+                    read(window, 'window after ' + state['now'])
+                    if 'Manual_Connection' not in state['now']:     # for people who asked for the technical settings
+                        jargon(text, 'window after ' + state['now'])
+                state['windows'] += 1
+                window.grab().save(str(OUT / (re.sub(r'\W+', '-', 'press ' + state['now'])[:90] + '.png')))
+            window.reject() if hasattr(window, 'reject') else window.close()
+            spin(30)
+
+    state = {'now': '', 'windows': 0}
+    timer = QtCore.QTimer()
+    timer.setInterval(120)
+    timer.timeout.connect(close_windows)
+    timer.start()
+    choices = [c for c in panel.free_ai.stack.findChildren(QtWidgets.QPushButton) if c.objectName().startswith('CADWiz_AIWiz_Choose_')]
+    for model in ('no model', 'a model'):
+        if model == 'a model':
+            doc = FreeCAD.newDocument('Everything')
+            doc.addObject('Part::Box', 'Box')
+            doc.recompute()
+            doc.saveAs(str(OUT / 'Everything.FCStd'))
+            spin(1500)
+        places = [(i, None) for i in range(len(panel.page_buttons))] + [(3, c) for c in choices] + [(3, 'management'), (4, 'troubleshooting')]
+        for index, extra in places:
+            def arrive(index=index, extra=extra):
+                panel.open_page(index)
+                if index == 3:
+                    panel.free_ai.page.setCurrentIndex(1 if extra == 'management' else 0)
+                    panel.free_ai.stack.setCurrentIndex(0)
+                    if hasattr(extra, 'click'):
+                        extra.click()
+                if index == 4:
+                    panel.setup.help_box.setVisible(extra == 'troubleshooting')
+                panel.refresh()
+                spin(60)
+            arrive()
+            place = words_of(panel.page_buttons[index]) + (' / ' + (words_of(extra) if hasattr(extra, 'click') else extra) if extra else '')
+            fits(panel, f'{place}, {model}')
+            for control in controls():
+                label = control.objectName() or (words_of(control) if hasattr(control, 'text') else 'list')
+                if (model, place, label) in pressed:
+                    continue
+                pressed.add((model, place, label))
+                state['now'] = f'{model}, {place}: {label}'
+                errors.clear()
+                try:
+                    arrive()
+                    if not control.isVisible():
+                        continue
+                    if isinstance(control, QtWidgets.QComboBox):
+                        start = control.currentIndex()
+                        for i in range(control.count()):
+                            control.setCurrentIndex(i)
+                            spin(30)
+                            panel.refresh()
+                        control.setCurrentIndex(start)
+                    else:
+                        control.click()
+                        spin(150)
+                        panel.refresh()
+                    spin(40)
+                except RuntimeError as error:
+                    if 'already deleted' not in str(error):
+                        errors.append(str(error))
+                except Exception:  # noqa: BLE001 - a crash is a finding
+                    errors.append(traceback.format_exc()[-500:])
+                close_windows()
+                for error in errors:
+                    findings.append({'scene': state['now'], 'problem': 'crashed', 'text': error})
+        spin(200)
+    # What only changes the shape of the panel, and back again
+    for turn, back in ((panel.host.collapse, panel.host.expand), (panel.host.toggle_floating, panel.host.toggle_floating)):
+        turn()
+        spin(400)
+        panel.content.grab().save(str(OUT / f'shape-{turn.__name__}.png'))
+        back()
+        spin(600)
+        panel.open_page(3)
+        spin(200)
+        fits(panel, f'after {turn.__name__} and back')
+    timer.stop()
+    sys.excepthook = old_hook
+    subprocess.Popen = real_popen
+    scenes.append({'scene': 'press everything', 'ok': True, 'windows': [f'{len(pressed)} controls, {state["windows"]} windows, {len(web)} web pages']})
+    print('PRESSED', len(pressed), 'controls;', state['windows'], 'windows read')
+
+
 def main():
     try:
         run()
@@ -366,7 +593,7 @@ def main():
     unique = {json.dumps([f['scene'], f['problem'], f['text']]): f for f in findings}
     findings[:] = list(unique.values())
     report = {'theme': THEME, 'passed': not findings, 'scenes': scenes, 'findings': findings}
-    (OUT / 'report.json').write_text(json.dumps(report, indent=1))
+    (OUT / 'report.json').write_text(json.dumps(report, indent=1), encoding='utf-8')
     sys.stdout.flush()
     os._exit(0 if not findings else 1)
 

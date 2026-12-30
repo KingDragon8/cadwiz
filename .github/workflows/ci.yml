@@ -244,3 +244,28 @@ jobs:
             herringbone-report.json
             herringbone-sections.json
             native-motion-report.json
+
+  windows-first-connection:
+    name: A new user presses everything (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download and verify FreeCAD
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'FreeCAD.7z'
+          Invoke-WebRequest 'https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Windows-x86_64-py311.7z' -OutFile $archive
+          if ((Get-FileHash $archive).Hash.ToLowerInvariant() -ne '4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d') { throw 'FreeCAD checksum mismatch' }
+          & "$env:ProgramFiles\7-Zip\7z.exe" x $archive "-o$env:RUNNER_TEMP" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'FreeCAD extraction failed' }
+      - name: Every page, button and list, in the light and dark themes
+        run: python scripts/ci/run_first_connection_simulation.py "$env:RUNNER_TEMP\FreeCAD_1.1.4-Windows-x86_64-py311" first-connection
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-connection-windows
+          path: first-connection/

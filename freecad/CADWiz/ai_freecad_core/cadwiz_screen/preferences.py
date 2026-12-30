@@ -23,7 +23,7 @@ QUESTIONS = {"few": "A few, with defaults", "none": "None, use defaults"}
 BIG_CHANGES = {"ask": "Ask me first", "go_ahead": "Go ahead, I can go back"}
 LICENCE_CHOICES = {"personal_ok": "Personal use is fine", "sellable_only": "Only ones I can sell"}
 QUALITIES = {"standard": "Standard", "fine": "Fine", "fast": "Fast"}
-TEXT_SIZES = (18, 20, 22, 24)
+TEXT_SIZES = (16, 18, 20, 22, 24)
 MODEL_SITES = ("Printables", "Thingiverse", "MakerWorld")
 
 
@@ -61,7 +61,8 @@ class FounderPreferences:
     print_quality: str = "standard"
     slicer: str = "UltiMaker Cura"
     inches_first: bool = True
-    text_px: int = 18
+    text_px: int = 16
+    look: int = 2                       # 2: the quieter panel of 1.2.3, whose normal text is 16 px
     # How Claude works with you
     explanations: str = "short"
     questions: str = "few"
@@ -101,6 +102,8 @@ class FounderPreferences:
         """Tolerant read: unknown keys are ignored and a bad value falls back to
         its default, so a hand-edited file never stops the panel."""
         data = dict(data or {})
+        if data.get("text_px") == 18 and "look" not in data:
+            del data["text_px"]             # the old least size, saved with every setting; not a choice
         known = {f.name for f in fields(cls)}
         clean: dict[str, Any] = {}
         for key, value in data.items():

@@ -51,7 +51,7 @@ def test_claude_reads_the_preferences_he_saved_on_setup(session) -> None:
 def test_a_broken_preferences_file_never_stops_anything(session, tmp_path) -> None:
     path = preferences_store.preferences_path()
     path.write_text("{ not json", encoding="utf-8")
-    assert preferences_store.load(path).text_px == 18
+    assert preferences_store.load(path).text_px == 16
     profile = preferences_store.printer_profile(FounderPreferences())
     assert profile.min_wall_mm == 0.8 and profile.bed_x_mm == 220.0          # two nozzle widths
 

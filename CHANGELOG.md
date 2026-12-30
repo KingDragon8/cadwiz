@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.3 — a tidier panel
+
+See [release notes](docs/RELEASE-NOTES-1.2.3.md).
+
 ## v1.2.2 — keeps your unsaved work
 
 See [release notes](docs/RELEASE-NOTES-1.2.2.md).

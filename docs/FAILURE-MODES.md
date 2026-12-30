@@ -17,6 +17,10 @@ problem and PASS on the fix.
 | FM-09 | Found by our Mac check, before release: CADWiz refused to make a variant, saying the source had unsaved changes when it had none. | The first fix for FM-08 believed FreeCAD's "modified" mark, which stays on after CADWiz's own saves and when a part is only hidden. | The simulation tested that real changes are kept, not that nothing is reported when there are none. | Simulation: "only real changes count as unsaved work" | 1.2.2 draft | 1.2.2 |
 | FM-10 | Pressing Add to Claude brought up Windows' "Select an app to open this file". | The laptop had no app linked to the .mcpb file. Windows reports success anyway, so CADWiz did not notice. | The simulation recorded that the file was opened and took that as proof. It never asked "and if Claude is not there?" | Simulation: "Claude is not on this computer" and "Windows does not link the file to Claude"; `tests/test_claude_app.py` on real Windows | 1.2.1 | 1.2.2 |
 | FM-11 | After an upgrade the user was told to "fully quit and reopen Claude to stop its old connector process". | CADWiz left its own work to the user. | The words were checked for codes, not for work we could do. | CADWiz closes Claude first, then opens it again. Simulation: "older CADWiz" scenes expect one window | 1.2.1 | 1.2.2 |
+| FM-12 | The top of the panel looked poor: "CADWiz" small and squeezed into the corner, no margin on the left. | The panel's general text size overruled the size chosen for the name, and the top part was built without margins. | Colours were checked; sizes and positions were not. | Simulation: "top of the panel" and "every page at three widths" | 0.9.6 or earlier | 1.2.3 |
+| FM-13 | Words and buttons were cut off on the right until the panel was dragged wide. | The panel could be made narrower than its contents, and some rows could not wrap. | Pages were looked at in one width only. | Simulation: every page at three widths; nothing may leave the panel or its own box | 0.9.6 or earlier | 1.2.3 |
+| FM-14 | In the Talk to list, every choice but the current one was invisible in the dark theme. | The list took its background from FreeCAD's theme and its words from CADWiz. | No list was ever opened. | Simulation: "every drop-down list opened and read" | 1.2.2 or earlier | 1.2.3 |
+| FM-15 | The first line on the Communication screen was half cut off. | The Creating page opened partly scrolled down. | Text scrolled out of sight was skipped, on purpose, even at the top of a page. | Simulation: the Creating page opens at its beginning, first line whole | 1.2.2 or earlier | 1.2.3 |
 
 ## Before any release
 
@@ -26,7 +30,10 @@ problem and PASS on the fix.
 3. Every change a user can see gets a scene, including the wrong choice and the older version.
 4. "We asked for it" is not "it happened". Every step that needs another program is played with that program missing.
 5. Anything CADWiz can do itself is not left to the user.
-6. A stand-in in a test may only have what the real FreeCAD has. Anything that protects the user's work is tested in the
+6. The whole panel is pressed, not a chosen path: every button, box and list on every page, with and without a model, at three widths and in both themes, on Linux and on Windows.
+7. A new check must fail on the version that had the problem. If it passes there, it checks nothing.
+8. Someone looks at the pictures the simulation saves (look-*, list-*, press-*) before release.
+9. A stand-in in a test may only have what the real FreeCAD has. Anything that protects the user's work is tested in the
    real FreeCAD.
 
 ## What the simulation does not cover
