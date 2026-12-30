@@ -481,10 +481,10 @@ class PrintingPage:
             self.last_export = str(reply["path"])
             paths = [str(p) for p in reply.get("paths") or [self.last_export]]
             if len(paths) > 1:
-                self.export_result.setText(f"Saved {len(paths)} print files, one per part, in {Path(paths[0]).parent}:\n"
+                self.export_result.setText(f"Saved {len(paths)} print files, one per part, in {wrapping_path(Path(paths[0]).parent)}:\n"
                                            + "\n".join(Path(p).name for p in paths))
             else:
-                self.export_result.setText(f"Saved {self.last_export}")
+                self.export_result.setText(wrapping_path(f"Saved {self.last_export}"))
         else:
             self.export_result.setText(reply.get("say_to_founder") or "The export did not finish.")
 
