@@ -10,6 +10,7 @@ reads every window that comes up, the way a person would:
 Nothing is sent anywhere: opening Claude or a web page is recorded, not done.
 See docs/FAILURE-MODES.md for the failures these scenes stand for.
 """
+import faulthandler
 import json
 import os
 import re
@@ -30,6 +31,17 @@ JARGON = re.compile(r"\bCW-[A-Z]|\bMCP\b|\bSTDIO\b|\bconnector settings\b|\bhear
 OLD = [r"C:\Users\Sam\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\src\integrations\cadwiz_plugin\server.py",
        r"C:\Users\Sam\AppData\Roaming\FreeCAD\v1-1\Mod\CADWiz\src\integrations\cadwiz_plugin\offline_launcher.py"]
 findings, seen, scenes = [], [], []
+
+
+def note(*words):
+    """Where it was, and where it stands if one step takes minutes."""
+    with (OUT / 'progress.txt').open('a', encoding='utf-8') as file:
+        print(*words, file=file)
+    faulthandler.cancel_dump_traceback_later()
+    faulthandler.dump_traceback_later(90, file=_stuck)
+
+
+_stuck = (OUT / 'stuck.txt').open('w', encoding='utf-8')
 
 
 def spin(ms=60):
@@ -297,7 +309,7 @@ def play(name, act, answers, expect=None):
     if answers:
         findings.append({'scene': name, 'problem': 'expected more windows', 'text': str(answers)})
     scenes.append({'scene': name, 'ok': ok, 'windows': shown})
-    print('played', name, flush=True)
+    note('played', name)
 
 
 def run():
@@ -572,7 +584,7 @@ def press_everything(panel):
                     continue
                 pressed.add((model, place, label))
                 state['now'] = f'{model}, {place}: {label}'
-                print('press', state['now'], flush=True)
+                note('press', state['now'])
                 errors.clear()
                 try:
                     arrive()

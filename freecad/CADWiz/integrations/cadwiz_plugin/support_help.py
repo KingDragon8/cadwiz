@@ -53,7 +53,7 @@ def build_help_page(panel, details=None):
             'It prepares the report for you to review before sending.',
             "Copy: CADWiz, I've got an idea", lambda: copy(IDEA_PROMPT))
     import webbrowser
-    section('CADWiz_Help_Email', "Can't connect? Email the CADWiz team",
+    section('CADWiz_Help_Email', "Can't connect? Email us",
             'support@cadwiz.app\nYou can email us even if your assistant is not connected. '
             'Describe the problem or suggestion. Include the error message and your operating system, '
             'FreeCAD version and assistant name if known. Automatic support aims to reply promptly; reply to continue. '
@@ -76,7 +76,7 @@ def build_help_page(panel, details=None):
             toggle.setText('Hide troubleshooting tools')
             panel.setup.report()
             scroll.ensureWidgetVisible(details)
-        section('CADWiz_Help_Screenshot', 'Report a problem — optional screenshot',
+        section('CADWiz_Help_Screenshot', 'Report a problem',
                 'Add a description and preview a screenshot before sending. Private panels are excluded automatically; '
                 'if a safe picture cannot be prepared, the report uses text. Your CAD model is not attached.',
                 'Prepare a problem report', report)

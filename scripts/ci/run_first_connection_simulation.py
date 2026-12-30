@@ -6,6 +6,7 @@
 Linux (an extracted AppImage, on a virtual screen) and Windows (the portable folder).
 Every run uses a disposable home; the user's own settings are never touched.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -43,14 +44,16 @@ def play(freecad, out, repo, theme):
     with (folder / 'console.txt').open('wb') as console:
         try:
             subprocess.run([*start, '--user-cfg', str(home / 'user.cfg'), '--log-file', str(folder / 'freecad.log'),
-                            str(HERE / 'first_connection_simulation.py')], env=env, stdout=console, stderr=console, timeout=1500, check=False)
+                            str(HERE / 'first_connection_simulation.py')], env=env, stdout=console, stderr=console, timeout=700, check=False)
         except subprocess.TimeoutExpired:
             pass                # no report below says so
     try:
         report = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
     except OSError:
         print(f'FAIL: {theme}, FreeCAD did not finish the simulation')
-        print((folder / 'console.txt').read_text(encoding='utf-8', errors='replace')[-4000:])
+        for name, last in (('console.txt', 1500), ('progress.txt', 600), ('stuck.txt', 5000)):
+            with contextlib.suppress(OSError):
+                print(f'--- {name}\n' + (folder / name).read_text(encoding='utf-8', errors='replace')[-last:])
         return False
     everything = next((s['windows'] for s in report['scenes'] if s['scene'] == 'press everything'), ['press everything did not finish'])
     print('PASS' if report['passed'] else 'FAIL', f"{theme}: {len(report['scenes'])} scenes, {everything[0]}, {len(report['findings'])} problems", flush=True)
