@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import re
 import math
 import json
 from pathlib import Path
@@ -91,6 +92,29 @@ def live_state_fingerprint(document):
     for obj in sorted(document.Objects, key=lambda item:item.Name):
         result.update(obj.Name.encode());add(obj);add(getattr(obj, 'ViewObject', None))
     return result.hexdigest()
+
+
+# What FreeCAD writes differently each time, or that only says how the model is being looked at.
+_NOT_THE_MODEL = (
+    re.compile(rb'<Property name="(?:LastModifiedDate|LastModifiedBy|FileName|TransientDir|Uid|Visibility)".*?</Property>', re.S),
+    re.compile(rb'<Camera [^>]*/>'),
+    re.compile(rb' (?:expanded|treeRank|HasExpansion|FileVersion|ProgramVersion)="[^"]*"'),
+)
+
+
+def saved_content(path):
+    """What a .FCStd file holds, member by member, without dates, camera, visibility or picture."""
+    content = {}
+    with zipfile.ZipFile(path) as archive:
+        for name in archive.namelist():
+            if name.startswith('thumbnails/'):
+                continue
+            data = archive.read(name)
+            if name in ('Document.xml', 'GuiDocument.xml'):
+                for pattern in _NOT_THE_MODEL:
+                    data = pattern.sub(b'', data)
+            content[name] = hashlib.sha256(data).hexdigest()
+    return content
 
 
 @dataclass

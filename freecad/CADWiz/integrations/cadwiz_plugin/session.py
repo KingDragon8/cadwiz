@@ -338,14 +338,22 @@ class PluginSession:
         return self._after_change(executor, outcome)
 
     def _has_unsaved_work(self, document: Any) -> bool:
-        """Whether the user changed the open model since it was saved. FreeCAD keeps this on
-        the window's document; its own document has no `Modified`, so asking that one always
-        said no and an AI edit replaced the user's unsaved work (docs/FAILURE-MODES.md, FM-08).
-        With a window, when it cannot be known the answer is yes: an extra backup costs nothing."""
+        """Whether the open model differs from its saved file. FreeCAD's document has no
+        `Modified`; asking it always said no, and an AI edit replaced the user's unsaved work
+        (docs/FAILURE-MODES.md, FM-08). The window's document has one, but it stays set after
+        CADWiz's own saves and when something is only hidden or shown (FM-09). So "not modified"
+        is believed, and "modified" is checked against the file. When it cannot be known the
+        answer is yes."""
         if self.gui is None:
             return bool(getattr(document, 'Modified', False))      # nobody is editing by hand
         with contextlib.suppress(Exception):
-            return bool(self.gui.getDocument(document.Name).Modified)
+            if not self.gui.getDocument(document.Name).Modified:
+                return False
+            from .engineering_control import saved_content
+            with tempfile.TemporaryDirectory(prefix='cadwiz-compare-') as folder:
+                copy = Path(folder) / 'open.FCStd'
+                document.saveCopy(str(copy))
+                return saved_content(copy) != saved_content(document.FileName)
         return True
 
     def _file_of(self, document: Any) -> str:

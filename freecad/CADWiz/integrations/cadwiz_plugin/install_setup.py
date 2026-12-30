@@ -302,6 +302,19 @@ def is_our_claude_entry(entry: object) -> bool:
         ("integrations/cadwiz_plugin/server.py", "integrations/cadwiz_plugin/offline_launcher.py")) for arg in args)
 
 
+def old_claude_entry() -> str:
+    """What Claude's settings already hold under our name: "" nothing, "ours" or "other"."""
+    kinds = set()
+    for path in claude_config_paths():
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8-sig")).get("mcpServers", {}).get("cadwiz")
+        except (OSError, ValueError, AttributeError):
+            continue            # migrate_legacy_claude reports it
+        if entry is not None:
+            kinds.add("ours" if is_our_claude_entry(entry) else "other")
+    return "other" if "other" in kinds else "ours" if kinds else ""
+
+
 def migrate_legacy_claude(paths: list[Path] | None = None, *, replace: bool = False) -> list[dict]:
     """Explicit Add-to-Claude action only; retire a positively identified legacy server,
     or, after the user chose Replace, whatever else is called cadwiz. Backed up either way."""

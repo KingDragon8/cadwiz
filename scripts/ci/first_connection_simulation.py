@@ -180,7 +180,7 @@ def play(name, act, answers, expect=None):
 
 
 def run():
-    from freecad.CADWiz.integrations.cadwiz_plugin import codex_cli, install_setup as setup, runtime_control
+    from freecad.CADWiz.integrations.cadwiz_plugin import claude_app, codex_cli, install_setup as setup, runtime_control
     FreeCADGui.activateWorkbench('CADWizWorkbench') if 'CADWizWorkbench' in FreeCADGui.listWorkbenches() else None
     spin(1500)
     from freecad.CADWiz.integrations.cadwiz_plugin import addon
@@ -195,10 +195,18 @@ def run():
     class Desktop:
         @staticmethod
         def openUrl(url):
-            opened.append(url.toString())
+            opened.append(url.toString().replace('%20', ' '))
             return True
     real, QtGui.QDesktopServices = QtGui.QDesktopServices, Desktop
     panel.QtGui.QDesktopServices = Desktop
+    app = {'takes_file': True, 'installed': True, 'closes': True, 'closed': 0}
+    claude_app.takes_file = lambda *_a: app['takes_file']
+    claude_app.installed = lambda: app['installed']
+
+    def close(*_a):
+        app['closed'] += 1
+        return app['closes']
+    claude_app.close = close
     codex_cli.find_command = lambda **_k: None
 
     def claude_has(entry):
@@ -206,6 +214,7 @@ def run():
         for name in ('claude-undo.json', 'codex-undo.json'):
             (setup.data_dir() / name).unlink(missing_ok=True)
         opened.clear()
+        app.update(takes_file=True, installed=True, closes=True, closed=0)
 
     def choose(app):
         panel.ai_choice.combo.setCurrentIndex(panel.ai_choice.keys.index(app))
@@ -249,16 +258,27 @@ def run():
     play('Claude, new computer', press, ['Yes'], installer_opened)
     for old in OLD:
         claude_has({'command': r'C:\Program Files\FreeCAD 1.1\bin\python.exe', 'args': [old]})
-        play('Claude, older CADWiz ' + old.rsplit('\\', 1)[1], press, ['Yes', 'OK'],
-             lambda: installer_opened() and left() == {'other': {'command': 'keep'}})
+        play('Claude, older CADWiz ' + old.rsplit('\\', 1)[1], press, ['Continue'],
+             lambda: app['closed'] == 1 and installer_opened() and left() == {'other': {'command': 'keep'}})
         play('Undo puts the old one back', panel.undo_connection, ['OK'], lambda: 'cadwiz' in left())
     stranger = {'command': 'node', 'args': [r'C:\other\thing.js']}
     claude_has(stranger)
-    play('Claude, a stranger has the name, user cancels', press, ['Yes', 'Cancel'],
-         lambda: left()['cadwiz'] == stranger and not opened)
+    play('Claude, a stranger has the name, user cancels', press, ['Cancel'],
+         lambda: left()['cadwiz'] == stranger and not opened and not app['closed'])
     claude_has(stranger)
-    play('Claude, a stranger has the name, user replaces it', press, ['Yes', 'Replace', 'OK'],
+    play('Claude, a stranger has the name, user replaces it', press, ['Continue'],
          lambda: 'cadwiz' not in left() and installer_opened())
+    claude_has(None)
+    app.update(takes_file=False, installed=False)
+    play('Claude is not on this computer', press, ['Get Claude'], lambda: opened == ['https://claude.ai/download'])
+    claude_has(None)
+    app.update(takes_file=False)
+    play('Windows does not link the file to Claude', press, ['Yes', 'Show the file'],
+         lambda: len(opened) == 1 and opened[0].endswith('Add to Claude')
+         and (setup.data_dir() / 'Add to Claude/CADWiz.mcpb').is_file())
+    claude_has({'command': 'python', 'args': [OLD[0]]})
+    app.update(closes=False)
+    play('Claude could not be closed', press, ['Continue', 'OK'], lambda: installer_opened() and 'cadwiz' not in left())
     claude_has(None)
     choose('codex_cli')
     play('Codex app user picked the terminal version', press, ['Use the Codex app', 'Yes', 'OK'],
@@ -268,6 +288,7 @@ def run():
     play('Undo Codex', panel.undo_connection, ['OK'])
     QtGui.QDesktopServices = real
     keeps_unsaved_work(panel)
+    no_false_alarm(panel)
 
 
 def keeps_unsaved_work(panel):
@@ -296,6 +317,45 @@ def keeps_unsaved_work(panel):
     scenes.append({'scene': 'unsaved work survives an AI edit', 'ok': ok, 'windows': notes})
     if not ok:
         findings.append({'scene': 'unsaved work survives an AI edit', 'problem': "the user's own work was lost", 'text': str(notes)})
+
+
+def no_false_alarm(panel):
+    """FreeCAD calls a model modified after CADWiz's own save, and when a part is only hidden."""
+    from freecad.CADWiz.integrations.cadwiz_plugin.session import PluginSession  # noqa: F401 - must import here
+    session, notes = panel.session(), {}
+    doc = FreeCAD.newDocument('Alarm')
+    box = doc.addObject('Part::Box', 'Box')
+    doc.addObject('Spreadsheet::Sheet', 'Params').set('A1', '5')
+    doc.recompute()
+    doc.saveAs(str(OUT / 'Alarm.FCStd'))
+    view = FreeCADGui.getDocument(doc.Name)
+
+    def says(name, want):
+        spin(20)
+        got = session._has_unsaved_work(doc)
+        notes[name] = got == want
+    says('after CADWiz saves', False)
+    notes['FreeCAD itself says modified'] = bool(view.Modified)
+    box.ViewObject.Visibility = False
+    says('part hidden', False)
+    view.activeView().viewTop()
+    doc.recompute(None, True)
+    says('turned and recalculated', False)
+    for name, change in (('colour', lambda: setattr(box.ViewObject, 'ShapeColor', (1., 0., 0.))),
+                         ('name', lambda: setattr(box, 'Label', 'Mine')),
+                         ('size', lambda: setattr(box, 'Length', 33)),
+                         ('sheet', lambda: doc.Params.set('A1', '6')),
+                         ('new object', lambda: doc.addObject('App::TextDocument', 'Note'))):
+        change()
+        doc.recompute()
+        says(name + ' changed', True)
+        doc.save()
+        says(name + ' saved', False)
+    FreeCAD.closeDocument(doc.Name)
+    ok = all(notes.values())
+    scenes.append({'scene': 'only real changes count as unsaved work', 'ok': ok, 'windows': [notes]})
+    if not ok:
+        findings.append({'scene': 'only real changes count as unsaved work', 'problem': 'wrong answer', 'text': str([k for k, v in notes.items() if not v])})
 
 
 def main():

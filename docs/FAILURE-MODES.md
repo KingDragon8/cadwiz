@@ -14,6 +14,9 @@ problem and PASS on the fix.
 | FM-06 | The headings on Connect your AI ("Claude", "Codex app") did not show, in either theme. | 12 pixels were left for an 18-pixel heading. | Tests asked whether the heading existed, not whether it could be seen. | Simulation: headings are measured in the picture | 1.2.1 | 1.2.2 |
 | FM-07 | A pale blue link on a pale background. | The link took its colour from the theme. | As FM-02. | Simulation: links must set their own colour | 1.2.1 | 1.2.2 |
 | FM-08 | Found by us, not by a user: work done by hand and not yet saved was silently replaced when the AI next changed the model. | FreeCAD's document has no `Modified`; only its window document does. CADWiz asked the wrong one and always heard "no". | Tests used a stand-in document that had the missing name. | Simulation: "unsaved work survives an AI edit", in the real FreeCAD | 1.2.1 | 1.2.2 |
+| FM-09 | Found by our Mac check, before release: CADWiz refused to make a variant, saying the source had unsaved changes when it had none. | The first fix for FM-08 believed FreeCAD's "modified" mark, which stays on after CADWiz's own saves and when a part is only hidden. | The simulation tested that real changes are kept, not that nothing is reported when there are none. | Simulation: "only real changes count as unsaved work" | 1.2.2 draft | 1.2.2 |
+| FM-10 | Pressing Add to Claude brought up Windows' "Select an app to open this file". | The laptop had no app linked to the .mcpb file. Windows reports success anyway, so CADWiz did not notice. | The simulation recorded that the file was opened and took that as proof. It never asked "and if Claude is not there?" | Simulation: "Claude is not on this computer" and "Windows does not link the file to Claude"; `tests/test_claude_app.py` on real Windows | 1.2.1 | 1.2.2 |
+| FM-11 | After an upgrade the user was told to "fully quit and reopen Claude to stop its old connector process". | CADWiz left its own work to the user. | The words were checked for codes, not for work we could do. | CADWiz closes Claude first, then opens it again. Simulation: "older CADWiz" scenes expect one window | 1.2.1 | 1.2.2 |
 
 ## Before any release
 
@@ -21,8 +24,9 @@ problem and PASS on the fix.
    FreeCAD, in the light and dark themes, on a new computer and on ones with an older CADWiz.
 2. Someone looks at the pictures it saves. A number can pass while the page looks wrong.
 3. Every change a user can see gets a scene, including the wrong choice and the older version.
-
-4. A stand-in in a test may only have what the real FreeCAD has. Anything that protects the user's work is tested in the
+4. "We asked for it" is not "it happened". Every step that needs another program is played with that program missing.
+5. Anything CADWiz can do itself is not left to the user.
+6. A stand-in in a test may only have what the real FreeCAD has. Anything that protects the user's work is tested in the
    real FreeCAD.
 
 ## What the simulation does not cover

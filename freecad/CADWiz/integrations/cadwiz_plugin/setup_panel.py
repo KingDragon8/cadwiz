@@ -2,6 +2,7 @@
 """Explicit desktop setup, preview, backup and one-click undo."""
 from __future__ import annotations
 import json
+import shutil
 from pathlib import Path
 from . import install_setup as setup
 
@@ -49,6 +50,48 @@ def select_app(panel, app) -> None:
         page.choose(app, persist=False)
 
 
+def connect_claude_app(panel, bundle) -> None:
+    """Everything CADWiz can do itself, it does. The user presses Yes here and Install in Claude."""
+    from . import claude_app
+    qt = panel.QtWidgets
+    opener = panel.QtGui.QDesktopServices
+    takes_file = claude_app.takes_file()
+    if not takes_file and not claude_app.installed():
+        if ask(panel, "Add to Claude", "The Claude app isn't on this computer yet.\n\nGet it, open it and sign in. "
+               "Then come back here and press Add to Claude again.", "Get Claude") == "Get Claude":
+            opener.openUrl(panel.QtCore.QUrl(claude_app.DOWNLOAD))
+        return
+    old = setup.old_claude_entry()
+    after = ("After that, Claude asks before it uses each CADWiz tool. Always allow is fine for looking, "
+             "measuring and resizing. Keep Build with code on Ask, because it runs code on this computer.")
+    if old:
+        start = ("Claude has an older CADWiz connection." if old == "ours" else
+                 "Claude already has something else named CADWiz. CADWiz can take its place.")
+        text = (start + "\n\nCADWiz will close Claude, remove the old connection and open Claude again. "
+                "If Claude is busy with something, let it finish first.\n\nWhen Claude opens, press Install.\n\n" + after)
+        if ask(panel, "Add to Claude", text, "Continue") != "Continue":
+            return
+        closed = claude_app.close()
+        migrated = setup.migrate_legacy_claude(replace=old == "other")
+    else:
+        if qt.QMessageBox.question(panel.content, "Add to Claude", "Claude will open and show CADWiz. Press Install there.\n\n" + after +
+                                   "\n\nContinue?", qt.QMessageBox.Yes | qt.QMessageBox.No) != qt.QMessageBox.Yes:
+            return
+        closed, migrated = True, []
+    if not takes_file or not opener.openUrl(panel.QtCore.QUrl.fromLocalFile(str(bundle))):
+        # Windows has no link from this file to Claude: put the file where it is the only one.
+        folder = setup.data_dir() / "Add to Claude"
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(bundle, folder / "CADWiz.mcpb")
+        if ask(panel, "Add to Claude", "This computer doesn't know that Claude opens CADWiz's file, so please hand it over:\n\n"
+               "1. Open Claude.\n2. Press Show the file below.\n3. Drag CADWiz.mcpb onto the Claude window, then press Install.",
+               "Show the file") == "Show the file":
+            opener.openUrl(panel.QtCore.QUrl.fromLocalFile(str(folder)))
+    if migrated and not closed:
+        qt.QMessageBox.information(panel.content, "Add to Claude", "After you press Install in Claude, restart this computer. "
+                                   "That clears the old connection.")
+
+
 def connect(panel) -> None:
     qt = panel.QtWidgets
     app = str(getattr(panel.prefs, "ai_app", "claude"))
@@ -81,29 +124,7 @@ def connect(panel) -> None:
             bundle = Path(info["addon"]) / "Resources/CADWiz.mcpb"
             if not bundle.is_file():
                 raise ValueError("CW-SETUP-BUNDLE: A CADWiz file that Claude needs is missing. Install CADWiz again, then press Add to Claude.")
-            answer = qt.QMessageBox.question(panel.content, "Add to Claude", "Claude will open and show CADWiz. Press Install there.\n\n"
-                                                "After that, Claude asks before it uses each CADWiz tool. Always allow is fine for looking, "
-                                                "measuring and resizing. Keep Build with code on Ask, because it runs code on this computer.\n\n"
-                                                "If an older CADWiz is connected to Claude, it is backed up and replaced. "
-                                                "Your models and other connections are not changed.\n\nContinue?", qt.QMessageBox.Yes | qt.QMessageBox.No)
-            if answer != qt.QMessageBox.Yes:
-                return
-            try:
-                migrated = setup.migrate_legacy_claude()
-            except setup.NameTaken:
-                if ask(panel, "Add to Claude", "Claude already has something else named CADWiz. Replace it?\n\n"
-                       "CADWiz saves a backup first, and Undo connection puts it back.", "Replace") != "Replace":
-                    return
-                migrated = setup.migrate_legacy_claude(replace=True)
-            from importlib import import_module
-            gui = import_module("PySide.QtGui")
-            core = import_module("PySide.QtCore")
-            if not gui.QDesktopServices.openUrl(core.QUrl.fromLocalFile(str(bundle))):
-                if migrated:
-                    setup.undo_claude()
-                raise ValueError("CW-SETUP-OPEN: CADWiz couldn't open Claude. Open Claude yourself, go to Settings, Extensions, and install this file: " + str(bundle))
-            if migrated:
-                qt.QMessageBox.information(panel.content, "Finish the Claude upgrade", "After pressing Install in Claude, fully quit and reopen Claude to stop its old connector process. Your old CADWiz entry is backed up and Undo is available.")
+            connect_claude_app(panel, bundle)
         else:
             values = setup.server_values(info)
             # Retain beta.4's authenticated reconnect for an already-correct entry.
