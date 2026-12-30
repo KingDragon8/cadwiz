@@ -128,7 +128,7 @@ Help & Support: Check model health tests a disposable snapshot; Reset CADWiz Lay
 
 A FreeCAD file may mix native editable parts and imported meshes or fixed shapes.
 In Creating, choose **Check each part / prepare an editable handoff**, or in Help & Support
-choose **Check part editability / prepare handoff**. This checks a separate copy,
+choose **Check part editability**. This checks a separate copy,
 opens a part-by-part report and writes recipient instructions alongside that copy.
 The report names available spreadsheet cells, sketch dimensions and feature
 properties and distinguishes tested controls from controls that were not tested.

@@ -600,7 +600,7 @@ class _Panel:
         outer.addWidget(self.header_widget)
         outer.addWidget(self.page_bar)
         outer.addWidget(self.full_scroll, 1)
-        working_button = QtWidgets.QPushButton('Working file: create a variant or edit', self.full)
+        working_button = QtWidgets.QPushButton('Working file: variant or edit', self.full)
         working_button.setObjectName('CADWiz_Working_File')
         working_button.setToolTip('Choose an exact source and separate working variant, or explicitly edit this document.')
         from .document_actions import choose_working_file
@@ -750,8 +750,14 @@ class _Panel:
         # In the style, not a font: the panel's own QLabel size overrules a font (FM-12).
         wordmark.setStyleSheet(f"color: {WORDMARK_BLUE}; font-size: {WORDMARK_PX}px; font-weight: 700;")
         row.addWidget(wordmark, 0, QtCore.Qt.AlignVCenter)
-        self.header_details = QtWidgets.QWidget(header)
-        info = QtWidgets.QVBoxLayout(self.header_details)
+        # On a short screen this scrolls inside its own box; it never squeezes the page or its words.
+        self.header_details = QtWidgets.QScrollArea(header)
+        self.header_details.setWidgetResizable(True)
+        self.header_details.setFrameShape(QtWidgets.QFrame.NoFrame)
+        self.details_inner = QtWidgets.QWidget(self.header_details)
+        self.details_inner.setObjectName("CADWiz_Header_Details_Inner")
+        self.header_details.setWidget(self.details_inner)
+        info = QtWidgets.QVBoxLayout(self.details_inner)
         self.header_details.setObjectName("CADWiz_Header_Details")
         info.setContentsMargins(12, 10, 12, 10)
         info.setSpacing(8)
@@ -819,7 +825,7 @@ class _Panel:
         self.header_details_toggle.setToolTip('Show or hide the connection details')
         self.header_details_toggle.setCheckable(True)
         self.header_details_toggle.setChecked(True)
-        self.header_details_toggle.toggled.connect(self.header_details.setVisible)
+        self.header_details_toggle.toggled.connect(self._show_details)
         status_row.addWidget(self.header_details_toggle, 0, QtCore.Qt.AlignTop)
         header_column.addWidget(self.header_details)
         return header
@@ -833,7 +839,7 @@ class _Panel:
         row.setContentsMargins(EDGE - 6, 0, EDGE - 6, 0)       # the words, not their padding, line up with the margin
         self.page_buttons = []
         # The names shown; the object names stay as they were ("Setup", "AIWiz").
-        shown = {"Setup": "Settings", "AIWiz": "Connect your AI"}
+        shown = {"Setup": "Settings", "AIWiz": "Connect your AI", "Help & Support": "Help"}
         for index, name in enumerate(("Creating", "Printing", "Setup", "AIWiz", "Help & Support")):
             button = QtWidgets.QPushButton(shown.get(name, name).replace('&', '&&'), bar)
             button.setObjectName(f"CADWiz_Page_{name}")
@@ -1248,6 +1254,20 @@ class _Panel:
             from .setup_panel import connect
             connect(self)
         self.refresh()
+
+    def _show_details(self, shown: bool) -> None:
+        self.header_details.setVisible(shown)
+        self.fit_details()
+
+    def fit_details(self) -> None:
+        """As tall as its words, and at most 45% of the panel."""
+        width = self.header_details.width() - 2
+        layout = self.details_inner.layout()
+        layout.activate()
+        words = layout.heightForWidth(width) if layout.hasHeightForWidth() else layout.sizeHint().height()
+        height = min(words + 2, max(96, self.content.height() * 45 // 100))
+        if self.header_details.height() != height or self.header_details.minimumHeight() != height:
+            self.header_details.setFixedHeight(height)
 
     def _details_when_needed(self, connected: bool) -> None:
         """Open while there is something to do, away once connected and on the Creating page, where the
@@ -1960,6 +1980,7 @@ class _Panel:
             banner.setParent(self.full)
             self.full.layout().insertWidget(1, banner)
         self.pop_button.setText("Dock back" if self.dock.isFloating() else "Pop out")
+        self.fit_details()
         if time.monotonic() >= self.flash_until:
             self.strip_status.setText("")
         self.canvas.update()
@@ -1977,7 +1998,7 @@ def style_sheet(text_px: int = TEXT_PX) -> str:
 QWidget#CADWiz_Slim_Panel {{ background: #F4F5FD; color: {INK}; font-size: {px}px; font-family: Arial; }}
 QWidget#CADWiz_Slim_Panel QLabel {{ font-size: {px}px; color: {INK}; }}
 QWidget#CADWiz_Slim_Panel QCheckBox, QWidget#CADWiz_Slim_Panel QRadioButton {{ font-size: {px}px; color: {INK}; }}
-QWidget#CADWiz_Slim_Panel QSpinBox, QWidget#CADWiz_Slim_Panel QDoubleSpinBox {{ font-size: {px}px; padding: 2px 4px;
+QWidget#CADWiz_Slim_Panel QSpinBox, QWidget#CADWiz_Slim_Panel QDoubleSpinBox {{ font-size: {px}px; padding: 2px 4px; min-width: 0px;
     color: {INK}; background: white; }}
 QWidget#CADWiz_Slim_Panel QScrollArea, QWidget#CADWiz_Slim_Panel QScrollArea > QWidget > QWidget {{ background: #F4F5FD; }}
 QWidget#CADWiz_Slim_Panel QScrollBar:vertical {{ width: 14px; background: #E8ECF7;
@@ -1996,7 +2017,7 @@ QWidget#CADWiz_Slim_Panel QTextEdit, QWidget#CADWiz_Slim_Panel QPlainTextEdit {{
 QWidget#CADWiz_Slim_Panel QToolButton {{ color: {INK}; }}
 QWidget#CADWiz_Slim_Panel QHeaderView::section {{ background: #E4E8F5; color: {INK}; border: none; padding: 4px 6px; }}
 QWidget#CADWiz_Slim_Panel QPushButton {{ font-size: {px}px; padding: 6px 12px; border: 1px solid #C7CBE8; border-radius: 6px;
-    background: white; color: {INK}; min-height: 28px; }}
+    background: white; color: {INK}; min-height: 28px; min-width: 0px; }}
 QWidget#CADWiz_Slim_Panel QPushButton:hover {{ border-color: {FOUNDER_BLUE}; }}
 QWidget#CADWiz_Slim_Panel QPushButton:checked {{ background: {FOUNDER_BLUE}; color: white; border-color: {FOUNDER_BLUE}; }}
 QWidget#CADWiz_Slim_Panel QPushButton:disabled {{ color: #9AA0A6; }}
@@ -2013,7 +2034,8 @@ QWidget#CADWiz_Slim_Panel QPushButton[role='quiet']:checked {{ background: #EDF3
 QFrame#CADWiz_Header {{ background: white; }}
 QFrame#CADWiz_Page_Bar {{ background: white; border: none; border-bottom: 1px solid #C7CBE8; }}
 QFrame#CADWiz_Header QLabel {{ background: transparent; }}
-QWidget#CADWiz_Header_Details {{ background: #F4F5FD; border: 1px solid #DDE2F2; border-radius: 8px; }}
+QWidget#CADWiz_Slim_Panel QScrollArea#CADWiz_Header_Details {{ background: #F4F5FD; border: 1px solid #DDE2F2; border-radius: 8px; }}
+QWidget#CADWiz_Header_Details_Inner {{ background: transparent; }}
 QLabel#CADWiz_AI_Notice {{ font-size: {px - 2}px; }}
 QWidget#CADWiz_Screen_Page QLabel, QWidget#CADWiz_Screen_Page QPushButton, QFrame#CADWiz_Mark_Toolbar QPushButton {{ font-size: {px + SCREEN_PX - TEXT_PX}px; }}
 QWidget#CADWiz_Slim_Panel QPushButton[role='link'] {{ border: none; background: transparent; color: {FOUNDER_BLUE};
@@ -2023,7 +2045,7 @@ QFrame[role='section'] {{ background: white; border: 1px solid #C7CBE8; border-r
 QFrame[role='problem'] {{ background: #FFF8F6; border: 1px solid #F2B8B5; border-radius: 6px; }}
 QWidget#CADWiz_Slim_Panel QLabel[role='heading'] {{ font-weight: 700; border: none; }}
 QFrame[role='section'] QLabel, QFrame[role='problem'] QLabel {{ border: none; background: transparent; }}
-QWidget#CADWiz_Slim_Panel QLineEdit, QWidget#CADWiz_Slim_Panel QComboBox {{ font-size: {px}px; padding: 4px 6px;
+QWidget#CADWiz_Slim_Panel QLineEdit, QWidget#CADWiz_Slim_Panel QComboBox {{ font-size: {px}px; padding: 4px 6px; min-width: 0px;
     color: {INK}; background: white; border: 1px solid #C7CBE8; border-radius: 4px; }}
 QWidget#CADWiz_Slim_Panel QComboBox QAbstractItemView {{ font-size: {px}px; background: white; color: {INK}; border: 1px solid #C7CBE8; outline: none; }}
 QWidget#CADWiz_Slim_Panel QComboBox QAbstractItemView::item {{ background: white; color: {INK}; min-height: 28px; padding: 2px 8px; }}
@@ -2053,6 +2075,8 @@ class _ActivityFilter:
     def make(QtCore: Any, panel: _Panel) -> Any:
         class Filter(QtCore.QObject):  # type: ignore[misc]
             def eventFilter(self, _obj: Any, event: Any) -> bool:  # noqa: N802
+                if event.type() == QtCore.QEvent.Resize and hasattr(panel, "build_progress"):
+                    QtCore.QTimer.singleShot(0, panel.fit_details)
                 if event.type() in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.Enter, QtCore.QEvent.KeyPress):
                     panel.wiz_player.activity()
                     panel.strip_wiz_player.activity()

@@ -103,7 +103,7 @@ class AIWizPage:
         self.support = self.label(self.details, '')
         self.label(column, 'Your project stays open. Sign-in and account permissions are yours to approve. '
                    'Files and Cura require separate tools; an AI connection alone does not control them.')
-        later = qt.QPushButton('Set up later — return to my model', inner)
+        later = qt.QPushButton('Set up later', inner)
         later.clicked.connect(lambda: panel.open_page(0))
         column.addWidget(later)
         column.addStretch(1)
@@ -169,7 +169,7 @@ class AIWizPage:
                     '4. Start or restart Codex in the terminal, then ask: What is open in FreeCAD?\n\n'
                     'No desktop app is required. Authentication does not prove CAD readiness. '
                     'CADWiz does not run paid inference during discovery or setup.')
-            self.download.setText('I don’t have it: get ' + name)
+            self.download.setText('Get ' + name)
             self.connect.setText('Connect ' + name)
         else:
             self.detail_title.setText('Which AI do you use?')

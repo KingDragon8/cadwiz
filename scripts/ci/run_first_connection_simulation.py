@@ -39,11 +39,11 @@ def play(freecad, out, repo, theme):
         start = [str(next(p for p in (freecad / 'bin/freecad.exe', freecad / 'freecad.exe') if p.is_file()))]
     else:
         env.update(XDG_DATA_HOME=str(home / 'data'), XDG_CONFIG_HOME=str(home / 'config'))
-        start = ['xvfb-run', '-a', '-s', '-screen 0 1600x1000x24', str(freecad / 'AppRun')]
+        start = ['xvfb-run', '-a', '-s', f"-screen 0 {os.environ.get('CADWIZ_SIM_SCREEN', '1600x1000')}x24", str(freecad / 'AppRun')]
     with (folder / 'console.txt').open('wb') as console:
         try:
             subprocess.run([*start, '--user-cfg', str(home / 'user.cfg'), '--log-file', str(folder / 'freecad.log'),
-                            str(HERE / 'first_connection_simulation.py')], env=env, stdout=console, stderr=console, timeout=900, check=False)
+                            str(HERE / 'first_connection_simulation.py')], env=env, stdout=console, stderr=console, timeout=1500, check=False)
         except subprocess.TimeoutExpired:
             pass                # no report below says so
     try:

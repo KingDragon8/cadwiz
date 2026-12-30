@@ -64,16 +64,16 @@ def build_help_page(panel, details=None):
             details.setTitle('Troubleshooting & report preview')
         details.setObjectName('CADWiz_Help_Details')
         details.hide()
-        toggle = W.QPushButton('Show troubleshooting & installation tools', inner)
+        toggle = W.QPushButton('Show troubleshooting tools', inner)
         toggle.setObjectName('CADWiz_Help_Troubleshooting')
         def expand():
             details.setVisible(not details.isVisible())
-            toggle.setText('Hide troubleshooting & installation tools' if details.isVisible()
-                           else 'Show troubleshooting & installation tools')
+            toggle.setText('Hide troubleshooting tools' if details.isVisible()
+                           else 'Show troubleshooting tools')
         toggle.clicked.connect(lambda _checked=False: expand())
         def report():
             details.show()
-            toggle.setText('Hide troubleshooting & installation tools')
+            toggle.setText('Hide troubleshooting tools')
             panel.setup.report()
             scroll.ensureWidgetVisible(details)
         section('CADWiz_Help_Screenshot', 'Report a problem — optional screenshot',
@@ -86,7 +86,7 @@ def build_help_page(panel, details=None):
     section('CADWiz_Help_Learn', 'Learn with CADWiz',
             'Get a demonstration, guided practice, or an explanation of a selected feature in your model.',
             'Open guided learning', panel.show_learning)
-    website = W.QPushButton('Website help: cadwiz.app/support', inner)
+    website = W.QPushButton('cadwiz.app/support', inner)
     website.setObjectName('CADWiz_Help_Website')
     website.clicked.connect(lambda _checked=False: webbrowser.open(SUPPORT_URL))
     layout.addWidget(website)

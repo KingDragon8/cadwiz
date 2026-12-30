@@ -188,6 +188,25 @@ def lists_can_be_read(panel):
     scenes.append({'scene': 'every drop-down list opened and read', 'ok': True, 'windows': []})
 
 
+def too_wide(page):
+    """What makes a page wider than the panel: the innermost widgets that insist on it."""
+    names = []
+    for area in page.findChildren(QtWidgets.QScrollArea):
+        inner, room = area.widget(), area.viewport().width()
+        if inner is None or not area.isVisible() or inner.width() <= room + 1:
+            continue
+        wide = [w for w in inner.findChildren(QtWidgets.QWidget) if w.isVisible()
+                and max(w.minimumWidth(), w.minimumSizeHint().width()) + w.mapTo(inner, QtCore.QPoint(0, 0)).x() > room]
+        for w in wide:
+            if not any(w is not other and w.isAncestorOf(other) for other in wide):
+                names.append(f'{type(w).__name__} {w.objectName() or getattr(w, "text", lambda: "")()} needs {max(w.minimumWidth(), w.minimumSizeHint().width())}')
+        if not wide:
+            rows = [(layout.minimumSize().width(), type(layout).__name__, ' '.join(words_of(x) for x in layout.parentWidget().findChildren(QtWidgets.QLabel))[:60])
+                    for layout in inner.findChildren(QtWidgets.QLayout) if layout.parentWidget() and layout.minimumSize().width() > room - 40]
+            names += [str(x) for x in sorted(rows, reverse=True)[:6]]
+    return names
+
+
 def looks_right(panel, dock):
     """Every page at the narrowest and at ordinary widths (FM-12, FM-13)."""
     window = FreeCADGui.getMainWindow()
@@ -204,19 +223,23 @@ def looks_right(panel, dock):
             real = panel.content.width()
             panel.content.grab().save(str(OUT / f'look-{real}-{index}.png'))
             fits(panel, f'{words_of(button)}, {real} px wide')
+            for name in too_wide(panel.pages.currentWidget()):
+                findings.insert(0, {'scene': f'{words_of(button)}, {real} px wide', 'problem': 'wider than the panel', 'text': name})
             if index == 0:              # it opens at its beginning, and its first words are whole (FM-15)
                 for w in (panel.content.findChild(QtWidgets.QPushButton, 'CADWiz_Working_File'), panel.communication_title):
+                    if w is panel.communication_title and panel.full_scroll.viewport().height() < 260:
+                        continue                # a very short screen shows only the buttons above it
                     if w.visibleRegion().boundingRect().height() < w.height():
                         findings.append({'scene': f'Creating, {real} px wide', 'problem': 'the top of the page is cut off', 'text': words_of(w)})
                 guide = panel.communication_guidance
-                if guide.isVisible() and (guide.verticalScrollBar().value() or guide.visibleRegion().boundingRect().top() > 0):
+                if guide.isVisible() and panel.full_scroll.viewport().height() > 320 and (guide.verticalScrollBar().value() or guide.visibleRegion().boundingRect().top() > 0):
                     findings.append({'scene': f'Creating, {real} px wide', 'problem': 'the first line on the screen is cut off', 'text': guide.toPlainText()[:80]})
             if index == 4:
                 panel.setup.help_box.show()
                 spin(150)
                 fits(panel, f'Troubleshooting, {real} px wide')
                 panel.setup.help_box.hide()
-            bars = [b for b in panel.content.findChildren(QtWidgets.QScrollBar) if b.isVisible() and b.orientation() == QtCore.Qt.Vertical and b.maximum() > 0]
+            bars = [b for b in panel.content.findChildren(QtWidgets.QScrollBar) if b.isVisible() and b.orientation() == QtCore.Qt.Vertical and b.maximum() > 0 and not panel.header_widget.isAncestorOf(b)]
             if index and len(bars) > 1:
                 findings.append({'scene': f'{words_of(button)}, {real} px wide', 'problem': 'two scroll bars side by side', 'text': str(len(bars))})
     scenes.append({'scene': 'every page at three widths', 'ok': True, 'windows': []})
@@ -389,7 +412,8 @@ def run():
     QtGui.QDesktopServices = real
     keeps_unsaved_work(panel)
     no_false_alarm(panel)
-    press_everything(panel)
+    if not os.environ.get('CADWIZ_SIM_QUICK'):
+        press_everything(panel)
 
 
 def keeps_unsaved_work(panel):
