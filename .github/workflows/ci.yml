@@ -262,7 +262,15 @@ jobs:
           if ((Get-FileHash $archive).Hash.ToLowerInvariant() -ne '4828741fc91ee37fafcdb97a1abacb18b04ba451ac4372d9ff7a7349b36f4d6d') { throw 'FreeCAD checksum mismatch' }
           & "$env:ProgramFiles\7-Zip\7z.exe" x $archive "-o$env:RUNNER_TEMP" -y | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'FreeCAD extraction failed' }
+          # This machine has no graphics card, and FreeCAD's 3D window needs one: draw in software.
+          $mesa = Join-Path $env:RUNNER_TEMP 'mesa.7z'
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z' -OutFile $mesa
+          if ((Get-FileHash $mesa).Hash.ToLowerInvariant() -ne '13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c') { throw 'Graphics driver checksum mismatch' }
+          & "$env:ProgramFiles\7-Zip\7z.exe" e $mesa "-o$env:RUNNER_TEMP\FreeCAD_1.1.4-Windows-x86_64-py311\bin" 'x64\*.dll' -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Graphics driver extraction failed' }
       - name: Every page, button and list, in the light and dark themes
+        env:
+          GALLIUM_DRIVER: llvmpipe
         run: python scripts/ci/run_first_connection_simulation.py "$env:RUNNER_TEMP\FreeCAD_1.1.4-Windows-x86_64-py311" first-connection
       - uses: actions/upload-artifact@v4
         if: always()

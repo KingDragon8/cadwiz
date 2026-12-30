@@ -31,8 +31,7 @@ def play(freecad, out, repo, theme):
         addon.symlink_to(repo)
     shutil.copyfile(next(freecad.rglob(f'PreferencePacks/{theme}/{theme}.cfg')), home / 'user.cfg')
     env = dict(os.environ, CI='true', HOME=str(home), FREECAD_USER_HOME=str(home / 'user'), CODEX_HOME=str(home / 'codex'),
-               CADWIZ_SETUP_DIR=str(home / 'setup'), CADWIZ_SIM_THEME=theme, CADWIZ_SIM_OUT=str(folder), LIBGL_ALWAYS_SOFTWARE='1',
-               QT_OPENGL='software' if WINDOWS else '')
+               CADWIZ_SETUP_DIR=str(home / 'setup'), CADWIZ_SIM_THEME=theme, CADWIZ_SIM_OUT=str(folder), LIBGL_ALWAYS_SOFTWARE='1')
     if WINDOWS:
         for name in ('APPDATA', 'LOCALAPPDATA', 'USERPROFILE'):
             (home / name).mkdir()
@@ -51,7 +50,7 @@ def play(freecad, out, repo, theme):
         report = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
     except OSError:
         print(f'FAIL: {theme}, FreeCAD did not finish the simulation')
-        print((folder / 'console.txt').read_text(encoding='utf-8', errors='replace')[-1500:])
+        print((folder / 'console.txt').read_text(encoding='utf-8', errors='replace')[-4000:])
         return False
     everything = next((s['windows'] for s in report['scenes'] if s['scene'] == 'press everything'), ['press everything did not finish'])
     print('PASS' if report['passed'] else 'FAIL', f"{theme}: {len(report['scenes'])} scenes, {everything[0]}, {len(report['findings'])} problems", flush=True)

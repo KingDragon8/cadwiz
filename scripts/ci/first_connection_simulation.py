@@ -271,6 +271,7 @@ def play(name, act, answers, expect=None):
     if answers:
         findings.append({'scene': name, 'problem': 'expected more windows', 'text': str(answers)})
     scenes.append({'scene': name, 'ok': ok, 'windows': shown})
+    print('played', name, flush=True)
 
 
 def run():
@@ -542,6 +543,7 @@ def press_everything(panel):
                     continue
                 pressed.add((model, place, label))
                 state['now'] = f'{model}, {place}: {label}'
+                print('press', state['now'], flush=True)
                 errors.clear()
                 try:
                     arrive()
