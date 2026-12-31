@@ -346,6 +346,7 @@ def run():
     codex_cli.find_command = lambda **_k: None
     codex = {'link': True, 'running': True, 'closes': True, 'closed': 0, 'connected': False, 'settings_when_closed': None}
     codex_app.takes_link = lambda: codex['link']
+    codex_app.on_this_system = lambda: True
     codex_app.running = lambda: codex['running']
     connection_control.reconnect = lambda _app: codex['connected']
 
@@ -452,7 +453,7 @@ def run():
     play('Codex has the settings but was not restarted', press, ['Continue'], lambda: codex['closed'] == 2 and codex_new_chat())
     codex.update(connected=True)
     opened.clear()
-    play('Codex, already connected', press, ['OK'], lambda: codex['closed'] == 2 and not opened)
+    play('Codex, already connected', press, [], lambda: codex['closed'] == 2 and opened[:1] == [codex_app.NEW_CHAT.replace('%20', ' ')])
     codex_is(running=False)
     play('Codex is not open', press, ['Continue'], lambda: codex['closed'] == 0 and codex_new_chat())
     codex_is()
@@ -496,6 +497,57 @@ def run():
     runtime_control.set_state(assistant_access=False)
     play('One press on Connect to Codex', page.quick_buttons['chatgpt'].click, ['Continue'],
          lambda: codex['closed'] == 1 and codex_new_chat() and panel.prefs.ai_app == 'chatgpt')
+    # As it is on a person's first evening: the AI connection still off, both apps open
+    runtime_control.set_state(assistant_access=False)
+    page.watch.found = {'claude': 'open', 'chatgpt': 'open'}
+    panel.open_page(0)
+    panel.open_page(3)
+    panel.refresh()
+    spin(300)
+    ok = not panel.header_details_toggle.isChecked() and page.quick_buttons['chatgpt'].isVisible() and page.page.currentIndex() == 0
+    panel.content.grab().save(str(OUT / 'found-connection-off.png'))
+    scenes.append({'scene': 'the button is in sight while the connection is off', 'ok': ok, 'windows': []})
+    if not ok:
+        findings.append({'scene': 'the button is in sight while the connection is off', 'problem': 'hidden or crowded out', 'text': ''})
+    # The one-app page must not keep the long page's height
+    page.choose('chatgpt', persist=False)
+    page.refresh()
+    spin(300)
+    parts = sorted((w for w in page.stack.currentWidget().children() if isinstance(w, QtWidgets.QWidget) and w.isVisible()), key=lambda w: w.y())
+    gap = max(b.y() - a.geometry().bottom() for a, b in zip(parts, parts[1:]))
+    if gap > 40:
+        findings.append({'scene': 'set up the Codex app', 'problem': 'blank gaps', 'text': f'{gap} px too tall'})
+    page.page.grab().save(str(OUT / 'one-app.png'))
+    # The CADWiz icon brings the last AI app along, once one has been connected
+    from freecad.CADWiz.integrations.cadwiz_plugin import connect_claude
+    started, real_connector = [], connect_claude.Connector
+
+    class Started:
+        busy, words, stage, app = True, 'Opening', 'opening', 'chatgpt'
+
+        def __init__(self, app):
+            started.append(app)
+
+        def poll(self, _connected):
+            return 'opening'
+
+        def cancel(self):
+            pass
+    connect_claude.Connector = Started
+    for name, app_seen, access, choice, expected in (
+            ('never connected', '', True, 'beside', []), ('connected before', 'chatgpt', True, 'beside', ['chatgpt']),
+            ('connection turned off', 'chatgpt', False, 'beside', []), ('user said only FreeCAD', 'chatgpt', True, 'no', [])):
+        started.clear()
+        panel.connector = None
+        page.recorded, panel.prefs.ai_beside = app_seen, choice
+        runtime_control.set_state(assistant_access=access)
+        panel.open_my_ai()
+        ok = started == expected
+        scenes.append({'scene': 'the icon opens my AI: ' + name, 'ok': ok, 'windows': []})
+        if not ok:
+            findings.append({'scene': 'the icon opens my AI: ' + name, 'problem': 'wrong app started', 'text': str(started)})
+    connect_claude.Connector, panel.connector, panel.prefs.ai_beside = real_connector, None, 'beside'
+    page.recorded = ''
     codex_is()
     choose('auto')
     play('No app chosen: CADWiz takes the open one', press, ['Continue'], lambda: codex_new_chat() and panel.prefs.ai_app == 'chatgpt')
@@ -638,7 +690,7 @@ def press_everything(panel):
     timer.setInterval(120)
     timer.timeout.connect(close_windows)
     timer.start()
-    choices = [c for c in panel.free_ai.stack.findChildren(QtWidgets.QPushButton) if c.objectName().startswith('CADWiz_AIWiz_Choose_')]
+    choices = [c for c in panel.free_ai.stack.box.findChildren(QtWidgets.QPushButton) if c.objectName().startswith('CADWiz_AIWiz_Choose_')]
     for model in ('no model', 'a model'):
         if model == 'a model':
             doc = FreeCAD.newDocument('Everything')

@@ -26,15 +26,45 @@ def connected_apps(bridge):
             if bridge.connected_to(key)]
 
 
-def landing_tab(path: Path, bridge=None):
-    """A saved successful handshake affects navigation, never grants tool access."""
-    if connected_apps(bridge):
-        return 1
+def landing_tab(bridge=None):
+    """Management once something is connected; until then, the page with the button to press."""
+    return 1 if connected_apps(bridge) else 0
+
+
+def last_connected(path: Path) -> str:
+    """The AI app that last checked in on this computer, or ''. Only ever set by a real connection."""
     try:
         record = json.loads(path.read_text(encoding='utf-8'))
-        return 1 if record.get('schema') == 1 and record.get('connection_seen') is True else 0
+        app = record.get('app') if record.get('schema') == 1 and record.get('connection_seen') is True else ''
+        return app if app in ('claude', 'chatgpt') else ''
     except (OSError, ValueError, AttributeError):
-        return 0
+        return ''
+
+
+class Pages:
+    """One page in sight, and only its own height. Qt's stack gives every page the longest one's height, as blank gaps."""
+
+    def __init__(self, qt, parent):
+        self.box = qt.QWidget(parent)
+        self.column = qt.QVBoxLayout(self.box)
+        self.column.setContentsMargins(0, 0, 0, 0)
+        self.pages, self.index = [], 0
+
+    def add(self, page):
+        self.column.addWidget(page)
+        page.setVisible(len(self.pages) == self.index)
+        self.pages.append(page)
+
+    def currentIndex(self):  # noqa: N802 - named as in Qt
+        return self.index
+
+    def currentWidget(self):  # noqa: N802
+        return self.pages[self.index]
+
+    def setCurrentIndex(self, index):  # noqa: N802
+        self.index = index
+        for number, page in enumerate(self.pages):
+            page.setVisible(number == index)
 
 
 class AIWizPage:
@@ -44,7 +74,7 @@ class AIWizPage:
         from .session import plugin_data_dir
         self.panel = panel
         self.record = plugin_data_dir() / 'aiwiz-onboarding.json'
-        self.recorded = landing_tab(self.record) == 1
+        self.recorded = last_connected(self.record)
         qt = panel.QtWidgets
         self.page = qt.QTabWidget(panel.full)
         self.page.setObjectName('CADWiz_AIWiz')
@@ -80,11 +110,11 @@ class AIWizPage:
         column.addWidget(self.quick)
         self.status = self.label(column, 'Choose your AI. We’ll guide you through the rest.', heading=True)
         self.watch = ai_here.Watch()
-        self.stack = qt.QStackedWidget(inner)
-        column.addWidget(self.stack)
-        choices = qt.QWidget(self.stack)
+        self.stack = Pages(qt, inner)
+        column.addWidget(self.stack.box)
+        choices = qt.QWidget(self.stack.box)
         rows = qt.QVBoxLayout(choices)
-        self.stack.addWidget(choices)
+        self.stack.add(choices)
         for key, title, description, button in (
             ('claude', 'Claude', 'Use Claude Desktop with your account.', 'Set up Claude'),
             ('chatgpt', 'Codex app (OpenAI)', 'Most people choose this one. The Codex app has its own window.', 'Set up the Codex app'),
@@ -101,9 +131,9 @@ class AIWizPage:
             action.clicked.connect(lambda _checked=False, route=key: self.choose(route))
             layout.addWidget(action)
             rows.addWidget(group)
-        detail = qt.QWidget(self.stack)
+        detail = qt.QWidget(self.stack.box)
         self.details = qt.QVBoxLayout(detail)
-        self.stack.addWidget(detail)
+        self.stack.add(detail)
         back = qt.QPushButton('Back to AI choices', detail)
         back.clicked.connect(lambda: self.stack.setCurrentIndex(0))
         self.details.addWidget(back)
@@ -128,7 +158,7 @@ class AIWizPage:
         column.addStretch(1)
         self.management = FreeAIPage(panel)
         self.page.addTab(self.management.page, 'AI Wiz Management')
-        self.page.setCurrentIndex(landing_tab(self.record, panel.bridge()))
+        self.page.setCurrentIndex(landing_tab(panel.bridge()))
         self.route = getattr(panel.prefs, 'ai_setup_route', '') or getattr(panel.prefs, 'ai_app', 'claude')
         self.cli_result = None
         self.cli_checked = 0.0
@@ -166,13 +196,13 @@ class AIWizPage:
                 self.check_cli()
             name, _url, supported = desktop_route(route)
             self.detail_title.setText('Let’s set up ' + name)
-            from . import claude_app
+            from . import claude_app, codex_app
             here = route == 'claude' and sys.platform in ('win32', 'darwin') and claude_app.installed()
             self.download.setVisible(not here)
             steps = [*([] if here else ['If you don’t have ' + name + ' yet, get it with the button below.']),
                      'Open ' + name + ' and sign in to your own account.',
                      *(['Press Connect Codex app, then Continue. CADWiz restarts Codex for you.',
-                        'Codex opens on a new chat with a question typed in. Press Enter.'] if route == 'chatgpt' else
+                        'Codex opens on a new chat with a question typed in. Press Enter.'] if route == 'chatgpt' and codex_app.on_this_system() else
                        ['Press Connect ' + name + ' and approve the setup.', 'Ask it: “What’s open in FreeCAD?”'])]
             self.detail_text.setText('\n'.join(f'{n}. {step}' for n, step in enumerate(steps, 1)) + '\n\n'
                                      'The connection status updates only after the assistant checks in. '
@@ -221,6 +251,16 @@ class AIWizPage:
         self.choose(route)
         self.connect_chosen()
 
+    def busy(self, words=''):
+        """Says what CADWiz is doing, on the page where the button was pressed."""
+        for button in self.quick_buttons.values():
+            button.setEnabled(not words)
+        self.connect.setEnabled(not words)
+        if words:
+            self.quick_text.setText(words)
+        else:
+            self.quick_order = None
+
     def to_top(self):
         bar = self.scroll.verticalScrollBar()
         self.panel.QtCore.QTimer.singleShot(0, lambda: bar.setValue(0))
@@ -231,7 +271,7 @@ class AIWizPage:
         order = ai_here.in_order(found)
         if (order, found) == self.quick_order:
             return
-        first = not self.quick_order or not self.quick_order[0]
+        first = not self.quick.isVisibleTo(self.page) or self.quick_order == ([], {})
         self.quick_order = (order, dict(found))
         self.quick.setVisible(bool(found))
         if not found:
@@ -265,17 +305,19 @@ class AIWizPage:
         self.status.setText(('CADWiz connector detected: ' + ', '.join(apps) +
                              '. This confirms a recent connector signal. To verify model access, '
                              'ask your assistant to inspect the open FreeCAD document.') if apps else
-                            'Or choose another way' if self.watch.found else 'Choose your AI. Nothing is connected right now.')
+                            'Or choose another way' if self.watch.found and self.stack.currentIndex() == 0 else '' if self.watch.found else 'Choose your AI. Nothing is connected right now.')
         if getattr(self, 'route', '') == 'codex_cli':
             from .codex_cli import connection_status
             self.check_cli()
             result = connection_status(self.cli_result, self.panel.bridge()) if self.cli_result else None
             self.status.setText(('Codex in a terminal: ' + result['state'] + '. ' + result['guidance'])
                                 if result else 'Checking for Codex in a terminal…')
-        if apps and not self.recorded:
+        bridge = self.panel.bridge()
+        now = [key for key in ('chatgpt', 'claude') if apps and bridge.connected_to(key)]
+        if now and self.recorded not in now:
             try:
-                atomic_write(self.record, json.dumps({'schema': 1, 'connection_seen': True}))
-                self.recorded = True
+                atomic_write(self.record, json.dumps({'schema': 1, 'connection_seen': True, 'app': now[0]}))
+                self.recorded = now[0]
             except (OSError, ValueError):
                 pass  # A status-cache failure must never prevent CAD work.
         self.management.refresh()

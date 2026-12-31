@@ -21,6 +21,8 @@ from typing import Any
 EXPLANATIONS = {"just_do_it": "Just do it", "short": "Short and plain", "teach": "Teach me as we go"}
 QUESTIONS = {"few": "A few, with defaults", "none": "None, use defaults"}
 BIG_CHANGES = {"ask": "Ask me first", "go_ahead": "Go ahead, I can go back"}
+#: What the CADWiz icon does besides FreeCAD, once an AI app has been connected.
+AI_BESIDE = {"beside": "Open it beside FreeCAD", "open": "Open it", "no": "Open only FreeCAD"}
 LICENCE_CHOICES = {"personal_ok": "Personal use is fine", "sellable_only": "Only ones I can sell"}
 QUALITIES = {"standard": "Standard", "fine": "Fine", "fast": "Fast"}
 TEXT_SIZES = (16, 18, 20, 22, 24)
@@ -53,6 +55,7 @@ class FounderPreferences:
     # The AI app he talks to
     ai_app: str = "auto"
     ai_setup_route: str = ""
+    ai_beside: str = "beside"
     # My workshop
     printers: list[Printer] = field(default_factory=lambda: [Printer("My printer")])
     default_printer: str = "My printer"
@@ -78,7 +81,7 @@ class FounderPreferences:
         if self.ai_setup_route not in ("", "claude", "chatgpt", "codex_cli", "free", "other"):
             raise ValueError("Choose a supported AI setup route")
         for name, allowed in (("explanations", EXPLANATIONS), ("questions", QUESTIONS), ("big_changes", BIG_CHANGES),
-                              ("licences", LICENCE_CHOICES), ("print_quality", QUALITIES), ("ai_app", AI_APPS)):
+                              ("licences", LICENCE_CHOICES), ("print_quality", QUALITIES), ("ai_app", AI_APPS), ("ai_beside", AI_BESIDE)):
             if getattr(self, name) not in allowed:
                 raise ValueError(f"{name} must be one of {', '.join(allowed)}")
         if self.text_px not in TEXT_SIZES:

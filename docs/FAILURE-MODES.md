@@ -25,6 +25,7 @@ problem and PASS on the fix.
 | FM-17 | With Codex open, the user pressed Connect the Codex app and nothing connected. Codex said it had no CADWiz tool. | Codex reads its connections only when it starts, and a chat keeps the tools it began with. CADWiz saved the setting and left the restart to the user. | FM-11 was fixed for Claude only; nobody asked whether Codex had the same fault. The simulation took "setting saved" as "connected". | Simulation: nine Codex scenes, starting with "Codex is open"; `tests/test_codex_app.py` on real Windows. The real Codex app is still a check by hand. | 1.2.3 | 1.2.4 |
 | FM-18 | "Your session runs in the cloud." The user asked Codex about FreeCAD in a chat that ran on OpenAI's computers, and had to work out which AI, which app and which mode to pick. | CADWiz told people to open the app themselves and listed five choices, without looking at what was on the computer. | We tested each choice, never whether a person would find the right one. | CADWiz finds the AI apps, offers the open one first, and opens a chat that runs on this computer. Simulation: "AI apps found", "One press on Connect to Codex" | 1.2.3 | 1.2.4 |
 | FM-19 | Found by us, not by a user: on Linux, the install command stopped with "Could not choose one FreeCAD". | FreeCAD's own Linux download keeps its Python inside one file, and the installer looked only for a Python outside it. Codex's saved command also pointed at a folder that is gone after FreeCAD closes. | Linux was tested with FreeCAD unpacked by hand, which no customer does. | `scripts/ci/linux_install_acceptance.py`: the website's own command, on a clean computer, with the real download; then FreeCAD opens CADWiz | 1.2.3 | 1.2.4 |
+| FM-20 | Found in the first real run on a desktop, before release: CADWiz opened on the management tab with no Connect button in sight; FreeCAD froze for about ten seconds while CADWiz looked for Codex; blank gaps on the setup page. | The page remembered an old connection as if it were live; the check ran in the window's own thread; Qt gave a short page the height of a long one. | The simulation always began with a new user and a quick answer. | Simulation: "the button is in sight while the connection is off", gaps measured; the wait no longer blocks the window. The real run is now a step before every release | 1.2.4 draft | 1.2.4 |
 
 ## Before any release
 
@@ -41,6 +42,7 @@ problem and PASS on the fix.
    real FreeCAD.
 
 10. When a fault is fixed for one AI app, the same fault is looked for in every other one.
+11. The final installer is run on a real computer, CADWiz is connected to the real AI app, and a question about FreeCAD is answered.
 
 ## What the simulation does not cover
 

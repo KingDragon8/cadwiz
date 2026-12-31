@@ -82,9 +82,9 @@ def test_a_popped_out_window_returns_to_the_main_screen_when_its_monitor_is_gone
 
 
 def test_the_wordmark_and_colours_are_the_approved_ones() -> None:
-    assert slim_panel.WORDMARK_BLUE == "#42A5F5"
+    assert (slim_panel.WORDMARK_INK, slim_panel.WORDMARK_BLUE) == ("#111318", "#2F7FF2")     # as on cadwiz.app
     source = (ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/slim_panel.py").read_text(encoding="utf-8")
-    assert 'QtWidgets.QLabel("CADWiz", header)' in source and 'QFont("Arial")' in source
+    assert slim_panel.TAGLINE == "Your smart CAD buddy" and 'QFont("Arial")' in source
     assert slim_panel.FOUNDER_BLUE != slim_panel.CLAUDE_ORANGE
     for removed in ("CADWiz_Key_Measurements", "Requirements", "Comments"):
         assert removed not in source, removed            # founder ruling 2026-10-18: none of these on the screen

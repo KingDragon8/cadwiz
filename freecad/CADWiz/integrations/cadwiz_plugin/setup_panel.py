@@ -34,6 +34,37 @@ def ask(panel, title, text, *choices):
     return next((name for name, button in buttons.items() if box.clickedButton() is button), None)
 
 
+def wait_for(panel, words, work):
+    """Do something slow without freezing FreeCAD, and say what it is."""
+    import threading
+    page = getattr(panel, "free_ai", None)
+    done = {}
+
+    def run():
+        try:
+            done["result"] = work()
+        except Exception as error:  # noqa: BLE001 - raised again below, in the window's own thread
+            done["error"] = error
+    thread = threading.Thread(target=run, name="cadwiz-setup-step", daemon=True)
+    loop, timer = panel.QtCore.QEventLoop(), panel.QtCore.QTimer()
+    timer.timeout.connect(lambda: None if thread.is_alive() else loop.quit())
+    if page is not None:
+        page.busy(words)
+    panel.connect_button.setEnabled(False)
+    thread.start()
+    timer.start(50)
+    try:
+        loop.exec() if hasattr(loop, "exec") else loop.exec_()
+    finally:
+        timer.stop()
+        panel.connect_button.setEnabled(True)
+        if page is not None:
+            page.busy()
+    if "error" in done:
+        raise done["error"]
+    return done.get("result")
+
+
 def select_app(panel, app) -> None:
     """One choice of AI app, everywhere it is shown."""
     panel.prefs.ai_app = app
@@ -71,7 +102,7 @@ def connect_claude_app(panel, bundle) -> None:
                 "If Claude is busy with something, let it finish first.\n\nWhen Claude opens, press Install.\n\n" + after)
         if ask(panel, "Add to Claude", text, "Continue") != "Continue":
             return
-        closed = claude_app.close()
+        closed = wait_for(panel, "Closing Claude…", claude_app.close)
         migrated = setup.migrate_legacy_claude(replace=old == "other")
     else:
         if qt.QMessageBox.question(panel.content, "Add to Claude", "Claude will open and show CADWiz. Press Install there.\n\n" + after +
@@ -97,12 +128,18 @@ def connect_codex_app(panel, info) -> None:
     from . import codex_app
     from .connect_claude import Connector
     from .connection_control import reconnect
+    from .side_by_side import follow
     qt = panel.QtWidgets
-    if setup.codex_has(info) and reconnect("chatgpt"):
-        qt.QMessageBox.information(panel.content, "Codex is connected",
-                                   "Codex can see FreeCAD. Start a new chat in Codex and ask: " + codex_app.QUESTION)
-        return
     link = codex_app.takes_link()
+
+    def new_chat():
+        return link and panel.QtGui.QDesktopServices.openUrl(panel.QtCore.QUrl(codex_app.NEW_CHAT, panel.QtCore.QUrl.StrictMode))
+    if setup.codex_has(info) and wait_for(panel, "Checking whether Codex is already connected…", lambda: reconnect("chatgpt")):
+        follow(panel, "chatgpt")
+        if not new_chat():
+            qt.QMessageBox.information(panel.content, "Codex is connected",
+                                       "Codex can see FreeCAD. Start a new chat in Codex and ask: " + codex_app.QUESTION)
+        return
     if not link and not codex_app.running():
         picked = ask(panel, "Connect Codex", "CADWiz can't find the Codex app on this computer.\n\nIf you don't have it, get it and sign in. "
                      "Then come back here and press Connect the Codex app again.\n\nIf you do have it, choose Connect anyway.",
@@ -118,11 +155,12 @@ def connect_codex_app(panel, info) -> None:
     if ask(panel, "Connect Codex", text + "\n\nCodex opens on a new chat with a question already typed in. Press Enter to send it.\n\n"
            "Your chats, models and other Codex settings are kept.", "Continue") != "Continue":
         return
-    closed = codex_app.close() if busy else True      # first, so Codex cannot write its settings over ours
+    closed = wait_for(panel, "Closing Codex…", codex_app.close) if busy else True      # first, so Codex cannot write its settings over ours
     try:
         setup.connect(info)
     finally:
-        opened = link and panel.QtGui.QDesktopServices.openUrl(panel.QtCore.QUrl(codex_app.NEW_CHAT, panel.QtCore.QUrl.StrictMode))
+        follow(panel, "chatgpt")
+        opened = new_chat()
     if not closed:
         qt.QMessageBox.information(panel.content, "Connect Codex", "Codex is still running with its old settings. Restart this computer, "
                                    "open FreeCAD and Codex, and start a new chat.")
@@ -189,7 +227,8 @@ def connect(panel) -> None:
                 raise ValueError("CW-SETUP-BUNDLE: A CADWiz file that Claude needs is missing. Install CADWiz again, then press Add to Claude.")
             connect_claude_app(panel, bundle)
         else:
-            connect_codex_app(panel, info) if app == "chatgpt" else connect_codex_terminal(panel, info)
+            from .codex_app import on_this_system
+            connect_codex_app(panel, info) if app == "chatgpt" and on_this_system() else connect_codex_terminal(panel, info)
     except Exception as error:
         show_problem(panel, "CADWiz connection", error)
 
@@ -205,7 +244,7 @@ def undo(panel) -> None:
             panel.QtWidgets.QMessageBox.information(panel.content, "Old Claude connector restored", "The previous CADWiz entry was restored. Uninstall the new CADWiz extension in Claude before restarting Claude to avoid duplicate connections. Other connectors and models were kept.")
             return
         setup.disconnect()
-        panel.QtWidgets.QMessageBox.information(panel.content, "Connection undone", "CADWiz's previous OpenAI entry was restored. Other settings and models were kept. Codex follows the next time it starts.")
+        panel.QtWidgets.QMessageBox.information(panel.content, "Connection undone", "CADWiz put Codex's settings back as they were. Your chats and models were not touched. Codex lets go the next time it starts.")
     except Exception as error:
         show_problem(panel, "Undo connection", error)
 
