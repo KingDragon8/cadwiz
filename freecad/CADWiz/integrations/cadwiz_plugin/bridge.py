@@ -41,6 +41,19 @@ def bridge_file(pid: int | None = None) -> Path:
     return plugin_data_dir() / "bridges" / f"{pid or os.getpid()}.json"
 
 
+def forget_closed_windows(folder: Path) -> None:
+    """Remove the connection files of FreeCADs that crashed and could not do it themselves. Only CADWiz's
+    own files, named after a process that has certainly ended."""
+    from .server import _process_exited
+    for path in folder.glob("*.json"):
+        try:
+            if path.stem.isdigit() and json.loads(path.read_text(encoding="utf-8")).get("pid") == int(path.stem) \
+                    and _process_exited(int(path.stem)):
+                path.unlink()
+        except (OSError, ValueError, AttributeError):
+            continue
+
+
 def app_of(client: str) -> str:
     """Which AI app a hello came from: "chatgpt" for ChatGPT and its Codex app,
     else "claude" -- every client before ORDER-2026-10-19-02 was Claude Desktop."""
@@ -136,6 +149,7 @@ class Bridge:
         self._thread.start()
         self.identity = {"port": self.port, "token": self.token, **{k: self.identity[k] for k in ("pid", "instance_id", "started_utc")}}
         self.info_path.parent.mkdir(parents=True, exist_ok=True)
+        forget_closed_windows(self.info_path.parent)
         from .install_setup import atomic_write
         atomic_write(self.info_path, json.dumps(self.identity))
         if os.name != 'nt':

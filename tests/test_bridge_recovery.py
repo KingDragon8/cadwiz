@@ -186,3 +186,48 @@ def test_corrupt_selection_never_becomes_implicit_edit_consent(tmp_path,value):
         assert not server.call('edit_object',{})['ok']
         assert not calls
     finally:b.stop()
+
+
+def _left_by_crashes(folder, count):
+    """The connection files of FreeCADs that ended without removing them."""
+    import subprocess
+    import sys
+    folder.mkdir(parents=True, exist_ok=True)
+    ended = subprocess.Popen([sys.executable, '-c', '']); ended.wait()
+    for number in range(count):
+        pid = ended.pid if number == 0 else 2_000_000_000 + number
+        (folder/f'{pid}.json').write_text(json.dumps({'port': 9, 'token': 'x', 'pid': pid, 'started_utc': f'2026-10-{number % 28 + 1:02}'}))
+
+
+def test_many_old_connection_files_do_not_delay_the_connection(tmp_path, monkeypatch):
+    """FM-22: 85 files from closed FreeCADs, two seconds each, kept Codex away for minutes."""
+    import time
+    b, _ = start(tmp_path)
+    try:
+        _left_by_crashes(tmp_path/'bridges', 85)
+        real = server._send
+        def slow(info, *rest, **more):
+            if info['port'] == 9:
+                time.sleep(0.2)
+                raise ConnectionRefusedError
+            return real(info, *rest, **more)
+        monkeypatch.setattr(server, '_send', slow)
+        began = time.monotonic()
+        assert server._bridge()['instance_id'] == b.identity['instance_id']
+        assert time.monotonic() - began < 3          # one after the other: 17 seconds
+    finally:
+        b.stop()
+
+
+def test_a_new_window_removes_only_files_of_windows_that_ended(tmp_path):
+    import os
+    folder = tmp_path/'bridges'
+    _left_by_crashes(folder, 6)
+    (folder/f'{os.getppid()}.json').write_text(json.dumps({'port': 9, 'token': 'x', 'pid': os.getppid()}))   # still running
+    (folder/'notes.json').write_text('{"pid": 5}')
+    (folder/'123.json').write_text('not ours')
+    b = Bridge(lambda tool, args: {'ok': True}, info_path=folder/f'{os.getpid()}.json').start()
+    try:
+        assert {p.name for p in folder.glob('*.json')} == {f'{os.getppid()}.json', f'{os.getpid()}.json', 'notes.json', '123.json'}
+    finally:
+        b.stop()
