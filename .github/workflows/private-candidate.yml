@@ -82,6 +82,11 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install pillow
+          $mesa = Join-Path $env:RUNNER_TEMP 'mesa.7z'
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z' -OutFile $mesa
+          if ((Get-FileHash $mesa).Hash.ToLowerInvariant() -ne '13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c') { throw 'Graphics driver checksum mismatch' }
+          & "$env:ProgramFiles\7-Zip\7z.exe" e $mesa "-o$env:CADWIZ_TEST_FREECAD_BIN" 'x64\*.dll' -y | Out-Null
+          $env:GALLIUM_DRIVER = 'llvmpipe'
           python scripts/ci/windows_installer_by_hand.py (Get-ChildItem windows-release/CADWiz-Setup-*.exe).FullName by-hand
           $code = $LASTEXITCODE
           Compress-Archive -Path by-hand/* -DestinationPath by-hand.zip
