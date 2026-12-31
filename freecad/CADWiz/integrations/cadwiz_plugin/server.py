@@ -166,6 +166,18 @@ def _alive(info: dict[str, Any]) -> bool:
         return False
 
 
+def _live() -> list[dict[str, Any]]:
+    """The FreeCAD windows that answer, newest first. All are asked at the same time: a file left by a
+    FreeCAD that crashed costs two seconds on Windows, and 85 of them kept Codex away for minutes (FM-22)."""
+    from concurrent.futures import ThreadPoolExecutor
+    bridges = _bridges()
+    if len(bridges) < 2:
+        return [info for info in bridges if _alive(info)]
+    client_name()                                     # found once, before the questions go out together
+    with ThreadPoolExecutor(max_workers=min(64, len(bridges))) as pool:
+        return [info for info, answers in zip(bridges, pool.map(_alive, bridges)) if answers]
+
+
 def _selected_window() -> dict[str, Any]:
     from .session import plugin_data_dir
     try:
@@ -224,7 +236,7 @@ def _resume_after_restart(previous: dict[str, Any], selected: dict[str, Any]) ->
     from .runtime_control import access_error
     if access_error():
         return None
-    live = [info for info in _bridges() if _alive(info)]
+    live = _live()
     if len(live) != 1 or not live[0].get('instance_id'):
         return None
     info = live[0]
@@ -280,7 +292,7 @@ def _bridge_locked() -> dict[str, Any] | None:
                 _chosen.update(info)
                 return _chosen
         return None
-    alive = [info for info in _bridges() if _alive(info)]
+    alive = _live()
     if len(alive) == 1:
         _chosen.update(alive[0])
         return _chosen
@@ -345,7 +357,7 @@ def call(tool: str, arguments: dict[str, Any], *, timeout: float = TIMEOUT_S) ->
 def _recovery_status() -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Authenticated discovery only. Never overwrites selection or changes documents."""
     selected = _selected_window() or _chosen
-    live = [info for info in _bridges() if _alive(info)]
+    live = _live()
     expected = (selected.get("document") or {}).get("file")
     if not expected:
         expected = next((d.get("file") for d in _chosen.get("documents", []) if d.get("active")), None)

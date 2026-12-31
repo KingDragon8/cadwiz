@@ -10,3 +10,5 @@
   side on one screen (Windows) and connects them. Settings can turn this off. Opening plain FreeCAD never starts an AI app.
 - **The Wiz can be seen, and he blinks.** A larger Wiz beside the name, in the panel and in the Windows installer.
 - **One Install button.** When Setup finds FreeCAD, there is one page: press Install, then Finish.
+- **Reconnecting takes seconds again.** On a computer with a long CADWiz history, an AI app could take minutes to find
+  FreeCAD after it was reopened. Old connection files no longer slow it down.

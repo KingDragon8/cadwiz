@@ -27,6 +27,7 @@ problem and PASS on the fix.
 | FM-19 | Found by us, not by a user: on Linux, the install command stopped with "Could not choose one FreeCAD". | FreeCAD's own Linux download keeps its Python inside one file, and the installer looked only for a Python outside it. Codex's saved command also pointed at a folder that is gone after FreeCAD closes. | Linux was tested with FreeCAD unpacked by hand, which no customer does. | `scripts/ci/linux_install_acceptance.py`: the website's own command, on a clean computer, with the real download; then FreeCAD opens CADWiz | 1.2.3 | 1.2.4 |
 | FM-20 | Found in the first real run on a desktop, before release: CADWiz opened on the management tab with no Connect button in sight; FreeCAD froze for about ten seconds while CADWiz looked for Codex; blank gaps on the setup page. | The page remembered an old connection as if it were live; the check ran in the window's own thread; Qt gave a short page the height of a long one. | The simulation always began with a new user and a quick answer. | Simulation: "the button is in sight while the connection is off", gaps measured; the wait no longer blocks the window. The real run is now a step before every release | 1.2.4 draft | 1.2.4 |
 | FM-21 | Found in our own pictures of Setup, before release: the page said "Click Next" with only an Install button, and the Wiz flashed white when he blinked. | Inno Setup adds its own last sentence; a changed picture is wiped before it is drawn. | Setup had only ever been tested without its window. | `scripts/ci/windows_installer_by_hand.py` presses the real buttons, measures the flash and keeps pictures | 1.2.4 draft | 1.2.4 |
+| FM-22 | Found in the second real run on a desktop, before release: after FreeCAD was reopened, Codex was open and set up, but CADWiz said "Not connected" for minutes. | Every FreeCAD that crashed leaves a small connection file. That computer had 85, and the connector asked them one after the other, about two seconds each. | Every test began on a computer with no history. | `tests/test_bridge_recovery.py`, with 85 old files; a new window also removes them | 1.2.3 or earlier | 1.2.4 |
 
 ## Before any release
 
@@ -45,6 +46,7 @@ problem and PASS on the fix.
 10. When a fault is fixed for one AI app, the same fault is looked for in every other one.
 11. The final installer is run on a real computer, CADWiz is connected to the real AI app, and a question about FreeCAD is answered.
 12. The Setup window itself is clicked through on Windows (`scripts/ci/windows_installer_by_hand.py`), and its pictures are looked at.
+13. The real run is done on a computer that has been used for months, and FreeCAD is closed and opened again in it.
 
 ## What the simulation does not cover
 
