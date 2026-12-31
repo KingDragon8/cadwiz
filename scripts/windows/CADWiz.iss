@@ -41,7 +41,7 @@ VersionInfoVersion={#AppVersion}.0
 
 [Messages]
 WelcomeLabel1=CADWiz
-WelcomeLabel2=Tell me what you want to make, and we'll build it together in FreeCAD.%n%nSetup finds FreeCAD for you and keeps a copy of any earlier CADWiz.%n%nSave your work and close FreeCAD, then press Next.
+WelcomeLabel2=Tell me what you want to make, and we'll build it together in FreeCAD.%n%nSetup finds FreeCAD for you and keeps a copy of any earlier CADWiz.%n%nSave your work and close FreeCAD, then press Install.
 FinishedHeadingLabel=CADWiz is ready
 FinishedLabel=Press Finish. FreeCAD opens with CADWiz beside your model.%n%nCADWiz finds the AI app on your computer. Press its button once and you are connected. After that, the CADWiz icon opens FreeCAD and your AI side by side.
 FinishedLabelNoIcons=Press Finish. FreeCAD opens with CADWiz beside your model.%n%nCADWiz finds the AI app on your computer. Press its button once and you are connected. After that, the CADWiz icon opens FreeCAD and your AI side by side.
@@ -67,7 +67,7 @@ var
   FreeCADPage: TInputFileWizardPage;
   DesktopChoice: TNewCheckBox;
   DataFolder, ResultFile, PythonExe, VerifiedFreeCAD: String;
-  PayloadReady, Installed: Boolean;
+  PayloadReady, Installed, AskWhere: Boolean;
   WizPictures: array of TBitmap;
   WizTimer: UINT_PTR;
   WizCallback: NativeInt;
@@ -190,27 +190,28 @@ begin
   Second := BrandWord('Wiz', First.Left + First.Width, First.Top, 28, $F27F2F, True);
   Line := BrandWord('Your smart CAD buddy', First.Left, First.Top + First.Height, 12, $6A5044, False);
   WizardForm.WelcomeLabel1.Visible := False;
-  WizardForm.WelcomeLabel2.Height := WizardForm.WelcomeLabel2.Top + WizardForm.WelcomeLabel2.Height - (Line.Top + Line.Height + ScaleY(18));
+  WizardForm.WelcomeLabel2.Height := DesktopChoice.Top - ScaleY(8) - (Line.Top + Line.Height + ScaleY(18));
   WizardForm.WelcomeLabel2.Top := Line.Top + Line.Height + ScaleY(18);
 end;
 
 procedure InitializeWizard;
 var Found: String;
 begin
-  PayloadReady := False; Installed := False;
+  PayloadReady := False; Installed := False; AskWhere := False;
   DataFolder := DataDir;
   ResultFile := ExpandConstant('{tmp}\setup-result.ini');
-  FreeCADPage := CreateInputFilePage(wpWelcome, 'Ready to install CADWiz',
-    'Check your FreeCAD installation',
-    'Setup detected the FreeCAD application below. If it is missing or different, choose FreeCAD.exe. No folder commands or repository settings are needed.');
+  FreeCADPage := CreateInputFilePage(wpWelcome, 'Where is FreeCAD?',
+    'CADWiz works inside FreeCAD',
+    'Setup could not find FreeCAD by itself. If you have it, choose FreeCAD.exe here. If not, get it free from freecad.org, install it, and open this Setup again.');
   FreeCADPage.Add('FreeCAD application:', 'FreeCAD|FreeCAD.exe', '.exe');
   DesktopChoice := TNewCheckBox.Create(WizardForm);
-  DesktopChoice.Parent := FreeCADPage.Surface;
-  DesktopChoice.Caption := 'Add a CADWiz desktop shortcut';
-  DesktopChoice.Left := FreeCADPage.Edits[0].Left;
-  DesktopChoice.Top := FreeCADPage.Edits[0].Top + FreeCADPage.Edits[0].Height + ScaleY(16);
-  DesktopChoice.Width := FreeCADPage.SurfaceWidth;
+  DesktopChoice.Parent := WizardForm.WelcomePage;
+  DesktopChoice.Caption := 'Add a CADWiz icon to my desktop';
+  DesktopChoice.Left := WizardForm.WelcomeLabel1.Left;
+  DesktopChoice.Width := WizardForm.WelcomeLabel1.Width;
   DesktopChoice.Height := ScaleY(24);
+  DesktopChoice.Top := WizardForm.WelcomePage.ClientHeight - DesktopChoice.Height - ScaleY(14);
+  DesktopChoice.Anchors := [akLeft, akBottom];
   DesktopChoice.Checked := ExpandConstant('{param:NODESKTOP|0}') <> '1';
   Found := ExpandConstant('{param:FREECADBIN|}');
   if Found <> '' then Found := AddBackslash(Found) + 'FreeCAD.exe';
@@ -223,9 +224,20 @@ begin
   if not WizardSilent then WizStarts;
 end;
 
+{ FreeCAD found and checked: one page, one Install button. }
+function FoundFreeCAD: Boolean;
+begin
+  Result := (FreeCADPage.Values[0] <> '') and not AskWhere;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = FreeCADPage.ID) and FoundFreeCAD and not WizardSilent;
+end;
+
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if CurPageID = FreeCADPage.ID then WizardForm.NextButton.Caption := '&Install CADWiz'
+  if (CurPageID = FreeCADPage.ID) or ((CurPageID = wpWelcome) and FoundFreeCAD) then WizardForm.NextButton.Caption := '&Install CADWiz'
   else if CurPageID = wpWelcome then WizardForm.NextButton.Caption := SetupMessage(msgButtonNext)
   else if CurPageID = wpFinished then WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish);
 end;
@@ -240,23 +252,29 @@ begin
   Result := Result and (Code = 0) and (GetIniString('result', 'ok', '0', ResultFile) = '1');
 end;
 
+function VerifyFreeCAD: Boolean;
+begin
+  Result := False;
+  VerifiedFreeCAD := FreeCADPage.Values[0];
+  PythonExe := ExtractFilePath(VerifiedFreeCAD) + 'python.exe';
+  if not FileExists(VerifiedFreeCAD) or not FileExists(PythonExe) then begin
+    SuppressibleMsgBox('FreeCAD was not found. Install FreeCAD 1.1 or newer from freecad.org, or use Browse to select FreeCAD.exe.', mbError, MB_OK, IDOK);
+    Exit;
+  end;
+  EnsurePayload;
+  WizardForm.StatusLabel.Caption := 'Verifying FreeCAD...';
+  Result := RunHelper('probe', '');
+  if not Result then
+    SuppressibleMsgBox(GetIniString('result', 'message', 'FreeCAD could not be verified. Repair FreeCAD or get help.', ResultFile), mbError, MB_OK, IDOK);
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if CurPageID = FreeCADPage.ID then begin
-    VerifiedFreeCAD := FreeCADPage.Values[0];
-    PythonExe := ExtractFilePath(VerifiedFreeCAD) + 'python.exe';
-    if not FileExists(VerifiedFreeCAD) or not FileExists(PythonExe) then begin
-      SuppressibleMsgBox('FreeCAD was not found. Install FreeCAD 1.1 or newer from freecad.org, or use Browse to select FreeCAD.exe.', mbError, MB_OK, IDOK);
-      Result := False; Exit;
-    end;
-    EnsurePayload;
-    WizardForm.StatusLabel.Caption := 'Verifying FreeCAD...';
-    if not RunHelper('probe', '') then begin
-      SuppressibleMsgBox(GetIniString('result', 'message', 'FreeCAD could not be verified. Repair FreeCAD or get help.', ResultFile), mbError, MB_OK, IDOK);
-      Result := False;
-    end;
-  end;
+  if CurPageID = FreeCADPage.ID then Result := VerifyFreeCAD
+  else if (CurPageID = wpWelcome) and FoundFreeCAD and not WizardSilent then
+    { When the FreeCAD it found will not do, the next page asks for another one. }
+    if not VerifyFreeCAD then AskWhere := True;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

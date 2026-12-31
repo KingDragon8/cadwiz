@@ -43,6 +43,7 @@ problem and PASS on the fix.
 
 10. When a fault is fixed for one AI app, the same fault is looked for in every other one.
 11. The final installer is run on a real computer, CADWiz is connected to the real AI app, and a question about FreeCAD is answered.
+12. The Setup window itself is clicked through on Windows (`scripts/ci/windows_installer_by_hand.py`), and its pictures are looked at.
 
 ## What the simulation does not cover
 
