@@ -67,6 +67,9 @@ def record_runtime(addon: Path, python: Path, freecad_version: str) -> dict:
     if not python.is_file() or not (addon / "integrations/cadwiz_plugin/server.py").is_file():
         raise ValueError("CW-SETUP-RUNTIME: FreeCAD's Python or CADWiz connector was not found. Open FreeCAD again.")
     info = {"version": VERSION, "python": str(python), "addon": str(addon), "freecad_version": freecad_version}
+    image = os.environ.get("APPIMAGE", "")
+    if sys.platform.startswith("linux") and Path(image).is_file() and python.is_relative_to(Path(os.environ.get("APPDIR") or "/nowhere").resolve()):
+        info["appimage"] = image        # its Python moves to a new folder at every start; the file itself stays
     atomic_write(data_dir() / "runtime.json", json.dumps(info, indent=2))
     return info
 
@@ -84,8 +87,9 @@ def runtime() -> dict:
 
 
 def server_values(info: dict) -> dict:
-    return {"command": info["python"],
-            "args": [str(Path(info["addon"]) / "integrations/cadwiz_plugin/offline_launcher.py")],
+    image = info.get("appimage")
+    return {"command": image or info["python"],
+            "args": [*(["python"] if image else []), str(Path(info["addon"]) / "integrations/cadwiz_plugin/offline_launcher.py")],
             "env": {"CADWIZ_CLIENT_APP": "codex_cli" if info.get("client_app") == "codex_cli" else "chatgpt"}, "startup_timeout_sec": 60, "tool_timeout_sec": 180}
 
 

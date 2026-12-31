@@ -18,6 +18,7 @@ from typing import Any
 
 from ...ai_freecad_core.cadwiz_screen.licences import read_licence
 from ...ai_freecad_core.cadwiz_screen.preferences import (
+    AI_BESIDE,
     BIG_CHANGES,
     EXPLANATIONS,
     LICENCE_CHOICES,
@@ -50,7 +51,7 @@ def usage_lines(rows: list[dict[str, Any]]) -> list[str]:
 
 CHATGPT_CONNECTED = "Codex connected"
 CHATGPT_NOT_CONNECTED = "Codex not connected"
-CHATGPT_TODO = ("Open Codex on this computer and ask what is open in FreeCAD. If it can't see FreeCAD, press Connect the Codex app. A Codex chat set to Cloud can't see this computer; choose Local.")
+CHATGPT_TODO = ("Open Codex on this computer and ask what is open in FreeCAD. If it can't see FreeCAD, press Connect the Codex app. The chat must be set to This computer; one that runs in the cloud can't see FreeCAD.")
 #: What to tell people about their AI app's questions: which answers are safe to make permanent.
 APPROVAL_ADVICE = (
     "When your AI app asks permission\n"
@@ -646,6 +647,8 @@ class SetupPage:
         how_form.addRow("Explanations", self.explanations)
         how_form.addRow("Questions before building", self.questions)
         how_form.addRow("Before big changes", self.big_changes)
+        self.ai_beside = self._combo(how, AI_BESIDE, "CADWiz_Setup_AI_Beside")
+        how_form.addRow("My AI, with the CADWiz icon", self.ai_beside)
         column.addWidget(how)
 
         models, m_col = panel._section(inner, "Models and licences")
@@ -877,6 +880,7 @@ class SetupPage:
         self.explanations.setCurrentIndex(list(EXPLANATIONS).index(prefs.explanations))
         self.questions.setCurrentIndex(list(QUESTIONS).index(prefs.questions))
         self.big_changes.setCurrentIndex(list(BIG_CHANGES).index(prefs.big_changes))
+        self.ai_beside.setCurrentIndex(list(AI_BESIDE).index(prefs.ai_beside))
         self.licences.setCurrentIndex(list(LICENCE_CHOICES).index(prefs.licences))
         for site, box in self.sites.items():
             box.setChecked(site in prefs.model_sites)
@@ -990,6 +994,7 @@ class SetupPage:
                 slicer=self.slicer.text().strip(), inches_first=self.units.currentIndex() == 0,
                 text_px=TEXT_SIZES[self.text_size.currentIndex()], explanations=list(EXPLANATIONS)[self.explanations.currentIndex()],
                 questions=list(QUESTIONS)[self.questions.currentIndex()], big_changes=list(BIG_CHANGES)[self.big_changes.currentIndex()],
+                ai_beside=list(AI_BESIDE)[self.ai_beside.currentIndex()],
                 licences=list(LICENCE_CHOICES)[self.licences.currentIndex()],
                 model_sites=[site for site, box in self.sites.items() if box.isChecked()] or list(MODEL_SITES),
                 project_folder=self._folder or "", versions_shown=self.versions_shown.value())

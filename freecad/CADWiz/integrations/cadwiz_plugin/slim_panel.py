@@ -53,7 +53,7 @@ from ...ai_freecad_core.visual_communications.contracts import VisualMarkAuthor,
 
 # ---- colours and words ------------------------------------------------------------------
 GREEN, RED, GREY, AMBER = "#1E8E3E", "#D93025", "#5F6670", "#E37400"
-WORDMARK_BLUE = "#42A5F5"           # founder's choice 2026-10-18: the light demo blue
+WORDMARK_INK, WORDMARK_BLUE = "#111318", "#2F7FF2"     # CAD and Wiz, as on cadwiz.app (founder, 2026-12-30)
 FOUNDER_BLUE = "#1565C0"
 CLAUDE_ORANGE = "#E8710A"
 BROKEN_RED = "#D93025"
@@ -178,13 +178,14 @@ LOWER_MAX_SHARE = 0.4
 THUMB_SIZE = (80, 60)
 # More room for the picture (ORDER-2026-10-19-05): a smaller header, and the two
 # sections under the picture folded to one line each until he opens them.
-HEADER_WIZ_PX = 48
+HEADER_WIZ_PX = 96                  # he is the logo: seen at a glance, eyes and all (founder, 2026-12-30)
 # Windows gives every button a least width of about 100 px on his screen, so
 # "Top" took the room of "Highlight" and the marking buttons wrapped into four
 # rows (FreeCAD's own theme sets that least width; CADWiz's style lifts it for
 # these buttons). View and marking buttons are sized to their own words instead.
 SNUG_PAD = 9
-WORDMARK_PX = 28
+WORDMARK_PX = 34
+TAGLINE = "Your smart CAD buddy"
 FOLDS = {"problems": "Problems and fixes", "versions": "Model History"}
 
 EXAMPLE_SENTENCES = (
@@ -522,7 +523,7 @@ class WizPlayer:
                 self._queue = list(range(14, 27))
                 self._after = "drowsy"
                 self._step()
-            elif random.random() < 0.18:
+            elif random.random() < 0.3:          # about every three seconds, as people do
                 self._play("blink_twice" if random.random() < 0.25 else "blink", then="awake")
         elif self.state == "drowsy" and quiet > SLEEP_AFTER_S:
             self._queue = list(range(27, 40))
@@ -740,16 +741,25 @@ class _Panel:
         header_column.addLayout(row)
         self.wiz = QtWidgets.QLabel(header)
         self.wiz.setObjectName("CADWiz_Wiz")
-        # Smaller than it was (64 px, 34 px type) so the picture gets the room (ORDER-2026-10-19-05).
         self.wiz.setFixedSize(HEADER_WIZ_PX, HEADER_WIZ_PX)
         self.wiz.setAccessibleName("the Wiz")
         self.wiz_player = WizPlayer(self.wiz, HEADER_WIZ_PX)
         row.addWidget(self.wiz, 0, QtCore.Qt.AlignVCenter)
-        wordmark = QtWidgets.QLabel("CADWiz", header)
+        wordmark = QtWidgets.QLabel(f'<span style="color:{WORDMARK_INK}">CAD</span><span style="color:{WORDMARK_BLUE}">Wiz</span>', header)
         wordmark.setObjectName("CADWiz_Wordmark")
         # In the style, not a font: the panel's own QLabel size overrules a font (FM-12).
-        wordmark.setStyleSheet(f"color: {WORDMARK_BLUE}; font-size: {WORDMARK_PX}px; font-weight: 700;")
-        row.addWidget(wordmark, 0, QtCore.Qt.AlignVCenter)
+        wordmark.setStyleSheet(f"font-size: {WORDMARK_PX}px; font-weight: 700;")
+        words = QtWidgets.QVBoxLayout()
+        words.setSpacing(0)
+        words.addStretch(1)
+        words.addWidget(wordmark)
+        tagline = QtWidgets.QLabel(TAGLINE, header)
+        tagline.setObjectName("CADWiz_Tagline")
+        tagline.setWordWrap(True)
+        tagline.setStyleSheet("font-size: 14px; color: #44506a;")
+        words.addWidget(tagline)
+        words.addStretch(1)
+        row.addLayout(words, 1)
         # On a short screen this scrolls inside its own box; it never squeezes the page or its words.
         self.header_details = QtWidgets.QScrollArea(header)
         self.header_details.setWidgetResizable(True)
@@ -812,12 +822,15 @@ class _Panel:
         setup_actions.addWidget(self.connect_button)
         setup_actions.addWidget(self.undo_connection_button)
         self.actions_widget = actions_widget            # below the details, so a short screen never hides the button
-        row.addStretch(1)
+        corner = QtWidgets.QVBoxLayout()
+        corner.setSpacing(6)
+        row.addLayout(corner)
+        row.setAlignment(corner, QtCore.Qt.AlignTop)
         for key, press in (("pop_out", lambda: self.host.toggle_floating()), ("collapse", lambda: self.host.collapse())):
             button = _button(QtWidgets, key, header)
             button.setProperty("role", "quiet")
             button.clicked.connect(lambda _c=False, do=press: do())
-            row.addWidget(button, 0, QtCore.Qt.AlignVCenter)
+            corner.addWidget(button)
             setattr(self, {"pop_out": "pop_button", "collapse": "collapse_button"}[key], button)
         self.header_details_toggle = QtWidgets.QPushButton('Details', header)
         self.header_details_toggle.setObjectName('CADWiz_Connection_Details')
@@ -1183,6 +1196,7 @@ class _Panel:
         self.pages.setCurrentIndex(index)
         self.mark_toolbar.setVisible(index == 0 and not self.strip.isVisible())
         self.header_details_toggle.setChecked(self._details_wanted(bool(getattr(self, "_was_connected", False)), index))
+        self._details_state = None          # the next refresh knows more
         self.actions_widget.setVisible(index != 0)
         self.working_button.setVisible(index == 0)
         # Creating scrolls with the panel; the other pages scroll themselves, so they ask for no height.
@@ -1290,8 +1304,22 @@ class _Panel:
 
     def _page_offers(self, connected: bool, page: int) -> bool:
         """Connect your AI is showing a button for an app it found, and nothing has been pressed yet."""
-        found = bool(getattr(getattr(getattr(self, "free_ai", None), "watch", None), "found", None))
+        ai = getattr(self, "free_ai", None)
+        found = bool(getattr(getattr(ai, "watch", None), "found", None)) and ai.page.currentIndex() == 0
         return page == 3 and not connected and found and getattr(self, "connector", None) is None
+
+    def open_my_ai(self) -> None:
+        """The CADWiz icon opens the AI app too, when the user has connected one and left the connection on."""
+        from .connect_claude import Connector
+        from .runtime_control import access_error
+        from .side_by_side import follow
+        app = self.free_ai.recorded
+        if not app or access_error() or getattr(self.prefs, "ai_beside", "beside") == "no" or self.connector is not None:
+            return
+        from .setup_panel import select_app
+        select_app(self, app)
+        self.connector = Connector(app=app)
+        follow(self, app)
 
     def undo_connection(self) -> None:
         from .setup_panel import undo

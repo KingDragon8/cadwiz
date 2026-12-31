@@ -107,6 +107,14 @@ def ensure_dock() -> Any:
     return dock
 
 
+def _open_my_ai(dock: Any) -> None:
+    """Started from the CADWiz icon, not as plain FreeCAD: bring the user's AI app along."""
+    qt_core, qt_widgets = import_module("PySide.QtCore"), import_module("PySide.QtWidgets")
+    panel = next((w._cadwiz_panel for w in (dock.widget(), *dock.findChildren(qt_widgets.QWidget)) if hasattr(w, "_cadwiz_panel")), None)
+    if panel is not None:
+        qt_core.QTimer.singleShot(1500, panel.open_my_ai)
+
+
 def show_panel() -> Any:
     from .runtime_control import load
     if not load()['enabled']:
@@ -114,6 +122,8 @@ def show_panel() -> Any:
     try:
         dock = ensure_dock()
         dock.show()
+        if os.environ.pop("CADWIZ_OPENED_BY_ICON", ""):
+            _open_my_ai(dock)
         return dock
     except Exception as error:  # noqa: BLE001 - FreeCAD must still start; the CADWiz workbench brings it back
         print(f"CADWiz: the panel could not be shown: {type(error).__name__}: {error}")

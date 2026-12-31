@@ -118,6 +118,15 @@ jobs:
         run: |
           cd "$CADWIZ_PACKAGE_ROOT"
           "$CADWIZ_TEST_FREECAD_PYTHON" scripts/ci/native_bridge_recovery_check.py
+      - name: Clean Linux install the way the website says, then the real FreeCAD opens it
+        if: runner.os == 'Linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libegl1 libgl1 libopengl0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-xinerama0 > /dev/null
+          archive=$(find "$RUNNER_TEMP" -name 'cadwiz-*.zip' -path '*distribution*' | head -n 1)
+          test -n "$archive"
+          python "$CADWIZ_PACKAGE_ROOT/scripts/ci/linux_install_acceptance.py" "$RUNNER_TEMP/$CADWIZ_FREECAD_ASSET" "$archive" "$RUNNER_TEMP/linux-acceptance"
       - name: Clean Mac install, upgrade and isolated GUI restart
         if: runner.os == 'macOS'
         run: |

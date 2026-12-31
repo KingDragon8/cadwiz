@@ -14,6 +14,23 @@ prepare_app() {
     export PYTHONPATH="$(dirname "$module")${PYTHONPATH:+:$PYTHONPATH}"
   fi
 }
+# FreeCAD's own Linux download is one AppImage file. It carries its Python inside and
+# can run it for us; the folder with FreeCAD's module is only known once it is running.
+appimage_python() {
+  local image="$1"; shift
+  "$image" python -c 'import os, runpy, sys
+sys.path.insert(0, os.environ["PATH_TO_FREECAD_LIBDIR"])
+sys.argv = sys.argv[1:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name="__main__")' "$@"
+}
+appimage_works() {
+  [ -x "$1" ] && "$1" python -c 'import os, sys
+sys.path.insert(0, os.environ["PATH_TO_FREECAD_LIBDIR"])
+import FreeCAD
+assert tuple(map(int, FreeCAD.Version()[:2])) >= (1, 1)' >/dev/null 2>&1
+}
+INSTALLER="$REPO/freecad/CADWiz/integrations/cadwiz_plugin/installation.py"
 if [ "${1:-}" = --source ]; then
   fail '--source no longer modifies assistant settings. Use Connect your AI after installing the workbench.'
 fi
@@ -23,7 +40,12 @@ fi
 if [ -n "${FREECAD_PY:-}" ]; then
   [ -x "$FREECAD_PY" ] || fail 'FREECAD_PY is not executable.'
   selected="$FREECAD_PY"
-  case "$selected" in *.app/*) prepare_app "${selected%%.app/*}.app" ;; esac
+  case "$selected" in
+    *.app/*) prepare_app "${selected%%.app/*}.app" ;;
+    *) # An unpacked AppImage keeps FreeCAD's module beside, not inside, its Python
+      lib="$(cd "$(dirname "$selected")/.." && pwd)/lib"
+      if [ -f "$lib/FreeCAD.so" ]; then export PYTHONPATH="$lib${PYTHONPATH:+:$PYTHONPATH}"; fi ;;
+  esac
 else
   matches=()
   case "$(uname -s)" in
@@ -48,6 +70,11 @@ else
       done
       ;;
     Linux)
+      if [ -n "${FREECAD_APP:-}" ]; then
+        appimage_works "$FREECAD_APP" || fail "FreeCAD 1.1 or newer did not start from $FREECAD_APP. Check that the file may be run as a program (Properties, Permissions). Nothing was changed."
+        appimage_python "$FREECAD_APP" "$INSTALLER" --source "$REPO" "$@"
+        exit
+      fi
       for name in freecad-python python3; do
         candidate="$(command -v "$name" || true)"
         if [ -n "$candidate" ] && "$candidate" -c 'import FreeCAD; assert tuple(map(int, FreeCAD.Version()[:2])) >= (1,1)' >/dev/null 2>&1; then
@@ -55,6 +82,21 @@ else
           break
         fi
       done
+      if [ "${#matches[@]}" -eq 0 ]; then
+        # Newest first. Every FreeCAD 1.1 keeps its add-ons in the same folder.
+        places=()
+        for place in "$PWD" "$REPO/.." "$HOME/Downloads" "$HOME/Applications" "$HOME/Desktop" "$HOME/.local/bin" "$HOME/bin" "$HOME" /opt /usr/local/bin; do
+          if [ -d "$place" ]; then places+=("$place"); fi
+        done
+        while IFS= read -r image; do
+          if appimage_works "$image"; then
+            printf 'Using %s\n' "$image"
+            appimage_python "$image" "$INSTALLER" --source "$REPO" "$@"
+            exit
+          fi
+        done < <(find "${places[@]}" -maxdepth 2 -type f -iname '*freecad*.appimage' -printf '%T@ %p\n' 2>/dev/null | sort -rnu | cut -d' ' -f2-)
+        fail 'Could not find FreeCAD 1.1 or newer. If FreeCAD is an AppImage, run: FREECAD_APP=/path/to/FreeCAD.AppImage bash scripts/install.sh   Otherwise set FREECAD_PY to its Python. Nothing was changed.'
+      fi
       ;;
     *) fail 'Use the Windows Setup.exe on Windows.' ;;
   esac
@@ -62,4 +104,4 @@ else
   selected="${matches[0]}"
   case "$selected" in *.app/*) export PYTHONPATH="${original_pythonpath:-}"; prepare_app "${selected%%.app/*}.app" ;; esac
 fi
-exec "$selected" "$REPO/freecad/CADWiz/integrations/cadwiz_plugin/installation.py" --source "$REPO" "$@"
+exec "$selected" "$INSTALLER" --source "$REPO" "$@"

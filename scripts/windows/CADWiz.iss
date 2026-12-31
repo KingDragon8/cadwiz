@@ -30,6 +30,8 @@ CloseApplications=no
 RestartApplications=no
 OutputDir={#OutputPath}
 OutputBaseFilename=CADWiz-Setup-{#AppVersion}
+WizardImageFile={#SourceRoot}\scripts\windows\art\open.bmp
+WizardSmallImageFile={#SourceRoot}\scripts\windows\art\small.png
 SetupIconFile={#SourceRoot}\freecad\CADWiz\Resources\icons\cadwiz.ico
 Compression=lzma2
 SolidCompression=yes
@@ -38,11 +40,11 @@ SetupMutex=Local\CADWizSetup
 VersionInfoVersion={#AppVersion}.0
 
 [Messages]
-WelcomeLabel1=CADWiz for FreeCAD
-WelcomeLabel2=Create, mark and edit your models with your AI assistant.%n%nSetup finds FreeCAD, verifies its add-on folder and keeps recovery copies when upgrading.%n%nSave your work and close FreeCAD before continuing.
-FinishedHeadingLabel=CADWiz is installed
-FinishedLabel=Leave Open FreeCAD with CADWiz selected below.%n%nFor a new connection, Connect your AI opens automatically. Choose your AI there and follow the guided connection steps. Sign-in and permissions remain yours to approve.
-FinishedLabelNoIcons=Leave Open FreeCAD with CADWiz selected below.%n%nFor a new connection, Connect your AI opens automatically. Choose your AI there and follow the guided connection steps. Sign-in and permissions remain yours to approve.
+WelcomeLabel1=CADWiz
+WelcomeLabel2=Tell me what you want to make, and we'll build it together in FreeCAD.%n%nSetup finds FreeCAD for you and keeps a copy of any earlier CADWiz.%n%nSave your work and close FreeCAD, then press Next.
+FinishedHeadingLabel=CADWiz is ready
+FinishedLabel=Press Finish. FreeCAD opens with CADWiz beside your model.%n%nCADWiz finds the AI app on your computer. Press its button once and you are connected. After that, the CADWiz icon opens FreeCAD and your AI side by side.
+FinishedLabelNoIcons=Press Finish. FreeCAD opens with CADWiz beside your model.%n%nCADWiz finds the AI app on your computer. Press its button once and you are connected. After that, the CADWiz icon opens FreeCAD and your AI side by side.
 ButtonInstall=Install CADWiz
 
 [Files]
@@ -55,6 +57,7 @@ Source: "{#SourceRoot}\LICENSE"; DestDir: "{tmp}\payload"; Flags: dontcopy
 Source: "{#SourceRoot}\README.md"; DestDir: "{tmp}\payload"; Flags: dontcopy
 Source: "{#SourceRoot}\THIRD-PARTY-NOTICES.md"; DestDir: "{tmp}\payload"; Flags: dontcopy
 Source: "{#SourceRoot}\freecad\*"; DestDir: "{tmp}\payload\freecad"; Excludes: "__pycache__,*.pyc,*.pyo"; Flags: dontcopy recursesubdirs createallsubdirs
+Source: "art\*.bmp"; Flags: dontcopy
 
 [Run]
 Filename: "{code:GetFreeCADExe}"; Parameters: """{code:GetManager}"" --open"; WorkingDir: "{code:GetFreeCADDirectory}"; Description: "Open FreeCAD with CADWiz"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: CanOpenFreeCAD
@@ -65,6 +68,72 @@ var
   DesktopChoice: TNewCheckBox;
   DataFolder, ResultFile, PythonExe, VerifiedFreeCAD: String;
   PayloadReady, Installed: Boolean;
+  WizPictures: array of TBitmap;
+  WizTimer: UINT_PTR;
+  WizCallback: NativeInt;
+  WizStep: Integer;
+
+{ The Wiz wakes up, then blinks. Six approved pictures, changed by a timer. }
+function SetTimer(hWnd: HWND; nIDEvent: UINT_PTR; uElapse: UINT; lpTimerFunc: NativeInt): UINT_PTR;
+external 'SetTimer@user32.dll stdcall';
+function KillTimer(hWnd: HWND; nIDEvent: UINT_PTR): BOOL;
+external 'KillTimer@user32.dll stdcall';
+
+procedure WizStops;
+begin
+  if WizTimer <> 0 then KillTimer(0, WizTimer);
+  WizTimer := 0;
+end;
+
+procedure WizMoves(Arg1: HWND; Arg2: UINT; Arg3: UINT_PTR; Arg4: DWORD);
+var Picture: Integer; Pause: UINT;
+begin
+  WizStops;
+  if WizardForm = nil then Exit;
+  Pause := 90;
+  case WizStep of
+    0: begin Picture := 0; Pause := 700; end;
+    1: begin Picture := 1; Pause := 160; end;
+    2: begin Picture := 2; Pause := 160; end;
+    3: begin Picture := 3; Pause := 2600; end;
+    4, 6: Picture := 4;
+    5: begin Picture := 5; Pause := 130; end;
+    7: begin Picture := 3; Pause := 220; end;
+    8, 10: Picture := 4;
+    9: begin Picture := 5; Pause := 130; end;
+  else begin Picture := 3; Pause := 3200; end;
+  end;
+  WizardForm.WizardBitmapImage.Bitmap := WizPictures[Picture];
+  WizardForm.WizardBitmapImage2.Bitmap := WizPictures[Picture];
+  WizStep := WizStep + 1;
+  if WizStep > 11 then WizStep := 4;
+  WizTimer := SetTimer(0, 0, Pause, WizCallback);
+end;
+
+procedure WizStarts;
+var Names: TArrayOfString; I: Integer;
+begin
+  { A picture that will not load must never stop an installation. }
+  try
+    Names := ['wake0', 'wake1', 'wake2', 'open', 'half', 'shut'];
+    SetArrayLength(WizPictures, GetArrayLength(Names));
+    for I := 0 to GetArrayLength(Names) - 1 do begin
+      ExtractTemporaryFile(Names[I] + '.bmp');
+      WizPictures[I] := TBitmap.Create;
+      WizPictures[I].LoadFromFile(ExpandConstant('{tmp}\') + Names[I] + '.bmp');
+    end;
+    WizStep := 0;
+    WizCallback := CreateCallback(@WizMoves);
+    WizTimer := SetTimer(0, 0, 50, WizCallback);
+  except
+    Log('The Wiz stands still: ' + GetExceptionMessage);
+  end;
+end;
+
+procedure DeinitializeSetup;
+begin
+  WizStops;
+end;
 
 function Quoted(const Value: String): String;
 begin
@@ -99,6 +168,32 @@ begin
   end;
 end;
 
+function BrandWord(const Text: String; Left, Top, Size, Color: Integer; Bold: Boolean): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := WizardForm.WelcomePage;
+  Result.AutoSize := True;
+  Result.Font.Name := 'Segoe UI';
+  Result.Font.Size := Size;
+  Result.Font.Color := Color;
+  if Bold then Result.Font.Style := [fsBold];
+  Result.Caption := Text;
+  Result.Left := Left;
+  Result.Top := Top;
+end;
+
+{ CAD in ink and Wiz in blue, as on cadwiz.app, to the right of the Wiz. Colours are BGR. }
+procedure WriteTheName;
+var First, Second, Line: TNewStaticText;
+begin
+  First := BrandWord('CAD', WizardForm.WelcomeLabel1.Left, WizardForm.WelcomeLabel1.Top, 28, $181311, True);
+  Second := BrandWord('Wiz', First.Left + First.Width, First.Top, 28, $F27F2F, True);
+  Line := BrandWord('Your smart CAD buddy', First.Left, First.Top + First.Height, 12, $6A5044, False);
+  WizardForm.WelcomeLabel1.Visible := False;
+  WizardForm.WelcomeLabel2.Height := WizardForm.WelcomeLabel2.Top + WizardForm.WelcomeLabel2.Height - (Line.Top + Line.Height + ScaleY(18));
+  WizardForm.WelcomeLabel2.Top := Line.Top + Line.Height + ScaleY(18);
+end;
+
 procedure InitializeWizard;
 var Found: String;
 begin
@@ -124,6 +219,8 @@ begin
   if Found = '' then Found := Candidate(ExpandConstant('{commonpf64}'));
   if Found = '' then Found := Candidate(ExpandConstant('{localappdata}\Programs'));
   FreeCADPage.Values[0] := Found;
+  WriteTheName;
+  if not WizardSilent then WizStarts;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

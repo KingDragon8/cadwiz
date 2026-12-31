@@ -24,6 +24,11 @@ def is_the_app(path: str) -> bool:
                for folder, following in zip(parts, parts[1:]))
 
 
+def on_this_system() -> bool:
+    """OpenAI makes the Codex app for Windows and Mac. On Linux there is Codex in a terminal."""
+    return not sys.platform.startswith("linux")
+
+
 def running() -> bool:
     if sys.platform == "win32":
         try:

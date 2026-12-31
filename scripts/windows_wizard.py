@@ -140,7 +140,7 @@ def perform(args):
         import subprocess
         backend = core(data)
         if not backend.running_freecad():
-            subprocess.Popen([str(Path(sys.executable).with_name('FreeCAD.exe'))])
+            subprocess.Popen([str(Path(sys.executable).with_name('FreeCAD.exe'))], env=dict(os.environ, CADWIZ_OPENED_BY_ICON='1'))
         return {'message': 'Use the running FreeCAD window.'}
     if args.remove:
         return remove(data, args.yes)
