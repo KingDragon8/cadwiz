@@ -1182,7 +1182,7 @@ class _Panel:
     def open_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
         self.mark_toolbar.setVisible(index == 0 and not self.strip.isVisible())
-        self.header_details_toggle.setChecked(index == 3 and not getattr(self, "_was_connected", False))
+        self.header_details_toggle.setChecked(self._details_wanted(bool(getattr(self, "_was_connected", False)), index))
         self.actions_widget.setVisible(index != 0)
         self.working_button.setVisible(index == 0)
         # Creating scrolls with the panel; the other pages scroll themselves, so they ask for no height.
@@ -1199,6 +1199,7 @@ class _Panel:
             self.setup.refresh()
         if index == 3:
             self.free_ai.refresh()
+            self.free_ai.to_top()
 
     def connection_now(self) -> dict[str, str]:
         return self.light_now()
@@ -1226,7 +1227,7 @@ class _Panel:
             else:
                 light = {"light": RED, "line": NOT_CONNECTED, "todo": connector.words}
         with contextlib.suppress(Exception):
-            self.connect_button.setVisible(light["light"] != GREEN)
+            self.connect_button.setVisible(light["light"] != GREEN and not self._page_offers(light["light"] == GREEN, self.pages.currentIndex()))
             self.connect_button.setEnabled(not (connector is not None and connector.busy))
             selected = str(getattr(self.prefs, "ai_app", "auto"))
             self.connect_button.setText("Turn on AI connection" if access_error() else "Add to Claude" if selected == "claude" else "Connect the Codex app" if selected == "chatgpt" else "Connect assistant")
@@ -1276,9 +1277,21 @@ class _Panel:
     def _details_when_needed(self, connected: bool) -> None:
         """Open on Connect your AI until connected; elsewhere the page has the room and only the
         button stays. The user's own click stands until the state or the page changes."""
-        if getattr(self, "_was_connected", None) is not connected:
-            self._was_connected = connected
-            self.header_details_toggle.setChecked(not connected and self.pages.currentIndex() == 3)
+        self._was_connected = connected
+        wanted = self._details_wanted(connected, self.pages.currentIndex())
+        if getattr(self, "_details_state", None) != (connected, wanted):
+            self._details_state = (connected, wanted)
+            self.header_details_toggle.setChecked(wanted)
+
+    def _details_wanted(self, connected: bool, page: int) -> bool:
+        """Not while the page itself offers the app it found: that button comes first, in sight.
+        Once it is pressed, the details show how the connection is getting on."""
+        return page == 3 and not connected and not self._page_offers(connected, page)
+
+    def _page_offers(self, connected: bool, page: int) -> bool:
+        """Connect your AI is showing a button for an app it found, and nothing has been pressed yet."""
+        found = bool(getattr(getattr(getattr(self, "free_ai", None), "watch", None), "found", None))
+        return page == 3 and not connected and found and getattr(self, "connector", None) is None
 
     def undo_connection(self) -> None:
         from .setup_panel import undo

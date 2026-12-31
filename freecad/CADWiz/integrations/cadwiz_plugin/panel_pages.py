@@ -50,7 +50,7 @@ def usage_lines(rows: list[dict[str, Any]]) -> list[str]:
 
 CHATGPT_CONNECTED = "Codex connected"
 CHATGPT_NOT_CONNECTED = "Codex not connected"
-CHATGPT_TODO = ("Open Codex on this computer and ask what is open in FreeCAD. If it can't see FreeCAD, press Connect the Codex app.")
+CHATGPT_TODO = ("Open Codex on this computer and ask what is open in FreeCAD. If it can't see FreeCAD, press Connect the Codex app. A Codex chat set to Cloud can't see this computer; choose Local.")
 #: What to tell people about their AI app's questions: which answers are safe to make permanent.
 APPROVAL_ADVICE = (
     "When your AI app asks permission\n"

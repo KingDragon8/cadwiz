@@ -316,7 +316,7 @@ def run():
     # Windows' own file windows cannot be read or closed from here
     QtCore.QCoreApplication.setAttribute(QtCore.Qt.AA_DontUseNativeDialogs)
     os.startfile = lambda *_a, **_k: None
-    from freecad.CADWiz.integrations.cadwiz_plugin import claude_app, codex_app, codex_cli, connection_control, install_setup as setup, runtime_control
+    from freecad.CADWiz.integrations.cadwiz_plugin import ai_here, claude_app, codex_app, codex_cli, connection_control, install_setup as setup, runtime_control
     FreeCADGui.activateWorkbench('CADWizWorkbench') if 'CADWizWorkbench' in FreeCADGui.listWorkbenches() else None
     spin(1500)
     from freecad.CADWiz.integrations.cadwiz_plugin import addon
@@ -354,6 +354,8 @@ def run():
         codex['settings_when_closed'] = setup.codex_has(setup.runtime())
         return codex['closes']
     codex_app.close = close_codex
+    here = {}
+    ai_here.look = lambda: dict(here)
 
     def codex_is(**state):
         setup.config_path().unlink(missing_ok=True)
@@ -461,6 +463,43 @@ def run():
     play('Codex cannot be opened by CADWiz', press, ['Continue', 'OK'], lambda: codex['closed'] == 1 and not opened and setup.codex_has(setup.runtime()))
     codex_is(closes=False)
     play('Codex could not be closed', press, ['Continue', 'OK'], lambda: setup.codex_has(setup.runtime()))
+    # The page finds the AI apps itself and puts the open one first
+    page = panel.free_ai
+    for name, apps, words, first in (
+            ('only Codex, open', {'chatgpt': 'open'}, 'Codex is open', 'chatgpt'),
+            ('both, Codex open', {'claude': 'here', 'chatgpt': 'open'}, 'Codex is open', 'chatgpt'),
+            ('both open', {'claude': 'open', 'chatgpt': 'open'}, 'both open', 'claude'),
+            ('only Claude, not open', {'claude': 'here'}, 'You have Claude', 'claude'),
+            ('none', {}, '', None)):
+        here.clear()
+        here.update(apps)
+        page.watch.found, page.watch._at = dict(apps), 1e12
+        panel.open_page(0)
+        panel.open_page(3)
+        page.page.setCurrentIndex(0)
+        panel.refresh()
+        spin(300)
+        shown = sorted((b for b in page.quick_buttons.values() if b.isVisible()), key=lambda b: b.y())
+        ok = ([b.objectName().rsplit('_', 1)[1] for b in shown][:1] == ([first] if first else []) and len(shown) == len(apps)
+              and page.quick.isVisible() == bool(apps) and panel.connect_button.isVisible() != bool(apps) and all(b.visibleRegion().boundingRect().size() == b.size() for b in shown) and (not apps or words in page.quick_text.text()))
+        scenes.append({'scene': 'AI apps found: ' + name, 'ok': ok, 'windows': [page.quick_text.text()]})
+        if not ok:
+            findings.append({'scene': 'AI apps found: ' + name, 'problem': 'wrong app offered', 'text': page.quick_text.text()})
+        panel.content.grab().save(str(OUT / ('found-' + re.sub(r'\W+', '-', name) + '.png')))
+        read(page.page, 'AI apps found: ' + name)
+        fits(panel, 'AI apps found: ' + name)
+    here.update({'claude': 'here', 'chatgpt': 'open'})
+    page.watch.found = dict(here)
+    page.refresh()
+    codex_is()
+    choose('claude')
+    runtime_control.set_state(assistant_access=False)
+    play('One press on Connect to Codex', page.quick_buttons['chatgpt'].click, ['Continue'],
+         lambda: codex['closed'] == 1 and codex_new_chat() and panel.prefs.ai_app == 'chatgpt')
+    codex_is()
+    choose('auto')
+    play('No app chosen: CADWiz takes the open one', press, ['Continue'], lambda: codex_new_chat() and panel.prefs.ai_app == 'chatgpt')
+    panel.open_page(0)
     play('Undo Codex', panel.undo_connection, ['OK'])
     print_file = OUT / 'part.3mf'
     print_file.write_bytes(b'')
