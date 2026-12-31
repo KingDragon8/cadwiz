@@ -39,6 +39,7 @@ def landing_tab(path: Path, bridge=None):
 
 class AIWizPage:
     def __init__(self, panel):
+        from . import ai_here
         from .free_ai import FreeAIPage
         from .session import plugin_data_dir
         self.panel = panel
@@ -60,7 +61,25 @@ class AIWizPage:
         column.setSpacing(12)
         scroll.setWidget(inner)
         self.page.addTab(scroll, 'Connect your AI')
+        self.scroll = scroll
+        # What is on this computer comes first: one press, no choosing between names.
+        self.quick = qt.QGroupBox('Found on this computer', inner)
+        self.quick.setObjectName('CADWiz_AIWiz_Found')
+        quick = qt.QVBoxLayout(self.quick)
+        self.quick_text = self.label(quick, '')
+        self.quick_buttons = {}
+        for key in ('claude', 'chatgpt'):
+            button = qt.QPushButton('Connect to ' + ai_here.NAMES[key], self.quick)
+            button.setObjectName('CADWiz_AIWiz_Quick_' + key)
+            button.setMinimumHeight(40)
+            button.clicked.connect(lambda _checked=False, route=key: self.quick_connect(route))
+            quick.addWidget(button)
+            self.quick_buttons[key] = button
+        self.quick_order = None
+        self.quick.hide()
+        column.addWidget(self.quick)
         self.status = self.label(column, 'Choose your AI. We’ll guide you through the rest.', heading=True)
+        self.watch = ai_here.Watch()
         self.stack = qt.QStackedWidget(inner)
         column.addWidget(self.stack)
         choices = qt.QWidget(self.stack)
@@ -198,6 +217,39 @@ class AIWizPage:
         self.panel.connect_claude()
         self.refresh()
 
+    def quick_connect(self, route):
+        self.choose(route)
+        self.connect_chosen()
+
+    def to_top(self):
+        bar = self.scroll.verticalScrollBar()
+        self.panel.QtCore.QTimer.singleShot(0, lambda: bar.setValue(0))
+
+    def show_found(self, connected):
+        from . import ai_here
+        found = {} if connected else self.watch.now() or {}
+        order = ai_here.in_order(found)
+        if (order, found) == self.quick_order:
+            return
+        first = not self.quick_order or not self.quick_order[0]
+        self.quick_order = (order, dict(found))
+        self.quick.setVisible(bool(found))
+        if not found:
+            return
+        self.quick_text.setText(ai_here.sentence(found))
+        layout = self.quick.layout()
+        for key, button in self.quick_buttons.items():
+            layout.removeWidget(button)
+            button.setVisible(key in found)
+        for key in order:
+            button = self.quick_buttons[key]
+            layout.addWidget(button)
+            main = key == order[0] and (len(order) == 1 or list(found.values()).count('open') == 1)
+            button.setStyleSheet('background: #1664c0; color: #ffffff; font-weight: 700;' if main else '')
+        if first:
+            self.stack.setCurrentIndex(0)      # the other choices, not one app's instructions
+            self.to_top()
+
     def check_cli(self):
         if time.monotonic() - self.cli_checked < 30:
             return
@@ -209,10 +261,11 @@ class AIWizPage:
 
     def refresh(self):
         apps = connected_apps(self.panel.bridge())
+        self.show_found(bool(apps))
         self.status.setText(('CADWiz connector detected: ' + ', '.join(apps) +
                              '. This confirms a recent connector signal. To verify model access, '
                              'ask your assistant to inspect the open FreeCAD document.') if apps else
-                            'Choose your AI. No desktop assistant is connected right now.')
+                            'Or choose another way' if self.watch.found else 'Choose your AI. Nothing is connected right now.')
         if getattr(self, 'route', '') == 'codex_cli':
             from .codex_cli import connection_status
             self.check_cli()

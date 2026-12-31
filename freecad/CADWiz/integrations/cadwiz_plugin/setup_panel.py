@@ -149,10 +149,20 @@ def connect(panel) -> None:
     qt = panel.QtWidgets
     app = str(getattr(panel.prefs, "ai_app", "claude"))
     if app == "auto":
-        app, ok = qt.QInputDialog.getItem(panel.content, "Connect CADWiz", "Which AI app do you use?", ["Claude Desktop", "Codex app"], 0, False)
-        if not ok:
-            return
-        app = "claude" if app.startswith("Claude") else "chatgpt"
+        from . import ai_here
+        try:
+            found = ai_here.look()
+        except Exception:  # noqa: BLE001 - then the user chooses
+            found = {}
+        order = ai_here.in_order(found) or list(ai_here.NAMES)
+        if len(found) == 1 or list(found.values()).count("open") == 1:
+            app = order[0]
+        else:
+            picked = ask(panel, "Connect your AI", "Which AI app do you use?", *(ai_here.NAMES[key] for key in order))
+            if picked is None:
+                return
+            app = next(key for key in order if ai_here.NAMES[key] == picked)
+        select_app(panel, app)
     try:
         if app == "codex_cli":
             from .codex_cli import probe
