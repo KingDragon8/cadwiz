@@ -28,7 +28,8 @@ EYE, MOVING_EYE = 91, 32.5              # how far an eye reaches from its middle
 OPEN, SHUT = 13, 10
 NO_EYES = (0, 1, 2, 42, 43, 44)         # he sleeps with his eyes shut instead
 FRAME = 160
-INSTALLER_FRAMES = {"wake0": 3, "wake1": 5, "wake2": 7, "open": OPEN, "half": 21, "shut": SHUT}
+INSTALLER_FRAMES = {"open": OPEN, "drowsy": 5, "half": 8, "shut": SHUT}
+EYES_ONLY = (105, 390, 300, 490)       # CADWiz.iss lays these over the whole picture
 
 
 def the_wiz(still):
@@ -87,7 +88,7 @@ def main():
         page = Image.new("RGB", (410, 785), "#eaf2fe")          # Inno Setup's own shape for this place
         big = frames[number].resize((390, 390), Image.LANCZOS)
         page.paste(big, (10, 190), big)
-        page.save(INSTALLER / f"{name}.bmp")
+        (page if number == OPEN else page.crop(EYES_ONLY)).save(INSTALLER / f"{name}.bmp")
     frames[OPEN].resize((116, 116), Image.LANCZOS).save(INSTALLER / "small.png")
 
 

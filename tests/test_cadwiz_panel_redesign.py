@@ -92,7 +92,9 @@ def test_the_wordmark_and_colours_are_the_approved_ones() -> None:
 
 def test_the_wiz_frames_are_the_approved_animation_frame_for_frame() -> None:
     manifest = json.loads((ROOT / "freecad/CADWiz/integrations/cadwiz_plugin/resources/wiz-eyes-strip.json").read_text(encoding="utf-8"))
-    assert manifest["source_sha256"] == "127688CF208264B7C59A235BAA01C17F7F9B9BD1B4A598D15B690788128EC990"   # APPROVED-BASELINE.md
+    # The approved still with the silver gear (founder, 2026-12-30), then the approved animation his eyes come from.
+    assert manifest["source_sha256"].split() == ["D99E75CB1F2375BDD4D18EDFB6E97239D946DB8B134EBA6BA5F23279668190CC",
+                                                 "127688CF208264B7C59A235BAA01C17F7F9B9BD1B4A598D15B690788128EC990"]
     assert manifest["frames"] == 45 and sum(manifest["durations_ms"]) == 6700
     from PIL import Image
 
