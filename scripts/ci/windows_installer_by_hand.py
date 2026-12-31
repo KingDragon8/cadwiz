@@ -76,6 +76,14 @@ def main():
     moves = sum(ImageChops.difference(a, b).getbbox() is not None for a, b in zip(seen, seen[1:]))
     blink = max(seen, key=lambda p: sum(ImageChops.difference(p, seen[-1]).convert("L").histogram()[24:]))
     blink.save(OUT / "1-welcome-blink.png")
+    # The place where only the light card is must keep its colour: no flash while he blinks
+    corner = [p.getpixel((30, p.height // 3)) for p in seen]
+    assert max(max(abs(a - b) for a, b in zip(c, corner[0])) for c in corner) < 12, "the picture flashes"
+    from PIL import Image
+    sheet = Image.new("RGB", (5 * 190, 4 * 190))
+    for number, picture in enumerate(seen[:40:2]):
+        sheet.paste(picture.crop((8, 110, 198, 300)), (number % 5 * 190, number // 5 * 190))
+    sheet.save(OUT / "1-the-wiz-over-time.png")
     user.PostMessageW(wintypes.HWND(install), 0x00F5, 0, 0)
     window, finish = wait("the Finish button", lambda: button("Finish"), 180)
     time.sleep(2)

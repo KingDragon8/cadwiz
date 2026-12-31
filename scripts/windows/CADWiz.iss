@@ -46,6 +46,8 @@ FinishedHeadingLabel=CADWiz is ready
 FinishedLabel=Press Finish. FreeCAD opens with CADWiz beside your model.%n%nCADWiz finds the AI app on your computer. Press its button once and you are connected. After that, the CADWiz icon opens FreeCAD and your AI side by side.
 FinishedLabelNoIcons=Press Finish. FreeCAD opens with CADWiz beside your model.%n%nCADWiz finds the AI app on your computer. Press its button once and you are connected. After that, the CADWiz icon opens FreeCAD and your AI side by side.
 ButtonInstall=Install CADWiz
+ClickNext=Your models are never touched.
+ClickFinish=Happy making!
 
 [Files]
 Source: "{#SourceRoot}\scripts\windows_installer.py"; DestDir: "{tmp}\payload\scripts"; Flags: dontcopy
@@ -68,12 +70,13 @@ var
   DesktopChoice: TNewCheckBox;
   DataFolder, ResultFile, PythonExe, VerifiedFreeCAD: String;
   PayloadReady, Installed, AskWhere: Boolean;
-  WizPictures: array of TBitmap;
+  WizEyes: array of TBitmapImage;
   WizTimer: UINT_PTR;
   WizCallback: NativeInt;
   WizStep: Integer;
 
-{ The Wiz wakes up, then blinks. Six approved pictures, changed by a timer. }
+{ The Wiz wakes up, then blinks. Only his eyes change: three small pictures lie over them,
+  shown and hidden by a timer. (Changing the whole picture made it flash white, FM-21.) }
 function SetTimer(hWnd: HWND; nIDEvent: UINT_PTR; uElapse: UINT; lpTimerFunc: NativeInt): UINT_PTR;
 external 'SetTimer@user32.dll stdcall';
 function KillTimer(hWnd: HWND; nIDEvent: UINT_PTR): BOOL;
@@ -85,42 +88,58 @@ begin
   WizTimer := 0;
 end;
 
+{ -1: eyes open, as in the picture itself. 0: nearly shut. 1: half shut. 2: shut. }
+procedure WizLooks(Eyes: Integer);
+var I: Integer;
+begin
+  for I := 0 to GetArrayLength(WizEyes) - 1 do
+    WizEyes[I].Visible := (I mod 3) = Eyes;
+end;
+
 procedure WizMoves(Arg1: HWND; Arg2: UINT; Arg3: UINT_PTR; Arg4: DWORD);
-var Picture: Integer; Pause: UINT;
+var Pause: UINT;
 begin
   WizStops;
   if WizardForm = nil then Exit;
-  Pause := 90;
   case WizStep of
-    0: begin Picture := 0; Pause := 700; end;
-    1: begin Picture := 1; Pause := 160; end;
-    2: begin Picture := 2; Pause := 160; end;
-    3: begin Picture := 3; Pause := 2600; end;
-    4, 6: Picture := 4;
-    5: begin Picture := 5; Pause := 130; end;
-    7: begin Picture := 3; Pause := 220; end;
-    8, 10: Picture := 4;
-    9: begin Picture := 5; Pause := 130; end;
-  else begin Picture := 3; Pause := 3200; end;
+    0: begin WizLooks(2); Pause := 700; end;
+    1: begin WizLooks(0); Pause := 200; end;
+    2: begin WizLooks(1); Pause := 120; end;
+    3: begin WizLooks(-1); Pause := 2600; end;
+    4, 6, 8, 10: begin WizLooks(1); Pause := 60; end;
+    5, 9: begin WizLooks(2); Pause := 130; end;
+    7: begin WizLooks(-1); Pause := 220; end;
+  else begin WizLooks(-1); Pause := 3200; end;
   end;
-  WizardForm.WizardBitmapImage.Bitmap := WizPictures[Picture];
-  WizardForm.WizardBitmapImage2.Bitmap := WizPictures[Picture];
   WizStep := WizStep + 1;
   if WizStep > 11 then WizStep := 4;
   WizTimer := SetTimer(0, 0, Pause, WizCallback);
 end;
 
 procedure WizStarts;
-var Names: TArrayOfString; I: Integer;
+var Names: TArrayOfString; I: Integer; Whole: TBitmapImage;
 begin
   { A picture that will not load must never stop an installation. }
   try
-    Names := ['wake0', 'wake1', 'wake2', 'open', 'half', 'shut'];
-    SetArrayLength(WizPictures, GetArrayLength(Names));
-    for I := 0 to GetArrayLength(Names) - 1 do begin
-      ExtractTemporaryFile(Names[I] + '.bmp');
-      WizPictures[I] := TBitmap.Create;
-      WizPictures[I].LoadFromFile(ExpandConstant('{tmp}\') + Names[I] + '.bmp');
+    Names := ['drowsy', 'half', 'shut'];
+    SetArrayLength(WizEyes, 6);
+    for I := 0 to 5 do begin
+      if I < 3 then begin
+        ExtractTemporaryFile(Names[I] + '.bmp');
+        Whole := WizardForm.WizardBitmapImage;
+      end else
+        Whole := WizardForm.WizardBitmapImage2;
+      WizEyes[I] := TBitmapImage.Create(WizardForm);
+      WizEyes[I].Visible := False;
+      WizEyes[I].Parent := Whole.Parent;
+      WizEyes[I].Stretch := True;
+      WizEyes[I].Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + Names[I mod 3] + '.bmp');
+      { where the eyes are in the whole picture of 410 by 785 }
+      WizEyes[I].Left := Whole.Left + (Whole.Width * 105) div 410;
+      WizEyes[I].Top := Whole.Top + (Whole.Height * 390) div 785;
+      WizEyes[I].Width := (Whole.Width * 300) div 410 - (Whole.Width * 105) div 410;
+      WizEyes[I].Height := (Whole.Height * 490) div 785 - (Whole.Height * 390) div 785;
+      WizEyes[I].BringToFront;
     end;
     WizStep := 0;
     WizCallback := CreateCallback(@WizMoves);
