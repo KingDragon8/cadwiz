@@ -5,3 +5,4 @@
   adds itself, opens Codex again and starts a new chat with the first question typed in. It asks before it closes Codex.
 - Connecting again repairs a Codex that was never restarted, instead of only saying it is configured.
 - If the Codex app is not on the computer, CADWiz says so and offers to get it.
+- **Linux:** the install command finds FreeCAD by itself, including FreeCAD's own AppImage download.
