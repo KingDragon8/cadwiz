@@ -14,19 +14,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0511b5d6bdf6c19597c0ff596b7629a7485ad4e9
+          ref: a0e5d9b478c7504b947786ef589d02d422686c6f
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: python scripts/release/build_artifact.py --output out
-      - run: gh release create candidate-1.2.4-0511b5d --draft --target 0511b5d6bdf6c19597c0ff596b7629a7485ad4e9 --title "Private candidate 1.2.4" --notes "Private candidate, not for download." out/cadwiz-1.2.4.zip out/CADWiz.mcpb
+      - run: gh release create candidate-1.2.4-a0e5d9b --draft --target a0e5d9b478c7504b947786ef589d02d422686c6f --title "Private candidate 1.2.4" --notes "Private candidate, not for download." out/cadwiz-1.2.4.zip out/CADWiz.mcpb
   windows:
     needs: archive
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0511b5d6bdf6c19597c0ff596b7629a7485ad4e9
+          ref: a0e5d9b478c7504b947786ef589d02d422686c6f
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -76,5 +76,14 @@ jobs:
           $f = (Get-FileHash windows-release/CADWiz-Setup-1.2.4.exe).Hash.ToLowerInvariant() + '  CADWiz-Setup-1.2.4.exe'
           Set-Content -Path windows-release/setup.sha256 -Value $f
           Get-Content windows-release/Setup-build.json
-          gh release upload candidate-1.2.4-0511b5d windows-release/CADWiz-Setup-1.2.4.exe
+          gh release upload candidate-1.2.4-a0e5d9b windows-release/CADWiz-Setup-1.2.4.exe
           if ($LASTEXITCODE -ne 0) { throw 'Upload failed' }
+      - name: Click through the real Setup window and keep the pictures
+        shell: pwsh
+        run: |
+          python -m pip install pillow
+          python scripts/ci/windows_installer_by_hand.py (Get-ChildItem windows-release/CADWiz-Setup-*.exe).FullName by-hand
+          $code = $LASTEXITCODE
+          Compress-Archive -Path by-hand/* -DestinationPath by-hand.zip
+          gh release upload candidate-1.2.4-a0e5d9b by-hand.zip
+          exit $code
