@@ -1,7 +1,7 @@
 {
- "source": "docs/characters/wiz-logo/approved-originals/cadwiz-eye-wake-blink-sleep-original.gif",
- "source_sha256": "127688CF208264B7C59A235BAA01C17F7F9B9BD1B4A598D15B690788128EC990",
- "how_made": "scripts/release/build_wiz_frames.py: every frame of the approved GIF; the grey card around the Wiz is made see-through, then cropped and scaled with Lanczos; nothing redrawn",
+ "source": "docs/characters/wiz-logo/approved-originals/reference-open-eyes.png and cadwiz-eye-wake-blink-sleep-original.gif",
+ "source_sha256": "D99E75CB1F2375BDD4D18EDFB6E97239D946DB8B134EBA6BA5F23279668190CC 127688CF208264B7C59A235BAA01C17F7F9B9BD1B4A598D15B690788128EC990",
+ "how_made": "scripts/release/build_wiz_frames.py: the approved still without its grey card; in each frame only the eyes come from the approved GIF; nothing redrawn",
  "frame_size": 160,
  "frames": 45,
  "durations_ms": [

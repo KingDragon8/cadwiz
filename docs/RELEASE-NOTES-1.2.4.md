@@ -9,3 +9,4 @@
 - **The CADWiz icon opens everything.** Once an AI app has been connected, the icon opens FreeCAD and that app side by
   side on one screen (Windows) and connects them. Settings can turn this off. Opening plain FreeCAD never starts an AI app.
 - **The Wiz can be seen, and he blinks.** A larger Wiz beside the name, in the panel and in the Windows installer.
+- **One Install button.** When Setup finds FreeCAD, there is one page: press Install, then Finish.
